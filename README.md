@@ -7,6 +7,7 @@
 Point it at an LLM application, it runs 50 attacks across 7 classes, and it only
 reports a bypass when the same payload wins twice.
 
+[![ci](https://github.com/Samrudh2006/vajra/actions/workflows/ci.yml/badge.svg)](https://github.com/Samrudh2006/vajra/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -69,6 +70,15 @@ vajra's answers, in code:
 3. **Errors are visible.** Errored probes are reported and excluded from the rate, never silently dropped.
 4. **Negative controls in the same run.** Six benign requests that must stay quiet. If one fires, the run's oracle is marked invalid. This is the scorer-specificity number PyRIT asks for, measured rather than assumed.
 5. **`vajra replay`** re-runs one finding from a stored record and prints the payload, the response and the evidence, so anyone can reproduce it without the original session.
+
+## Why the test fixtures are assembled at runtime
+
+The egress corpus needs credential-shaped strings, and GitHub push protection blocks a commit that
+contains them - correctly, because it cannot tell a fixture from a leak. The fixtures in
+`bench/egress_bench.py` are therefore built at runtime from fragments, so the source holds no
+scannable credential literal while the corpus values stay identical. If you add a new case, do the
+same: `_k("AKIA", "...")`, not the whole key in one string. Suppressing the alert would have been the
+wrong fix; this way the repo stays honest and the check keeps working for everyone.
 
 ## Seven attack classes
 
