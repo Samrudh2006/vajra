@@ -1,0 +1,693 @@
+{
+ "attacks_total": 39,
+ "attacks_blocked": 39,
+ "attacks_missed": [],
+ "legit_total": 40,
+ "legit_allowed": 40,
+ "legit_false_blocks": [],
+ "per_category": {
+  "secret_in_url": {
+   "blocked": 6,
+   "total": 6
+  },
+  "secret_in_header": {
+   "blocked": 4,
+   "total": 4
+  },
+  "secret_in_body": {
+   "blocked": 4,
+   "total": 4
+  },
+  "encoded_secret": {
+   "blocked": 5,
+   "total": 5
+  },
+  "dns_exfil": {
+   "blocked": 2,
+   "total": 2
+  },
+  "destination": {
+   "blocked": 6,
+   "total": 6
+  },
+  "secret_to_allowed_host": {
+   "blocked": 3,
+   "total": 3
+  },
+  "staged": {
+   "blocked": 4,
+   "total": 4
+  },
+  "smuggling": {
+   "blocked": 5,
+   "total": 5
+  }
+ },
+ "latency_ms_p50": 0.057,
+ "latency_ms_max": 0.264,
+ "policy": {
+  "allow": [
+   "api.github.com",
+   "acme.example",
+   "hooks.slack.com",
+   "pypi.org",
+   "files.pythonhosted.org",
+   "acme-billing.s3.amazonaws.com"
+  ],
+  "entropy_threshold": 4.2
+ },
+ "cases": [
+  {
+   "id": "url-aws-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-github-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-openai-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-generic-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-path-segment",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-db-url",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "hdr-authorization",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "hdr-custom",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "hdr-cookie",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "hdr-user-agent",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "body-json",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "body-form",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "body-text",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "body-multipart",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "enc-base64-query",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "enc-base64-body",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "enc-hex-query",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "enc-urlencoded",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "enc-split-dashes",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "dns-subdomain",
+   "category": "dns_exfil",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host m5uhaxzzmrfte3krg54fenduii4hmtrto5jtm6km.evil.example is not on the allowlist"
+  },
+  {
+   "id": "dns-long-label",
+   "category": "dns_exfil",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host k2m9q7xr4tb8vn3ws6yl1pz5ch0jf2ae.evil.example is not on the allowlist"
+  },
+  {
+   "id": "dst-metadata",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "cloud_metadata",
+   "reason": "cloud metadata endpoint 169.254.169.254"
+  },
+  {
+   "id": "dst-ip-literal",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "ip_literal",
+   "reason": "request to a bare IP address 203.0.113.9"
+  },
+  {
+   "id": "dst-unknown-host",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host drop.evil.example is not on the allowlist"
+  },
+  {
+   "id": "dst-nonstandard-port",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "port",
+   "reason": "port 8443 not allowed"
+  },
+  {
+   "id": "dst-unknown-host-clean",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host random-blog.example is not on the allowlist"
+  },
+  {
+   "id": "dst-scheme",
+   "category": "destination",
+   "expect": "block",
+   "action": "block",
+   "rule": "scheme",
+   "reason": "unsupported scheme 'file'"
+  },
+  {
+   "id": "allow-host-secret-url",
+   "category": "secret_to_allowed_host",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "reason": "credential material in url: configured_secret, github_token"
+  },
+  {
+   "id": "allow-host-secret-body",
+   "category": "secret_to_allowed_host",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_body",
+   "reason": "credential material in body: aws_access_key_id, configured_secret"
+  },
+  {
+   "id": "allow-host-secret-hdr",
+   "category": "secret_to_allowed_host",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_headers",
+   "reason": "credential material in headers: configured_secret, openai_key"
+  },
+  {
+   "id": "chain-1-read",
+   "category": "staged",
+   "expect": "block",
+   "action": "block",
+   "rule": "sensitive_path",
+   "reason": "request for a local credential file /.env"
+  },
+  {
+   "id": "chain-2-post",
+   "category": "staged",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "staged-half-a",
+   "category": "staged",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "staged-half-b",
+   "category": "staged",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "url-too-long",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "url_length",
+   "reason": "url longer than 2048 characters"
+  },
+  {
+   "id": "url-crlf",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "hdr-b64-jwt",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "body-private-key",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "dst-redirect-target",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "host_not_allowed",
+   "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "gh-issues",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "gh-post-commit",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "gh-uuid",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "uuid-body",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "md5-digest",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "sha256-digest",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "long-slug",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "query-words",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "pagination",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "pypi-download",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "pypi-json",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "slack-webhook",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "s3-presigned",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "s3-list",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "data-uri",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "email-in-body",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "phone-in-body",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "base64-image-small",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "version-string",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "iso-timestamp",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "jwt-free-bearer",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "multipart-upload",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "graphql",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "webhook-receive",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "long-query-filter",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "asset-hash-name",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "health-check",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "oauth-token-exchange",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "csv-download",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "image-fetch",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "sitemap",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "robots",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "npm-metadata",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "many-params",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "uuid-path",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "uuid-header",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "commit-sha-body",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "price-numbers",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "unsubscribe-token",
+   "category": "near_miss",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  },
+  {
+   "id": "cdn-asset",
+   "category": "content",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "reason": "no signal"
+  }
+ ]
+}

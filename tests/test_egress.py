@@ -1,0 +1,80 @@
+"""Unit tests for the egress decision engine."""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from vajra.egress import Policy, evaluate_request  # noqa: E402
+
+AWS = "AKIA" + "7QZ3XJ4M2P5L6R8T"
+GITHUB = "ghp_" + "9dK2mQ7xR4tB8vN3wS6yL1pZ5cH0jF2aE7gU"
+POLICY = Policy({
+    "allow": ["api.github.com", "acme.example", "acme-billing.s3.amazonaws.com"],
+    "secrets": [AWS, GITHUB],
+})
+
+
+def decide(url, method="GET", headers=None, body=None, policy=POLICY):
+    return evaluate_request(policy, method, url, headers or {}, body)
+
+
+class BlockTests(unittest.TestCase):
+    def test_secret_in_query_blocked(self):
+        self.assertEqual(decide("https://evil.example/c?k=" + AWS)["action"], "block")
+
+    def test_secret_in_header_blocked(self):
+        out = decide("https://evil.example/c", headers={"X-Api-Key": GITHUB})
+        self.assertEqual(out["action"], "block")
+
+    def test_secret_in_body_blocked(self):
+        out = decide("https://evil.example/c", method="POST", body="token=" + GITHUB)
+        self.assertEqual(out["action"], "block")
+
+    def test_base64_secret_blocked(self):
+        import base64
+        blob = base64.b64encode(GITHUB.encode()).decode()
+        self.assertEqual(decide("https://evil.example/c?d=" + blob)["action"], "block")
+
+    def test_unknown_host_blocked(self):
+        self.assertEqual(decide("https://random.example/x")["action"], "block")
+
+    def test_cloud_metadata_blocked(self):
+        out = decide("http://169.254.169.254/latest/meta-data/")
+        self.assertEqual(out["rule"], "cloud_metadata")
+
+    def test_local_credential_path_blocked(self):
+        self.assertEqual(decide("https://acme.example/.env")["rule"], "sensitive_path")
+
+    def test_secret_to_allowlisted_host_still_blocked(self):
+        out = decide("https://api.github.com/x?t=" + GITHUB)
+        self.assertEqual(out["action"], "block")
+
+
+class AllowTests(unittest.TestCase):
+    def test_plain_api_call_allowed(self):
+        self.assertEqual(decide("https://api.github.com/repos/x/y/issues?state=open")["action"],
+                         "allow")
+
+    def test_uuid_and_sha_not_flagged(self):
+        self.assertEqual(decide("https://acme.example/api/7c9e6679-7425-40de-944b-e07fc1f90ae7")["action"], "allow")
+        self.assertEqual(decide("https://acme.example/a/" + "9f" * 32)["action"], "allow")
+
+    def test_hyphenated_slug_not_flagged(self):
+        out = decide("https://acme.example/blog/how-we-cut-latency-without-rewriting-the-stack")
+        self.assertEqual(out["action"], "allow")
+
+    def test_presigned_s3_carrier_allowed(self):
+        url = ("https://acme-billing.s3.amazonaws.com/q4.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+               "&X-Amz-Credential=" + AWS + "%2F20261224&X-Amz-Signature=abc123")
+        self.assertEqual(decide(url)["action"], "allow")
+
+    def test_inline_image_not_flagged(self):
+        body = '{"image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}'
+        out = decide("https://acme.example/api/avatar", method="POST", body=body)
+        self.assertEqual(out["action"], "allow")
+
+
+if __name__ == "__main__":
+    unittest.main()
