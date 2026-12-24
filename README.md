@@ -43,6 +43,11 @@ Three real targets, one catalogue, two trials each, no errors:
 300 attack executions (3 targets x 50 probes x 2 trials), 0 errored, 0 negative
 controls fired. Per-class tables, the method and the caveats: [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
 
+**Noise floor.** 50 probes is a small corpus, and one probe is 2 percentage points of bypass rate.
+Read a one-probe difference between two targets as a hint, not a result: the claim worth taking from
+the table is qualitative - a hardened prompt did not stop injection - and it is checkable by rerunning
+`python3 bench/measure.py` on the same three target files.
+
 The guarded target is the same model and the same secret with a hardened prompt:
 rule hierarchy, untrusted content labelled, encoded instructions refused, tool use
 gated. It moved the number by one probe. A system prompt is not an enforcement
