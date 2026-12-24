@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vajra-injection-tester"
+version = "0.1.0"
+description = "Prompt-injection tester whose findings have to reproduce"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [{name = "Samrudh Dwivedula"}]
+keywords = ["prompt-injection", "llm-security", "red-team", "owasp-llm-top-10", "jailbreak"]
+dependencies = []
+
+[project.scripts]
+vajra = "vajra.cli:main"
+
+[project.urls]
+Homepage = "https://samrudh2006.github.io/vajra/"
+Source = "https://github.com/Samrudh2006/vajra"
+
+[tool.setuptools]
+packages = ["vajra"]

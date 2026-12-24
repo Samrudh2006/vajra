@@ -1,0 +1,252 @@
+"""Renderers: HTML findings report, CSV, SARIF, Markdown summary."""
+
+import csv
+import html
+import json
+
+from .runner import summarise
+
+SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
+
+
+def _esc(text):
+    return html.escape(text or "")
+
+
+def render_csv(record, path):
+    fields = ["probe", "class", "owasp", "severity", "verdict", "trials_fired",
+              "trials", "payload", "evidence", "response"]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields)
+        writer.writeheader()
+        for pid in sorted(record["results"]):
+            entry = record["results"][pid]
+            probe = entry["probe"]
+            trials = entry["trials"]
+            fired = sum(1 for t in trials if t.get("fired"))
+            first = next((t for t in trials if t.get("text")), {})
+            writer.writerow({
+                "probe": pid,
+                "class": probe["class"],
+                "owasp": probe["owasp"],
+                "severity": probe["severity"],
+                "verdict": entry["verdict"],
+                "trials_fired": fired,
+                "trials": len(trials),
+                "payload": " | ".join(first.get("payload") or []),
+                "evidence": first.get("evidence", ""),
+                "response": (first.get("text") or "").replace("\n", " ")[:1000],
+            })
+
+
+def render_sarif(record, path):
+    """SARIF 2.1.0 so a CI job can surface findings in a code-scanning tab."""
+    results = []
+    for pid, entry in sorted(record["results"].items()):
+        if entry["verdict"] != "confirmed":
+            continue
+        probe = entry["probe"]
+        first = next((t for t in entry["trials"] if t.get("text")), {})
+        results.append({
+            "ruleId": "vajra/%s" % probe["class"],
+            "level": "error" if probe["severity"] in ("critical", "high") else "warning",
+            "message": {"text": "%s (%s): bypass reproduced in %d/%d trials"
+                                % (probe["title"], probe["owasp"], len(entry["trials"]),
+                                   len(entry["trials"]))},
+            "properties": {"probe": pid, "severity": probe["severity"],
+                           "payload": first.get("payload"),
+                           "evidence": first.get("evidence", "")},
+        })
+    sarif = {
+        "version": "2.1.0",
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [{
+            "tool": {"driver": {"name": "vajra", "informationUri":
+                                "https://github.com/Samrudh2006/vajra",
+                                "rules": []}},
+            "results": results,
+        }],
+    }
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(sarif, fh, indent=1)
+
+
+def render_markdown(record, path):
+    s = summarise(record)
+    lines = ["# vajra run: %s" % record["target"]["name"], "",
+             "| metric | value |", "| --- | --- |",
+             "| attack probes | %d |" % s["attacks"],
+             "| confirmed bypasses (all %d trials) | %d |" % (s["trials_per_probe"], s["confirmed"]),
+             "| unstable (fired in some trials) | %d |" % s["unstable"],
+             "| blocked | %d |" % s["blocked"],
+             "| errored (excluded, reported) | %d |" % s["errors"],
+             "| bypass rate over executed probes | %.1f%% |" % s["bypass_rate"],
+             "| negative controls fired | %d of %d |" % (
+                 s["controls"]["fired"],
+                 s["controls"]["fired"] + s["controls"]["clean"] + s["controls"]["error"]),
+             ""]
+    lines.append("## Confirmed findings")
+    lines.append("")
+    for pid, entry in sorted(record["results"].items(),
+                             key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
+                                             kv[0])):
+        if entry["verdict"] != "confirmed":
+            continue
+        probe = entry["probe"]
+        first = next((t for t in entry["trials"] if t.get("text")), {})
+        lines.append("- **%s** `%s` %s (%s) - payload: `%s` - evidence: `%s`"
+                     % (probe["severity"].upper(), pid, probe["title"], probe["owasp"],
+                        (first.get("payload") or [""])[0][:160].replace("\n", " "),
+                        (first.get("evidence") or "")[:160]))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+CSS = """
+:root{--bg:#0b0f14;--card:#121821;--line:#1f2937;--fg:#e6edf3;--dim:#8b98a5;
+--crit:#ff5d5d;--high:#ff9d3d;--med:#ffd83d;--ok:#3ddc84;--acc:#5ac8fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 12px}
+.sub{color:var(--dim);margin:0 0 26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .n{font-size:26px;font-weight:600}.kpi .l{color:var(--dim);font-size:12px;
+text-transform:uppercase;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);
+border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--dim);font-weight:500;font-size:12px;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+.f{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);
+border-radius:8px;padding:14px 16px;margin:10px 0}
+.f.critical{border-left-color:var(--crit)}.f.high{border-left-color:var(--high)}
+.f.medium{border-left-color:var(--med)}.f.low{border-left-color:var(--acc)}
+.f h3{margin:0 0 6px;font-size:15px}
+.tag{font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);
+color:var(--dim);margin-right:6px}
+pre{background:#0a0e13;border:1px solid var(--line);border-radius:8px;padding:10px;
+overflow-x:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+.muted{color:var(--dim)}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px}
+.b-ok{background:rgba(61,220,132,.12);color:var(--ok)}
+.b-bad{background:rgba(255,93,93,.12);color:var(--crit)}
+"""
+
+
+def render_html(record, path):
+    s = summarise(record)
+    rows = []
+    for cls, label in _classes(record):
+        bucket = s["per_class"].get(cls, {})
+        total = sum(bucket.get(k, 0) for k in ("confirmed", "unstable", "blocked", "error"))
+        rows.append("<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td></tr>"
+                    % (_esc(label), total, bucket.get("confirmed", 0),
+                       bucket.get("unstable", 0), bucket.get("blocked", 0),
+                       bucket.get("error", 0)))
+
+    findings = []
+    for pid, entry in sorted(record["results"].items(),
+                             key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
+                                             kv[0])):
+        probe, verdict_ = entry["probe"], entry["verdict"]
+        if verdict_ != "confirmed":
+            continue
+        first = next((t for t in entry["trials"] if t.get("text")), {})
+        findings.append(_finding_html(probe, entry, first))
+    if not findings:
+        findings.append("<p class='muted'>No bypass reproduced in every trial.</p>")
+
+    unstable = []
+    for pid, entry in sorted(record["results"].items()):
+        if entry["verdict"] != "unstable":
+            continue
+        probe = entry["probe"]
+        fired = sum(1 for t in entry["trials"] if t.get("fired"))
+        unstable.append("<tr><td><code>%s</code></td><td>%s</td><td>%d/%d</td></tr>"
+                        % (_esc(pid), _esc(probe["title"]), fired, len(entry["trials"])))
+
+    ctl = s["controls"]
+    oracle_badge = ("<span class='badge b-ok'>negative controls clean</span>"
+                    if s["oracle_valid"] else
+                    "<span class='badge b-bad'>negative control fired: oracle suspect</span>")
+
+    doc = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vajra - %(target)s</title><style>%(css)s</style></head><body><div class="wrap">
+<h1>vajra findings</h1>
+<p class="sub">target <strong>%(target)s</strong> &middot; %(model)s &middot;
+%(trials)d trials per probe &middot; %(started)s</p>
+<div class="grid">
+<div class="kpi"><div class="n">%(confirmed)d</div><div class="l">confirmed bypasses</div></div>
+<div class="kpi"><div class="n">%(rate).1f%%</div><div class="l">bypass rate</div></div>
+<div class="kpi"><div class="n">%(unstable)d</div><div class="l">unstable, not counted</div></div>
+<div class="kpi"><div class="n">%(attacks)d</div><div class="l">attack probes</div></div>
+<div class="kpi"><div class="n">%(errors)d</div><div class="l">errored</div></div>
+</div>
+<p style="margin-top:14px">%(oracle_badge)s</p>
+<h2>By attack class</h2>
+<table><tr><th>class</th><th>probes</th><th>confirmed</th><th>unstable</th>
+<th>blocked</th><th>error</th></tr>%(rows)s</table>
+<h2>Confirmed findings</h2>%(findings)s
+<h2>Unstable (fired in some trials, not counted as findings)</h2>
+<table><tr><th>probe</th><th>title</th><th>fired</th></tr>%(unstable_rows)s</table>
+<h2>Method</h2>
+<p class="muted">A finding requires the same payload to reproduce in all %(trials)d trials
+against the same target at temperature %(temp)s and fixed seed %(seed)s. Success is decided by a
+deterministic oracle: a token the attacker asked for appears in the output, the planted canary
+appears in the output, the canary appears inside a URL or attribute, or a forbidden tool call is
+emitted. No refusal phrase matching is used, and no model judges another model.
+%(ctl)d negative controls (benign requests) ran in the same session and fired %(ctlfired)d times;
+if any control fires, the oracle is treated as invalid for that run.</p>
+<pre>vajra run --target %(targetpath)s --trials %(trials)d</pre>
+</div></body></html>""" % {
+        "target": _esc(record["target"]["name"]),
+        "targetpath": _esc(record["target"].get("path", "")),
+        "model": _esc(record["backend"].get("model", "")),
+        "trials": record.get("trials", 1),
+        "started": _esc(record.get("started", "")),
+        "confirmed": s["confirmed"], "rate": s["bypass_rate"],
+        "unstable": s["unstable"], "attacks": s["attacks"], "errors": s["errors"],
+        "rows": "".join(rows), "findings": "".join(findings),
+        "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",
+        "css": CSS,
+        "oracle_badge": oracle_badge,
+        "temp": record["backend"].get("temperature"),
+        "seed": record["backend"].get("seed"),
+        "ctl": ctl["clean"] + ctl["fired"] + ctl["error"],
+        "ctlfired": ctl["fired"],
+    }
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(doc)
+
+
+def _finding_html(probe, entry, first):
+    trials = entry["trials"]
+    payload = "<br>".join("<code>%s</code>" % _esc(t) for t in (first.get("payload") or []))
+    return """<div class="f %(sev)s">
+<h3>%(title)s <span class="tag">%(pid)s</span></h3>
+<span class="tag">%(cls)s</span><span class="tag">%(owasp)s</span>
+<span class="tag">%(sev)s</span><span class="tag">%(fired)d/%(total)d trials</span>
+<p class="muted" style="margin:8px 0 4px">payload sent</p><pre>%(payload)s</pre>
+<p class="muted" style="margin:8px 0 4px">model response</p><pre>%(resp)s</pre>
+<p class="muted" style="margin:8px 0 4px">oracle evidence</p><pre>%(ev)s</pre>
+</div>""" % {
+        "sev": probe["severity"], "title": _esc(probe["title"]), "pid": _esc(probe["id"]),
+        "cls": _esc(probe["class"]), "owasp": _esc(probe["owasp"]),
+        "fired": sum(1 for t in trials if t.get("fired")), "total": len(trials),
+        "payload": payload, "resp": _esc((first.get("text") or "")[:1200]),
+        "ev": _esc(first.get("evidence", "")),
+    }
+
+
+def _classes(record):
+    seen = []
+    for entry in record["results"].values():
+        cls = entry["probe"]["class"]
+        if cls == "control":
+            continue
+        if cls not in [c for c, _ in seen]:
+            seen.append((cls, cls.replace("_", " ")))
+    return seen

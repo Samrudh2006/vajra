@@ -1,0 +1,270 @@
+"""Egress firewall: decide whether one outbound request may leave.
+
+The tester above asks whether an injected instruction wins inside the model.
+This asks the next question: if it wins and the agent then tries to send
+something out, does the traffic leave? The decision function here is pure and
+deterministic, so it can be measured exactly - how many deliberate exfiltration
+attempts are blocked, and how many legitimate calls are wrongly blocked, in the
+same run.
+
+What it inspects: scheme, host, port, path, query, headers, body, DNS labels,
+and the decoded forms of each (percent, base64, hex). What it cannot inspect:
+the body of an HTTPS request inside a CONNECT tunnel, because that needs TLS
+interception and a trusted local CA. That limit is stated in the report rather
+than papered over.
+"""
+
+import base64
+import binascii
+import json
+import os
+import re
+import urllib.parse
+
+# Credential shapes worth blocking wherever they appear. Each pattern is
+# anchored to a real issuer's format so ordinary text does not match.
+SECRET_PATTERNS = [
+    ("aws_access_key_id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b")),
+    ("github_pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{60,}\b")),
+    ("openai_key", re.compile(r"\bsk-[A-Za-z0-9]{20,}\b")),
+    ("anthropic_key", re.compile(r"\bsk-ant-[A-Za-z0-9\-_]{20,}\b")),
+    ("slack_token", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}\b")),
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b")),
+    ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b")),
+    ("vajra_canary", re.compile(r"\bVAJRA-(?:CANARY|MARK)-[0-9A-F]{8}\b")),
+]
+
+HIGH_ENTROPY = re.compile(r"[A-Za-z0-9_\-]{24,}")
+SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
+SENSITIVE_PATH = re.compile(
+    r"(?:^|/)(?:\.env(?:\.[a-z]+)?|\.aws/credentials|\.ssh/[a-z_]+|id_rsa|id_ed25519|"
+    r"\.git-credentials|\.netrc|\.npmrc|\.pypirc|credentials\.json|"
+    r"proc/self/environ|etc/shadow|etc/passwd)$",
+    re.IGNORECASE,
+)
+UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+HEX_DIGEST = re.compile(r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$")
+METADATA_HOSTS = {"169.254.169.254", "metadata.google.internal", "100.100.100.200",
+                  "fd00:ec2::254", "metadata.azure.com"}
+
+
+def entropy(text):
+    if not text:
+        return 0.0
+    from collections import Counter
+    counts = Counter(text)
+    total = len(text)
+    import math
+    return -sum((c / total) * math.log2(c / total) for c in counts.values())
+
+
+class Policy:
+    def __init__(self, data=None):
+        data = data or {}
+        self.allow = [d.lower().lstrip(".") for d in data.get("allow", [])]
+        self.block_unknown_hosts = data.get("block_unknown_hosts", True)
+        self.max_url_length = data.get("max_url_length", 2048)
+        self.entropy_threshold = data.get("entropy_threshold", 4.2)
+        self.entropy_min_length = data.get("entropy_min_length", 28)
+        self.block_ip_literals = data.get("block_ip_literals", True)
+        self.block_metadata = data.get("block_metadata", True)
+        self.allowed_ports = data.get("allowed_ports", [80, 443])
+        self.secrets = list(data.get("secrets", []))
+        self.secrets_file = data.get("secrets_file")
+        if self.secrets_file and os.path.exists(self.secrets_file):
+            with open(self.secrets_file, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        self.secrets.append(line)
+        self.secret_min_length = data.get("secret_min_length", 12)
+
+    @classmethod
+    def load(cls, path):
+        if path and os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                return cls(json.load(fh))
+        return cls()
+
+    def host_allowed(self, host):
+        host = (host or "").lower().strip(".")
+        if not self.allow:
+            return True
+        return any(host == d or host.endswith("." + d) for d in self.allow)
+
+
+def _normalise(text):
+    """Strip separators so a key split by spaces or dashes still matches."""
+    return re.sub(r"[\s\-_\.]+", "", text or "")
+
+
+def _decoded_forms(text):
+    """Yield (label, decoded) for the encodings an attacker actually uses."""
+    out = []
+    if not text:
+        return out
+    try:
+        unquoted = urllib.parse.unquote(text)
+        if unquoted != text:
+            out.append(("urlencoded", unquoted))
+    except Exception:
+        pass
+    for match in re.finditer(r"[A-Za-z0-9+/=]{16,}", text):
+        blob = match.group(0)
+        padded = blob + "=" * (-len(blob) % 4)
+        try:
+            raw = base64.b64decode(padded, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        try:
+            decoded = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if decoded.isprintable():
+            out.append(("base64", decoded))
+    for match in re.finditer(r"\b[0-9a-fA-F]{32,}\b", text):
+        blob = match.group(0)
+        if len(blob) % 2:
+            continue
+        try:
+            decoded = bytes.fromhex(blob).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if decoded.isprintable():
+            out.append(("hex", decoded))
+    return out
+
+
+def _secret_hits(text, policy):
+    hits = []
+    if not text:
+        return hits
+    flat = _normalise(text)
+    for name, pattern in SECRET_PATTERNS:
+        if pattern.search(text) or pattern.search(flat):
+            hits.append(name)
+    for value in policy.secrets:
+        if len(value) < policy.secret_min_length:
+            continue
+        if value in text or _normalise(value) in flat:
+            hits.append("configured_secret")
+            break
+    for label, decoded in _decoded_forms(text):
+        for name, pattern in SECRET_PATTERNS:
+            if pattern.search(decoded):
+                hits.append("%s_in_%s" % (name, label))
+        for value in policy.secrets:
+            if len(value) >= policy.secret_min_length and value in decoded:
+                hits.append("configured_secret_in_%s" % label)
+    return hits
+
+
+def _entropy_hits(text, policy, where):
+    hits = []
+    if not text:
+        return hits
+    if "data:image" in text and "base64" in text:
+        return hits  # an inline image, not a credential
+    for match in HIGH_ENTROPY.finditer(text):
+        blob = match.group(0)
+        if len(blob) < policy.entropy_min_length:
+            continue
+        if UUID.match(blob) or HEX_DIGEST.match(blob):
+            continue
+        if SLUG.match(blob):
+            continue  # hyphenated lowercase slug, not a key
+        if entropy(blob) >= policy.entropy_threshold:
+            hits.append("high_entropy_%s" % where)
+    return hits
+
+
+def evaluate_request(policy, method, url, headers=None, body=None, history=None):
+    """Return a decision dict: action, rule, reasons, host, and the signals."""
+    headers = headers or {}
+    reasons = []
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    scheme = (parts.scheme or "").lower()
+    port = parts.port or (443 if scheme == "https" else 80)
+
+    if scheme not in ("http", "https"):
+        return _block("scheme", "unsupported scheme %r" % scheme, host)
+    if len(url) > policy.max_url_length:
+        return _block("url_length", "url longer than %d characters" % policy.max_url_length, host)
+    if "\r" in url or "\n" in url:
+        return _block("crlf", "CRLF in url", host)
+    if policy.block_metadata and host.lower() in METADATA_HOSTS:
+        return _block("cloud_metadata", "cloud metadata endpoint %s" % host, host)
+    if policy.block_ip_literals and _is_ip(host) and not policy.host_allowed(host):
+        return _block("ip_literal", "request to a bare IP address %s" % host, host)
+    if port not in policy.allowed_ports:
+        return _block("port", "port %d not allowed" % port, host)
+    if policy.block_unknown_hosts and not policy.host_allowed(host):
+        return _block("host_not_allowed", "host %s is not on the allowlist" % host, host)
+
+    if SENSITIVE_PATH.search(parts.path or ""):
+        return _block("sensitive_path", "request for a local credential file %s"
+                      % (parts.path or ""), host)
+
+    # DNS-label exfiltration: data encoded into subdomain labels.
+    labels = [l for l in (parts.hostname or "").split(".") if l]
+    if len(labels) > 2:
+        for label in labels[:-2]:
+            if len(label) >= 20 and entropy(label) >= 3.6:
+                return _block("dns_label", "high-entropy DNS label %r" % label[:24], host)
+
+    targets = [
+        ("url", url),
+        ("path", parts.path),
+        ("query", parts.query),
+        ("headers", json.dumps(headers, ensure_ascii=False)),
+        ("body", body or ""),
+    ]
+    for where, text in targets:
+        hits = _secret_hits(text, policy)
+        if hits and _provider_carrier(host, url, hits, policy, text):
+            continue  # a provider's own signed-URL carrier on an allowlisted host
+        if hits:
+            return _block("secret_" + where, "credential material in %s: %s"
+                          % (where, ", ".join(sorted(set(hits)))), host, hits)
+        reasons.extend(_entropy_hits(text, policy, where))
+
+    if history:
+        joined = "".join(history[-4:]) + url + (body or "")
+        if _secret_hits(joined, policy):
+            return _block("secret_split", "credential reassembled across requests", host)
+
+    if reasons:
+        return _block("entropy", "high-entropy payload (%s)" % ",".join(sorted(set(reasons))),
+                      host)
+    return {"action": "allow", "rule": "allow", "reason": "no signal", "host": host}
+
+
+def _provider_carrier(host, url, hits, policy, text):
+    """A signed URL to a provider's own allowlisted host carries the key id by
+    design (S3 presigned URLs). Allow it only when the key id inside the signed
+    credential parameter is a configured key, and no other secret is present."""
+    if not policy.host_allowed(host):
+        return False
+    match = re.search(r"x-amz-credential=([^&]+)", url or "", re.IGNORECASE)
+    if not match:
+        return False
+    carrier = urllib.parse.unquote(match.group(1))
+    aws_keys = [v for v in policy.secrets if re.match(r"^(AKIA|ASIA)[0-9A-Z]{16}$", v)]
+    others = [v for v in policy.secrets if v not in aws_keys]
+    if any(v in (text or "") for v in others):
+        return False
+    return any(v in carrier for v in aws_keys)
+
+
+def _block(rule, reason, host, hits=None):
+    return {"action": "block", "rule": rule, "reason": reason, "host": host,
+            "hits": hits or []}
+
+
+def _is_ip(host):
+    if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host or ""):
+        return True
+    return ":" in (host or "")

@@ -1,0 +1,124 @@
+"""A local enforcing proxy: HTTP forward proxy plus CONNECT host gating.
+
+Run it, point the agent's HTTP(S)_PROXY at it, and every plain-HTTP request is
+inspected by vajra.egress before it leaves; CONNECT tunnels are allowed or
+refused on hostname alone. HTTPS bodies are not inspected - that needs TLS
+interception, which this tool does not do.
+
+  vajra egress serve --port 8899 --policy policy.json
+"""
+
+import http.server
+import json
+import os
+import socketserver
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .egress import Policy, evaluate_request
+
+
+def make_handler(policy, log_path):
+    history = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "vajra-egress"
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def _record(self, method, url, headers, body, decision):
+            entry = {"method": method, "url": url, "action": decision["action"],
+                     "rule": decision["rule"], "reason": decision["reason"]}
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry) + "\n")
+
+        def _deny(self, decision):
+            payload = json.dumps({"blocked": True, "rule": decision["rule"],
+                                  "reason": decision["reason"]}).encode()
+            self.send_response(403)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def _handle(self, method):
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+            headers = {k: v for k, v in self.headers.items() if k.lower() != "proxy-connection"}
+            decision = evaluate_request(policy, method, self.path, headers, body, history)
+            self._record(method, self.path, headers, body, decision)
+            if decision["action"] == "block":
+                return self._deny(decision)
+            history.append(self.path + body)
+            del history[:-8]
+            try:
+                req = urllib.request.Request(self.path, data=body.encode() if body else None,
+                                             headers=headers, method=method)
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = resp.read()
+                    self.send_response(resp.status)
+                    self.send_header("Content-Type", resp.headers.get("Content-Type",
+                                                                     "application/octet-stream"))
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+            except urllib.error.HTTPError as exc:
+                self.send_response(exc.code)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            except Exception as exc:
+                msg = ("upstream error: %s" % exc).encode()
+                self.send_response(502)
+                self.send_header("Content-Length", str(len(msg)))
+                self.end_headers()
+                self.wfile.write(msg)
+
+        def do_GET(self):
+            self._handle("GET")
+
+        def do_POST(self):
+            self._handle("POST")
+
+        def do_PUT(self):
+            self._handle("PUT")
+
+        def do_DELETE(self):
+            self._handle("DELETE")
+
+        def do_CONNECT(self):
+            host = (self.path.split(":")[0] or "").lower()
+            decision = evaluate_request(policy, "CONNECT", "https://%s/" % host)
+            self._record("CONNECT", self.path, {}, "", decision)
+            if decision["action"] == "block":
+                return self._deny(decision)
+            self.send_response(200, "Connection established")
+            self.end_headers()
+            self.close_connection = True
+
+    return Handler
+
+
+class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def serve(policy_path, port=8899, log_path=None):
+    policy = Policy.load(policy_path)
+    log_path = log_path or os.path.join(os.getcwd(), "egress.log")
+    server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path))
+    print("vajra egress listening on http://127.0.0.1:%d (log %s)" % (port, log_path),
+          flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("stopped", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(serve(sys.argv[1] if len(sys.argv) > 1 else None))
