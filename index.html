@@ -256,6 +256,19 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 html.mo-done .mo,html.mo-done .mo-w{opacity:1 !important;transform:none !important;transition:none !important}
 html[data-theme="dark"]{--paper:#141210;--card:#1c1917;--ink:#f4efe2;--soft:#ded7c6;--muted:#a49c8b;
   --line:#2f2b27;--line2:#4a453f;--accent:#E08A5C;--ochre:#D9A86F;--brick:#E08A5C}
+
+/* --- vajra's own layout language: a spec sheet. hard rules, an index gutter, no soft cards --- */
+main{counter-reset:spec}
+section{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:26px;align-items:start;
+  border-top:2px solid var(--ink);padding:22px 0 26px;counter-increment:spec}
+section > *{grid-column:2}
+section > h2{grid-column:2;margin:0 0 10px;font-size:27px;line-height:1.18;letter-spacing:-.02em}
+section:before{content:counter(spec,decimal-leading-zero);grid-column:1;grid-row:1;
+  font:600 12px/1.5 var(--mono);letter-spacing:.08em;color:var(--muted);padding-top:4px}
+section.hero{display:block;border-top:none;padding-top:0}
+section.hero:before{content:none}
+@media(max-width:820px){section{grid-template-columns:1fr;column-gap:0}section:before{grid-row:auto;padding:0 0 6px}}
+.card,.panel,[class*="card"]{box-shadow:none !important;border-radius:0 !important}
 </style>
 <style>/* shared motion */
 @media (prefers-reduced-motion: no-preference){
