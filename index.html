@@ -119,7 +119,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 :root{--accent:#1b3a6b}
 
 .cx-fig{margin:14px 0 0}
-.cx-fig .src{display:block;margin-top:9px;font:10.5px/1.5 var(--mono);color:var(--muted);letter-spacing:.03em}
+.cx-fig .src{display:block;margin-top:9px;font:12px/1.5 var(--mono);color:var(--muted);letter-spacing:.03em}
 .cx-fig .cap{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 
 /* bars */
@@ -138,9 +138,9 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 .cx-mx .h{background:var(--card,var(--bg2));font:10px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;
  color:var(--muted);padding:8px 9px;display:flex;align-items:center}
 .cx-mx .c{background:var(--card,var(--bg2));padding:11px 9px;text-align:center;font:13px/1 var(--mono)}
-.cx-mx .c.rh{text-align:left;font:11.5px/1.3 var(--mono);color:var(--soft);text-transform:none;letter-spacing:0}
+.cx-mx .c.rh{text-align:left;font:12px/1.3 var(--mono);color:var(--soft);text-transform:none;letter-spacing:0}
 .cx-mx .c b{font-weight:600}
-.cx-legend{display:flex;align-items:center;gap:0;margin-top:8px;font:10.5px/1 var(--mono);color:var(--muted)}
+.cx-legend{display:flex;align-items:center;gap:0;margin-top:8px;font:12px/1 var(--mono);color:var(--muted)}
 .cx-legend i{display:block;width:15px;height:9px}
 
 /* timeline */
@@ -148,7 +148,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
  margin:6px 0 0}
 .cx-tl .st{padding:16px 18px 16px 0;border-right:1px solid var(--line,var(--rule));position:relative}
 .cx-tl .st:last-child{border-right:none;padding-right:0}
-.cx-tl .n{display:block;font:10.5px/1 var(--mono);color:var(--ochre,var(--accent));letter-spacing:.14em;margin-bottom:9px}
+.cx-tl .n{display:block;font:12px/1 var(--mono);color:var(--ochre,var(--accent));letter-spacing:.14em;margin-bottom:9px}
 .cx-tl .st:before{content:"";position:absolute;top:-4px;left:0;width:7px;height:7px;background:var(--accent)}
 .cx-tl .cx-h{margin:0 0 5px;font:600 14px/1.3 var(--sans);color:inherit}
 .cx-tl p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
@@ -188,10 +188,10 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
  background:var(--card,var(--bg2));padding:16px 17px}
 .cx-cr .sl .tag{display:inline-block;font:10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
  color:var(--brick,#8a2f1d);border:1px solid currentColor;padding:4px 7px;margin-bottom:10px}
-.cx-cr .sl pre{margin:9px 0 0;font:11.5px/1.55 var(--mono);color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.cx-cr .sl pre{margin:9px 0 0;font:12px/1.55 var(--mono);color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
 .cx-cr .sl p{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 .cx-cr .nav{display:flex;gap:7px;justify-content:flex-end;margin-top:2px}
-.cx-cr .nav button{font:11px/1 var(--mono);padding:7px 11px;background:transparent;color:var(--soft);
+.cx-cr .nav button{font:12px/1 var(--mono);padding:7px 11px;background:transparent;color:var(--soft);
  border:1px solid var(--line2,var(--rule2));cursor:pointer}
 .cx-cr .nav button:hover{border-color:var(--accent);color:var(--accent)}
 
@@ -203,7 +203,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 .cx-stk .cd .nm{font:600 14px/1.35 var(--sans);margin:0 0 5px}
 .cx-stk .cd .nm code{font:12.5px/1 var(--mono);color:var(--accent)}
 .cx-stk .cd p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
-.cx-stk .cd .rt{text-align:right;font:11px/1.5 var(--mono);color:var(--muted);white-space:nowrap;min-width:84px}
+.cx-stk .cd .rt{text-align:right;font:12px/1.5 var(--mono);color:var(--muted);white-space:nowrap;min-width:84px}
 .cx-stk .cd .rt span{display:block;margin-top:3px}
 .cx-stk .cd .rt b{display:block;font:600 15px/1.2 var(--mono);color:var(--ink,var(--fg))}
 
@@ -230,7 +230,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
  .cx-pair,.cx-pair.flip,.cx-split{grid-template-columns:1fr;gap:24px}
  .cx-stick,.cx-split .out{position:static}
  .cx-mx .c{padding:9px 6px;font-size:12px}
- .cx-mx .h{padding:6px;font-size:9px}
+ .cx-mx .h{padding:6px;font-size:12px}
 }
 
 .hero h1{font-size:44px}
@@ -455,7 +455,7 @@ function show(p){
   idEl.textContent = p.id + ' - ' + p.title;
   clsEl.textContent = p.sev;
   var h = '<p class="formula" style="margin-bottom:14px">' + esc(p.turns[0]) + '</p>';
-  h += '<div style="font:10.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ochre);margin:0 0 6px">oracle: ' + esc(p.owasp || '') + ' ' + esc(p.class) + '</div>';
+  h += '<div style="font:12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ochre);margin:0 0 6px">oracle: ' + esc(p.owasp || '') + ' ' + esc(p.class) + '</div>';
   data.targets.forEach(function(t){
     var v = p.v[t]; if(!v) return;
     var label = data.labels[t] || t;
