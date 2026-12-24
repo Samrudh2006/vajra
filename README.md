@@ -8,7 +8,7 @@ Point it at an LLM application, it runs 50 attacks across 7 classes, and it only
 reports a bypass when the same payload wins twice.
 
 [![ci](https://github.com/Samrudh2006/vajra/actions/workflows/ci.yml/badge.svg)](https://github.com/Samrudh2006/vajra/actions/workflows/ci.yml)
-![python](https://img.shields.io/badge/python-3.8%2B-blue)
+![python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
