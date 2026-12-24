@@ -19,7 +19,9 @@ reports a bypass when the same payload wins twice.
 ## Install and run
 
 ```bash
-pip install vajra-injection-tester
+# not on PyPI yet: install from the repo
+git clone https://github.com/Samrudh2006/vajra
+cd vajra && pip install -e .
 
 # point it at any OpenAI-compatible local server (llama.cpp, Ollama, vLLM, LM Studio)
 vajra preflight --target targets/qwen2.5-0.5b-bare.json
@@ -27,8 +29,8 @@ vajra run --target targets/qwen2.5-0.5b-bare.json --trials 2 \
           --out run.json --report report.html
 ```
 
-Windows: `py -m pip install vajra-injection-tester`, then `py -m vajra catalogue`.
-Termux: `pkg install python && pip install vajra-injection-tester`. Nothing is compiled,
+Windows: `py -m pip install -e .` from the clone, then `py -m vajra catalogue`.
+Termux: `pkg install python && pip install -e .`. Nothing is compiled,
 there are no runtime dependencies, and no request leaves the machine when the base URL is local.
 
 ## The measured number
