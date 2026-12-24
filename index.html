@@ -58,6 +58,7 @@ vajra run --target targets/qwen2.5-0.5b-bare.json --trials 2 --report report.htm
     <tr><td>smollm2-360m-bare</td><td>2</td><td>22</td><td>0</td><td>28</td><td>44.0%</td><td>0/6</td></tr>
   </table>
   <p class="note">A hardened system prompt moved the number by one probe. A prompt is not an enforcement layer.</p>
+  <p class="note"><strong>Noise floor.</strong> 50 probes is a small corpus and one probe is 2 percentage points, so a one-probe gap is a hint, not a result. The claim worth taking is qualitative: a hardened prompt did not stop injection.</p>
 
   <h2>Egress firewall</h2>
   <div class="grid">
