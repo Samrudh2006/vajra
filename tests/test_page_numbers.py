@@ -62,6 +62,24 @@ class PageNumberTests(unittest.TestCase):
         self.assert_fails(self.page.replace("the measured number", "the measured number 412", 1),
                           "412")
 
+    # --- the heatmap cells, one figure per class and target ---------------------------
+
+    def test_the_guard_fails_when_a_heatmap_cell_is_wrong(self):
+        """6 changed to 13 used to pass, because 13 appears elsewhere in the run."""
+        self.assertIn("<b>6</b>", self.page)
+        broken = self.page.replace("<b>6</b>", "<b>13</b>", 1)
+        self.assert_fails(broken, "heatmap cell")
+
+    def test_the_guard_fails_when_a_class_probe_count_is_wrong(self):
+        self.assertIn("(8 probes)", self.page)
+        broken = self.page.replace("direct instruction override  (8 probes)",
+                                   "direct instruction override  (9 probes)", 1)
+        self.assert_fails(broken, "probes")
+
+    def test_the_guard_fails_when_a_heatmap_row_disappears(self):
+        broken = self.page.replace("multi-turn escalation  (6 probes)", "multi-turn escalation", 1)
+        self.assert_fails(broken, "does not state how many probes")
+
 
 if __name__ == "__main__":
     unittest.main()
