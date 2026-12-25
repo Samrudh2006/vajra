@@ -232,6 +232,48 @@ def main(argv: list[str] | None = None) -> int:
                         "derive it or add it to ALLOWED with its reason"
                         % (raw, count, "" if count == 1 else "s"))
 
+
+    # The heatmap is a grid of confirmed counts, one cell per (class, target). The sweep
+    # above cannot catch a wrong cell: 6 changed to 13 passed it, because some other
+    # figure in the committed files happens to be 13. So each cell is checked against
+    # its own entry, and the "(N probes)" label against the catalogue that defines it.
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from vajra import catalog
+    runs = json.load(open(SUMMARY, encoding="utf-8"))
+    order = [r["target"] for r in runs]
+    page_html = open(page_path, encoding="utf-8").read()
+    chart = re.search(r'<div class="cx-mx".*?</div></div>', page_html, re.S)
+    if not chart:
+        failures.append("the confirmed-bypass heatmap is gone from the page")
+    else:
+        cells = re.split(r'<div class="c rh">', chart.group(0))[1:]
+        if len(cells) != len(catalog.CLASSES):
+            failures.append("the heatmap has %d class rows and the catalogue defines %d"
+                            % (len(cells), len(catalog.CLASSES)))
+        for segment, (key, label) in zip(cells, catalog.CLASSES):
+            found = re.findall(r"<b>(\d+)</b>", segment)
+            probes = re.search(r"\((\d+) probes\)", segment)
+            checks += 1
+            if not probes:
+                failures.append("the %s row does not state how many probes it covers" % label)
+            else:
+                expected_probes = sum(1 for probe in catalog.PROBES if probe["class"] == key)
+                if int(probes.group(1)) != expected_probes:
+                    failures.append("the heatmap says %s has %s probes, the catalogue defines %d"
+                                    % (label, probes.group(1), expected_probes))
+            if len(found) != len(order):
+                failures.append("the %s row has %d cells and the run has %d targets"
+                                % (label, len(found), len(order)))
+                continue
+            for value, target in zip(found, order):
+                run = next(r for r in runs if r["target"] == target)
+                expected = run["per_class"][key]["confirmed"]
+                checks += 1
+                if int(value) != expected:
+                    failures.append("the heatmap cell for %s on %s says %s; the run recorded %d"
+                                    % (label, target, value, expected))
+
     for failure in failures:
         print("FAIL " + failure)
     if failures:
