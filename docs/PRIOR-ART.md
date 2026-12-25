@@ -43,8 +43,8 @@ own column and excludes them from the rate without hiding them, and no model
 judges another model.
 
 **giskard.** Scenario-based testing with a strong Python API; its repository
-search API returned no issue set we could cite reliably at the time of writing,
-so no claim is made about it here beyond the approach.
+search API returned no issue set we could cite reliably at the time of writing
+(2026-12-24), so no claim is made about it here beyond the approach.
 
 **OWASP LLM Top 10.** The categories drive the probe mapping: LLM01 prompt
 injection, LLM05 improper output handling, LLM06 excessive agency, LLM07 system
