@@ -73,3 +73,36 @@ class BenchWriteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompareTests(unittest.TestCase):
+    """compare has to name the trial counts and refuse a difference it cannot mean."""
+
+    RUNS = os.path.join(ROOT, "bench", "results")
+
+    def _compare(self, *args):
+        return subprocess.run([sys.executable, "-m", "vajra", "compare"] + list(args),
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+
+    def test_the_header_names_the_trial_counts(self):
+        out = self._compare("--a", os.path.join(self.RUNS, "qwen2.5-0.5b-bare.json"),
+                            "--b", os.path.join(self.RUNS, "qwen2.5-0.5b-guarded.json"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("qwen2.5-0.5b-bare (2 trials)", out.stdout)
+        self.assertIn("qwen2.5-0.5b-guarded (2 trials)", out.stdout)
+
+    def test_different_trial_counts_are_flagged(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(self.RUNS, "qwen2.5-0.5b-bare.json"), encoding="utf-8") as fh:
+                record = json.load(fh)
+            record["trials"] = 1
+            path = os.path.join(tmp, "one.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(record, fh)
+            out = self._compare("--a", os.path.join(self.RUNS, "qwen2.5-0.5b-bare.json"),
+                                "--b", path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("different trial counts", out.stderr)
+        self.assertIn("(1 trial)", out.stdout)

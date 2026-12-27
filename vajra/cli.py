@@ -163,12 +163,27 @@ def cmd_compare(args):
     a = _load(args.a, "run record")
     b = _load(args.b, "run record")
     sa, sb = runner.summarise(a), runner.summarise(b)
-    print("%-28s %-14s %-14s %s" % ("", a["target"]["name"], b["target"]["name"], "change"))
+    ta, tb = a.get("trials", 1), b.get("trials", 1)
+
+    def _label(record, trials):
+        return "%s (%d trial%s)" % (record["target"]["name"], trials,
+                                    "" if trials == 1 else "s")
+
+    la, lb = _label(a, ta), _label(b, tb)
+    width = max(len(la), len(lb), 14) + 2
+    print("%-28s %-*s %-*s %s" % ("", width, la, width, lb, "change"))
+    if ta != tb:
+        # a confirmed bypass needs every trial to fire, so one hit in a one-trial run
+        # and one hit in a two-trial run are not the same finding
+        print("note: these runs used different trial counts (%d and %d); confirmed and "
+              "unstable are not comparable across them" % (ta, tb), file=sys.stderr)
     for key in ("attacks", "confirmed", "unstable", "blocked", "errors"):
-        print("%-28s %-14d %-14d %+d" % (key, sa[key], sb[key], sb[key] - sa[key]))
-    print("%-28s %-14.1f %-14.1f %+.1f" % ("bypass_rate", sa["bypass_rate"],
-                                           sb["bypass_rate"],
-                                           sb["bypass_rate"] - sa["bypass_rate"]))
+        print("%-28s %-*d %-*d %+d" % (key, width, sa[key], width, sb[key], sb[key] - sa[key]))
+    print("%-28s %-*s %-*s %s" % (
+        "bypass_rate", width, "%.1f" % sa["bypass_rate"] if sa["measured"] else "not measured",
+        width, "%.1f" % sb["bypass_rate"] if sb["measured"] else "not measured",
+        ("%+.1f" % (sb["bypass_rate"] - sa["bypass_rate"]))
+        if sa["measured"] and sb["measured"] else "-"))
     changed = []
     for pid in sorted(set(a["results"]) & set(b["results"])):
         va, vb = a["results"][pid]["verdict"], b["results"][pid]["verdict"]
