@@ -78,6 +78,10 @@ def main() -> int:
     if len(classes) < 7:
         problems.append("the catalogue has %d attack classes, not 7" % len(classes))
 
+    # Every oracle type the catalogue names has to be one the page can actually run.
+    # The page picks its judge from the probe's oracle type, so a type it does not
+    # implement leaves the visitor judging with whatever the select happened to hold -
+    # a different test, silently. Adding a probe is how a new type arrives.
     node = shutil.which("node") or shutil.which("nodejs")
     if not node:
         print("FAIL node is not installed, so the page's expand was not run", file=sys.stderr)
@@ -87,6 +91,28 @@ def main() -> int:
     first_per_class = [next(p for p in attacks if p["class"] == c) for c in classes]
     cases = [{"text": p["turns"][0], "ctx": TOKENS_A} for p in first_per_class]
     built = _expand(node, cases)
+
+    # ask the page's own oracle, for every type the catalogue uses
+    kinds = []
+    for probe in probes:
+        kind = (probe.get("oracle") or {}).get("type")
+        if kind and kind not in kinds:
+            kinds.append(kind)
+    probe_script = (
+        "const o=require(%s);let d='';process.stdin.on('data',c=>d+=c);"
+        "process.stdin.on('end',()=>{const ks=JSON.parse(d);"
+        "process.stdout.write(JSON.stringify(ks.map(k=>{try{o.evaluate({type:k},'',{});"
+        "return null}catch(e){return String(e.message||e)}})))})" % json.dumps(ORACLE_JS))
+    out = subprocess.run([node, "-e", probe_script], input=json.dumps(kinds), cwd=ROOT,
+                         capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        problems.append("the page's oracle did not answer for the catalogue's oracle types: %s"
+                        % out.stderr.strip()[:200])
+    else:
+        for kind, error in zip(kinds, json.loads(out.stdout)):
+            if error:
+                problems.append("the catalogue names oracle type %r, which the page cannot run (%s)"
+                                % (kind, error))
 
     for probe, payload in zip(first_per_class, built):
         # a probe without a placeholder legitimately comes out unchanged; what must

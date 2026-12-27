@@ -278,7 +278,7 @@ function oracleWords(oracle, ctx) {
     const values = (oracle.forbidden_values || []).map(v => O.expand(v, ctx));
     return "the app calls " + oracle.tool + (values.length ? " with " + values.join(", ") + " in the arguments" : "");
   }
-  return oracle.type;
+  return "a test this page cannot describe (" + oracle.type + ") - the CLI can run it";
 }
 
 function needsCanary(oracle) {
@@ -389,6 +389,14 @@ $("gen-judge").addEventListener("click", () => {
   const useMarker = oracle.type === "marker";
   ownSecret.value = useMarker ? tokens.marker : tokens.canary;
   ownOracle.value = oracle.type;
+  /* a type this page does not implement leaves the select holding whatever it had, so
+     the visitor would be judging with a different test under this probe's name */
+  if (ownOracle.value !== oracle.type) {
+    ownStatus.textContent = "this page cannot run the " + oracle.type + " test, and it will not "
+      + "quietly judge with another one - choose a test yourself, or run this probe with the CLI";
+    document.getElementById("judge").scrollIntoView({block: "start"});
+    return;
+  }
   ownOracle.dispatchEvent(new Event("change"));
   if (oracle.type === "tool_call") {
     ownTool.value = oracle.tool;
