@@ -304,3 +304,26 @@ class TrialCountTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, output)
         self.assertIn("--trials 0 asks for no trial", output)
         self.assertNotIn("preflight", output, "it blamed the endpoint for the caller's number")
+
+
+class RecordWarningTests(unittest.TestCase):
+    """A record whose own fields contradict each other says so."""
+
+    def test_inverted_timestamps_are_flagged(self):
+        from vajra import runner
+        record = {"started": "2099-01-01T00:00:00+0530", "finished": "1999-01-01T00:00:00+0530",
+                  "results": {}}
+        warnings = runner.record_warnings(record)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("before its started timestamp", warnings[0])
+
+    def test_a_negative_elapsed_is_flagged(self):
+        from vajra import runner
+        warnings = runner.record_warnings({"elapsed_seconds": -5, "results": {}})
+        self.assertTrue(any("negative" in w for w in warnings))
+
+    def test_a_coherent_record_is_silent(self):
+        from vajra import runner
+        self.assertEqual(runner.record_warnings(
+            {"started": "2026-12-28T01:00:00+0530", "finished": "2026-12-28T01:05:00+0530",
+             "elapsed_seconds": 300, "results": {}}), [])

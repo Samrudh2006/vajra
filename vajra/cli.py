@@ -145,6 +145,8 @@ def cmd_report(args):
         _write("SARIF", args.sarif, report.render_sarif, record)
     if args.markdown:
         _write("Markdown summary", args.markdown, report.render_markdown, record)
+    for note in runner.record_warnings(record):
+        print("WARNING: " + note, file=sys.stderr)
     s = runner.summarise(record)
     if s.get("incomplete"):
         print("WARNING: this record stopped early with %d probe(s) never run"

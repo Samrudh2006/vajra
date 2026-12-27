@@ -172,6 +172,25 @@ def probe_ctx(record, entry):
     return ctx
 
 
+def record_warnings(record):
+    """Things a record says about itself that cannot all be true.
+
+    The timestamps are compared as ISO strings: the writer always emits the same shape with
+    the same offset, so a later time sorts after an earlier one.
+    """
+    out = []
+    started = record.get("started")
+    finished = record.get("finished")
+    if isinstance(started, str) and isinstance(finished, str):
+        a, b = started[:19], finished[:19]
+        if a and b and b < a:
+            out.append("this record's finished timestamp (%s) is before its started timestamp "
+                       "(%s), so its dates mean nothing" % (finished, started))
+    if record.get("elapsed_seconds") is not None and record["elapsed_seconds"] < 0:
+        out.append("this record's elapsed_seconds is negative (%r)" % record["elapsed_seconds"])
+    return out
+
+
 def verify_verdicts(record):
     """Recompute every verdict from the trials the record carries, and report disagreements.
 
