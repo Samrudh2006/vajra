@@ -100,11 +100,30 @@ and 4,156 bytes. Fraunces is instanced at 600 on both pages, and the remaining f
 are subset to printable ASCII, Latin-1, general punctuation, arrows and geometric
 shapes.
 
-Two guards keep this: `scripts/check_page_weight.py` sums the console's own assets
-from the repository with gzip -9 and fails over a recorded budget (108,256 bytes
-today), and `scripts/check_font_coverage.py` reads each page's text and fails if a
-character it shows is missing from the faces that page loads.
+Two guards keep this: `scripts/check_page_weight.py` sums each page's own assets from
+the repository with gzip -9 and fails over the budget recorded in that script (the
+number lives there and nowhere else, so it cannot drift out of date here), and
+`scripts/check_font_coverage.py` reads each page's text and fails if a character it
+shows is missing from the faces that page loads.
 
 The load and DOMContentLoaded times are not recorded here: they were taken through a
 shared browser session and moved by seconds between runs on unchanged pages, so they
 are not a measurement of this change.
+
+## The console's recount at size
+
+A visitor can hand the console a whole run file and it recounts every stored output in
+the browser. The question was whether a real run file freezes the tab. Measured on the
+live page (2026-12-28), from the file being picked to the figures and the table being
+on screen, with the timestamps taken in the page:
+
+| run file | probes | trials | time to render | JS heap after |
+| --- | --- | --- | --- | --- |
+| 4.4 MB | 2,016 | 4,032 | 133 ms | 5 MB |
+| 22.1 MB | 10,080 | 20,160 | 527 ms | 8 MB |
+
+Both files were built by replicating the fifty probes of the bare run, so the rate they
+recount is the published 52.0% and a wrong recount would show up as a different number.
+That is about 40 microseconds per probe, linear in the file, so the recount is not a
+bottleneck at any size a real run reaches. 22.1 MB is near the 25 MiB ceiling the
+browser's file picker imposes.
