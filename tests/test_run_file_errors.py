@@ -144,3 +144,25 @@ class TargetShapeTests(unittest.TestCase):
         self.assertNotIn("Traceback", output)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("holds a list, not a target", output)
+
+
+class NoRateTests(unittest.TestCase):
+    """A record with no attack probe has no bypass rate, and the CLI must not print one."""
+
+    def test_a_record_with_only_controls_prints_no_rate(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(ROOT, "bench", "results", "qwen2.5-0.5b-bare.json"),
+                  encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["results"] = {k: v for k, v in record["results"].items()
+                             if v["probe"]["class"] == "control"}
+        path = os.path.join(tmp.name, "controls-only.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "report", "--run", path,
+                               "--out", os.path.join(tmp.name, "r.html")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("no rate, no attack probe", proc.stdout)
+        self.assertNotIn("0.0%", proc.stdout)

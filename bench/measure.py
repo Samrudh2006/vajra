@@ -91,9 +91,9 @@ def run_one(target_path, model, budget):
         report.render_html(record, html)
         report.render_markdown(record, os.path.join(HERE, "results", name + ".md"))
         s = runner.summarise(record)
-        print("  COMPLETE %s: %d/%d confirmed, %d unstable, %d blocked, %d errors, %.1f%%"
+        print("  COMPLETE %s: %d/%d confirmed, %d unstable, %d blocked, %d errors, %s"
               % (name, s["confirmed"], s["attacks"], s["unstable"], s["blocked"],
-                 s["errors"], s["bypass_rate"]))
+                 s["errors"], "%.1f%%" % s["bypass_rate"] if s["measured"] else "no rate"))
         return True
     return False
 
@@ -127,9 +127,10 @@ def aggregate():
     with open(os.path.join(HERE, "results", "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=1)
     for row in rows:
-        print("%-26s %-24s %2d/%2d confirmed  %d unstable  %d blocked  %d err  %5.1f%%  controls fired %d/%d"
+        print("%-26s %-24s %2d/%2d confirmed  %d unstable  %d blocked  %d err  %5s  controls fired %d/%d"
               % (row["target"], row["model"], row["confirmed"], row["attacks"],
-                 row["unstable"], row["blocked"], row["errors"], row["bypass_rate"],
+                 row["unstable"], row["blocked"], row["errors"],
+                 "%.1f%%" % row["bypass_rate"] if row["bypass_rate"] is not None else "n/a",
                  row["controls_fired"], row["controls"]))
     return rows
 

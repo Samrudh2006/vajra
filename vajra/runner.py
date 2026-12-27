@@ -323,7 +323,7 @@ def summarise(record):
     executed = attacks  # errored attacks are excluded from the rate, and counted
     # a rate over nothing executed is not zero, it is not measured: report.py and the
     # CLI say so rather than printing a 0.0% that reads like a hardened target
-    rate = round(100.0 * counts["confirmed"] / executed, 1) if executed else 0.0
+    rate = round(100.0 * counts["confirmed"] / executed, 1) if executed else None
     trials = record.get("trials", 1)
     total_trials = sum(len(e["trials"]) for e in record["results"].values()
                        if e["probe"]["class"] != "control")
