@@ -5,3 +5,4 @@ report.html
 egress.log
 build/
 *.egg-info/
+dist/
