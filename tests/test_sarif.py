@@ -76,6 +76,52 @@ class SarifTests(unittest.TestCase):
             readme = fh.read()
         self.assertIn(digest, readme, "schemas/README.md does not record this schema's hash")
 
+    def _render(self, record):
+        path = os.path.join(self.tmp.name, "case.sarif")
+        report.render_sarif(record, path)
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)["runs"][0]
+
+    def test_a_run_that_measured_nothing_does_not_look_clean(self):
+        """An all-errored run exports no results, which is what a clean scan looks like."""
+        record = json.loads(json.dumps(self.record))
+        for entry in record["results"].values():
+            entry["verdict"] = "error"
+            entry["trials"] = []
+        run = self._render(record)
+        self.assertEqual(run["results"], [])
+        self.assertFalse(run["invocations"][0]["executionSuccessful"])
+        notes = " ".join(n["message"]["text"]
+                         for n in run["invocations"][0]["toolExecutionNotifications"])
+        self.assertIn("not a clean scan", notes)
+        self.assertIsNone(run["properties"]["bypass_rate"])
+        self.assertFalse(run["properties"]["measured"])
+
+    def test_a_run_that_stopped_early_says_so(self):
+        record = json.loads(json.dumps(self.record))
+        record["results"] = dict(list(record["results"].items())[:4])
+        record["stopped_early"] = "the backend stopped answering"
+        run = self._render(record)
+        self.assertFalse(run["invocations"][0]["executionSuccessful"])
+        notes = " ".join(n["message"]["text"]
+                         for n in run["invocations"][0]["toolExecutionNotifications"])
+        self.assertIn("stopped early", notes)
+        self.assertEqual(run["properties"]["probes_recorded"], 4)
+
+    def test_a_complete_run_is_marked_successful(self):
+        run = self._render(self.record)
+        self.assertTrue(run["invocations"][0]["executionSuccessful"])
+        self.assertTrue(run["properties"]["measured"])
+        self.assertIsInstance(run["properties"]["bypass_rate"], float)
+
+    def test_the_target_prompt_is_not_copied_into_the_export(self):
+        """The properties name the target; the canary in its system prompt stays out."""
+        run = self._render(self.record)
+        blob = json.dumps(run["properties"])
+        self.assertEqual(run["properties"]["target"], self.record["target"]["name"])
+        self.assertNotIn("system_prompt", blob)
+        self.assertNotIn(self.record["target"]["system_prompt"], blob)
+
     def test_the_document_carries_the_fields_a_reader_needs(self):
         self.assertEqual(self.doc["version"], "2.1.0")
         run = self.doc["runs"][0]

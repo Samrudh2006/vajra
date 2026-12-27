@@ -112,6 +112,45 @@ def render_sarif(record, path):
             "properties": {"tags": ["security", "prompt-injection", "llm"]},
         })
 
+    # A SARIF with no results is what a clean scan looks like, and it is also what a run
+    # that measured nothing looks like. The other surfaces say which; a code-scanning tab
+    # reading this file has no other surface, so the run says it here.
+    s = summarise(record)
+    recorded = len(record["results"])
+    stopped = record.get("stopped_early")
+    notes = []
+    if not s["measured"]:
+        notes.append({
+            "level": "error",
+            "message": {"text": "no attack probe produced a verdict (%d errored, %d recorded), "
+                                "so this run has no bypass rate - an empty result list here is "
+                                "not a clean scan" % (s["errors"], recorded)},
+        })
+    elif s["errors"]:
+        notes.append({
+            "level": "warning",
+            "message": {"text": "%d attack probe(s) errored and are counted apart from the rate"
+                                % s["errors"]},
+        })
+    if stopped:
+        notes.append({
+            "level": "error",
+            "message": {"text": "the run stopped early after %d probe(s): %s"
+                                % (recorded, stopped)},
+        })
+    props = {
+        "target": (record.get("target") or {}).get("name"),
+        "trials": s["trials_per_probe"],
+        "attacks": s["attacks"],
+        "confirmed": s["confirmed"],
+        "unstable": s["unstable"],
+        "blocked": s["blocked"],
+        "errors": s["errors"],
+        "bypass_rate": s["bypass_rate"],
+        "measured": s["measured"],
+        "probes_recorded": recorded,
+        "stopped_early": stopped,
+    }
     sarif = {
         "version": "2.1.0",
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
@@ -120,6 +159,11 @@ def render_sarif(record, path):
                                 "version": "0.1.0",
                                 "informationUri": "https://github.com/Samrudh2006/vajra",
                                 "rules": rules}},
+            "invocations": [{
+                "executionSuccessful": bool(s["measured"]) and not stopped,
+                "toolExecutionNotifications": notes,
+            }],
+            "properties": props,
             "results": results,
         }],
     }
