@@ -1,4 +1,13 @@
-"""Renderers: HTML findings report, CSV, SARIF, Markdown summary."""
+"""Renderers: HTML findings report, CSV, SARIF, Markdown summary.
+
+Everything quoted here came out of the target, so it is untrusted in whatever format is
+being emitted: a model answer carrying newlines, pipes, backticks or angle brackets can
+rewrite the document that reports on it - the target edits the finding about itself and
+the reader cannot tell. Escaping is per format, not global. HTML escapes angle brackets,
+Markdown needs its code spans fenced and its line breaks collapsed, CSV needs quoting,
+JSON needs neither - so each writer escapes for the format it emits and none of them
+relies on another writer having escaped already.
+"""
 
 import csv
 import html

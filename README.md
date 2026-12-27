@@ -200,6 +200,13 @@ leak. Each writer here says what it stores:
 | `vajra report` (HTML, Markdown, CSV, SARIF) | the same, arranged for a reader | the canary in the evidence is the point: a finding you can check |
 | `vajra egress serve --log` | one line per decision: method, url, action, rule, reason | **redacted**: configured secrets, vajra's own canary and marker, and any long query-string value that looks like a key are replaced with `[redacted]` before the line is written |
 
+The same distrust applies to the report formats. What the target said is untrusted in
+the document that reports it: an answer carrying newlines, pipes, backticks or angle
+brackets can rewrite the finding about itself if it is pasted in raw. Escaping is per
+format, not global - HTML escapes angle brackets, Markdown fences its code spans and
+collapses line breaks, CSV quotes its fields - and each writer escapes for its own
+output rather than trusting another's.
+
 The redaction is deliberately blunt, because a log outlives the request: a query value
 of 24 characters or more that mixes letters and digits, or any value the policy lists
 as a secret, is replaced. It is not a promise about everything else - a secret vajra has
