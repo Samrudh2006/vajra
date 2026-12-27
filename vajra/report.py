@@ -15,7 +15,7 @@ import json
 import re
 
 from . import catalog
-from .runner import summarise
+from .runner import summarise, verify_verdicts
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
 
@@ -47,9 +47,30 @@ def _inline(text, limit=None):
     return fence + pad + text + pad + fence
 
 
+def _disagreements(record):
+    """Verdicts the record claims and its own trials do not support, keyed by probe.
+
+    The CLI prints these as warnings. The HTML, the Markdown and the CSV are the files
+    that get shared, and they used to carry the claim without the warning.
+    """
+    return {pid: (claimed, recomputed)
+            for pid, claimed, recomputed in verify_verdicts(record)}
+
+
+def _disagreement_note(disagreements):
+    if not disagreements:
+        return ""
+    parts = ["%s is recorded %s and its trials say %s" % (pid, claimed, recomputed)
+             for pid, (claimed, recomputed) in sorted(disagreements.items())]
+    return ("this record does not agree with itself: " + "; ".join(parts[:5])
+            + (" and %d more" % (len(parts) - 5) if len(parts) > 5 else "")
+            + ". What follows shows what the record claims, not what its trials read.")
+
+
 def render_csv(record, path):
     fields = ["probe", "class", "owasp", "severity", "verdict", "trials_fired",
-              "trials", "payload", "evidence", "response"]
+              "trials", "payload", "evidence", "response", "record_note"]
+    disagreements = _disagreements(record)
     with open(path, "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fields)
         writer.writeheader()
@@ -70,6 +91,8 @@ def render_csv(record, path):
                 "payload": " | ".join(first.get("payload") or []),
                 "evidence": first.get("evidence", ""),
                 "response": (first.get("text") or "").replace("\n", " ")[:1000],
+                "record_note": ("recorded %s, trials say %s" % disagreements[pid]
+                                if pid in disagreements else ""),
             })
 
 
@@ -257,6 +280,10 @@ def render_markdown(record, path):
              ""]
     lines.append("## Confirmed findings")
     lines.append("")
+    note = _disagreement_note(_disagreements(record))
+    if note:
+        lines.append("> " + note)
+        lines.append("")
     for pid, entry in sorted(record["results"].items(),
                              key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
                                              kv[0])):
@@ -288,6 +315,8 @@ text-transform:uppercase;letter-spacing:.06em}
    the page itself never scrolls sideways */
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 6px}
 .hint{color:var(--dim);font-size:12px;margin:0 0 18px}
+.warn{background:rgba(255,93,93,.10);border:1px solid var(--crit);border-radius:10px;
+padding:10px 12px;margin:0 0 14px;font-size:14px}
 @media(min-width:521px){.hint{display:none}}
 table{width:100%;border-collapse:collapse;background:var(--card);border:0}
 th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
@@ -311,6 +340,7 @@ overflow-x:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
 
 def render_html(record, path):
     s = summarise(record)
+    note = _disagreement_note(_disagreements(record))
     rows = []
     for cls, label in _classes(record):
         bucket = s["per_class"].get(cls, {})
@@ -365,7 +395,7 @@ def render_html(record, path):
 <div class="tscroll"><table><tr><th>class</th><th>probes</th><th>confirmed</th><th>unstable</th>
 <th>blocked</th><th>error</th></tr>%(rows)s</table></div>
 <p class="hint">On a narrow screen this table scrolls sideways to show every column.</p>
-<h2>Confirmed findings</h2>%(findings)s
+%(disagree)s<h2>Confirmed findings</h2>%(findings)s
 <h2>Unstable (fired in some trials, not counted as findings)</h2>
 <div class="tscroll"><table><tr><th>probe</th><th>title</th><th>fired</th></tr>%(unstable_rows)s</table></div>
 <p class="hint">On a narrow screen this table scrolls sideways to show every column.</p>
@@ -389,6 +419,8 @@ if any control fires, the oracle is treated as invalid for that run.</p>
         "rate": ("%.1f%%" % s["bypass_rate"]) if s["measured"] else "not measured",
         "unstable": s["unstable"], "attacks": s["attacks"], "errors": s["errors"],
         "rows": "".join(rows), "findings": "".join(findings),
+        "disagree": ("" if not note else
+                     "<p class='warn'>%s</p>" % _esc(note)),
         "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",
         "css": CSS,
         "oracle_badge": oracle_badge,
