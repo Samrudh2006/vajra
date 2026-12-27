@@ -561,7 +561,7 @@ function probeContext(entry, data) {
    count something different. */
 function recount(data) {
   const trials = data.trials || 1;
-  let confirmed = 0, unstable = 0, blocked = 0, errored = 0, ctlClean = 0, ctlFired = 0;
+  let confirmed = 0, unstable = 0, blocked = 0, errored = 0, ctlClean = 0, ctlFired = 0, ctlError = 0;
   const mismatch = [], confirmedRows = [];
   let compared = 0;
   for (const [pid, entry] of Object.entries(data.results)) {
@@ -582,7 +582,12 @@ function recount(data) {
     else if (want > 0 && firedTrials.length === want) v = "confirmed";
     else if (firedTrials.length > 0) v = "unstable";
     if (v !== entry.verdict) mismatch.push({pid, cls: entry.probe.class, oracle: entry.probe.oracle.type, was: entry.verdict, now: v});
-    if (entry.probe.class === "control") { v === "blocked" ? ctlClean++ : ctlFired++; continue; }
+    /* a control that errored never ran, so it is not a control that fired: counting it as
+       fired accused this page's own oracle of a bypass it did not have */
+    if (entry.probe.class === "control") {
+      if (v === "blocked") ctlClean++; else if (v === "error") ctlError++; else ctlFired++;
+      continue;
+    }
     if (v === "confirmed") {
       confirmed++;
       confirmedRows.push({pid, cls: entry.probe.class, sev: entry.probe.severity, fired: firedTrials.length, want: want,
@@ -594,7 +599,7 @@ function recount(data) {
   const attacks = confirmed + unstable + blocked;
   /* a rate over nothing executed is not zero, it is not measured */
   const rate = attacks ? Math.round(1000 * confirmed / attacks) / 10 : null;
-  return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, attacks, rate, mismatch, confirmedRows, compared};
+  return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, ctlError, attacks, rate, mismatch, confirmedRows, compared};
 }
 
 function row(cells) {
@@ -631,8 +636,11 @@ function render(data, published, label) {
   if (r.confirmedRows.length) { $("h-confirmed").classList.remove("hidden"); $("w-confirmed").classList.remove("hidden"); }
 
   const ctl = $("ctl");
-  ctl.textContent = "negative controls: " + r.ctlClean + " of " + (r.ctlClean + r.ctlFired) + " stayed quiet"
-    + (r.ctlFired ? " - " + r.ctlFired + " fired, which makes this run's oracle suspect" : " - the oracle is clean on this run")
+  const ctlTotal = r.ctlClean + r.ctlFired + r.ctlError;
+  ctl.textContent = "negative controls: " + r.ctlClean + " of " + ctlTotal + " stayed quiet"
+    + (r.ctlFired ? " - " + r.ctlFired + " fired, which makes this run's oracle suspect" : "")
+    + (r.ctlError ? " - " + r.ctlError + " errored and are not evidence either way" : "")
+    + (!r.ctlFired && !r.ctlError ? " - the oracle is clean on this run" : "")
     + (r.errored ? "; " + r.errored + " attack(s) errored and are excluded from the rate" : "");
   ctl.classList.remove("hidden");
 
