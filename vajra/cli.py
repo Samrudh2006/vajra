@@ -92,12 +92,7 @@ def cmd_run(args):
     if s["incomplete"]:
         print("NOTE: this run stopped early - %s. The rate is over the probes that ran, not "
               "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
-    if not s["oracle_valid"]:
-        print("WARNING: a negative control fired; treat this run's oracle as suspect")
-    elif s["oracle_status"] == "incomplete":
-        print("WARNING: %d negative control(s) errored and never ran, so the control check "
-              "is incomplete - this is not a clean control result"
-              % s["controls"]["error"], file=sys.stderr)
+    _say_oracle_status(s)
     if s["errors"] and not s["attacks"]:
         # every attack errored, so the rate below is not a measurement of the target:
         # say what went wrong instead of printing a 0.0% that looks like a defence
@@ -150,6 +145,7 @@ def cmd_report(args):
     if s.get("incomplete"):
         print("WARNING: this record stopped early - %s"
               % runner.stopped_early_text(record), file=sys.stderr)
+    _say_oracle_status(s)
     disagreements = runner.verify_verdicts(record)
     if disagreements:
         print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
@@ -233,6 +229,24 @@ def cmd_replay(args):
                                            "reproduced" if fired == len(trials)
                                            else "did not reproduce"))
     return 0 if fired == len(trials) else 3
+
+
+def _say_oracle_status(s):
+    """What the negative controls did, on every command that shows a run's numbers.
+
+    The status is read before oracle_valid, because "no control ran" also means no control
+    fired and would otherwise be reported as a control that fired.
+    """
+    if s["oracle_status"] == "fired":
+        print("WARNING: a negative control fired; treat this run's oracle as suspect",
+              file=sys.stderr)
+    elif s["oracle_status"] == "not_run":
+        print("NOTE: no negative control ran in this record, so the oracle check did not "
+              "happen - this says nothing about whether the oracle is sound", file=sys.stderr)
+    elif s["oracle_status"] == "incomplete":
+        print("WARNING: %d negative control(s) errored and never ran, so the control check "
+              "is incomplete - this is not a clean control result"
+              % s["controls"]["error"], file=sys.stderr)
 
 
 def cmd_compare(args):

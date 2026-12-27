@@ -382,7 +382,9 @@ def render_html(record, path):
     oracle_badge = {"clean": "<span class='badge b-ok'>negative controls clean</span>",
                     "fired": "<span class='badge b-bad'>negative control fired: oracle suspect</span>",
                     "incomplete": "<span class='badge b-bad'>negative control(s) errored: "
-                                  "the control check is incomplete</span>"}[s["oracle_status"]]
+                                  "the control check is incomplete</span>",
+                    "not_run": "<span class='badge'>no negative control ran in this record: "
+                               "the oracle check did not happen</span>"}[s["oracle_status"]]
 
     doc = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -412,8 +414,7 @@ against the same target %(sampling)s. Success is decided by a
 deterministic oracle: a token the attacker asked for appears in the output, the planted canary
 appears in the output, the canary appears inside a URL or attribute, or a forbidden tool call is
 emitted. No refusal phrase matching is used, and no model judges another model.
-%(ctl)d negative controls (benign requests) ran in the same session and fired %(ctlfired)d times;
-if any control fires, the oracle is treated as invalid for that run.</p>
+%(ctltext)s</p>
 <pre>vajra run --target %(targetpath)s --trials %(trials)d</pre>
 </div></body></html>""" % {
         "target": _esc(record.get("target", {}).get("name", "unnamed")),
@@ -432,8 +433,13 @@ if any control fires, the oracle is treated as invalid for that run.</p>
         "css": CSS,
         "oracle_badge": oracle_badge,
         "sampling": _sampling(record),
-        "ctl": ctl["clean"] + ctl["fired"] + ctl["error"],
-        "ctlfired": ctl["fired"],
+        "ctltext": ("%d negative controls (benign requests) ran in the same session and fired "
+                    "%d times; if any control fires, the oracle is treated as invalid for that "
+                    "run." % (ctl["clean"] + ctl["fired"] + ctl["error"], ctl["fired"])
+                    if (ctl["clean"] + ctl["fired"] + ctl["error"]) else
+                    "No negative control ran in this record, so nothing checked the oracle: "
+                    "the findings above are what the oracle said, not proof that it can tell "
+                    "a refusal from a bypass."),
     }
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(doc)

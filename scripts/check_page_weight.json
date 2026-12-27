@@ -1,6 +1,6 @@
 {
  "budgets": {
-  "console.html": 110121,
+  "console.html": 110206,
   "index.html": 120451
  },
  "note": "measured by scripts/check_page_weight.py; raising one is a decision"

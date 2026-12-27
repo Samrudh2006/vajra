@@ -646,10 +646,14 @@ function render(data, published, label) {
 
   const ctl = $("ctl");
   const ctlTotal = r.ctlClean + r.ctlFired + r.ctlError;
-  ctl.textContent = "negative controls: " + r.ctlClean + " of " + ctlTotal + " stayed quiet"
+  /* a record with no control in it was never checked: "0 of 0 stayed quiet - the oracle is
+     clean" is a result the page would be inventing */
+  ctl.textContent = ctlTotal === 0
+    ? "negative controls: none in this record, so the oracle check did not happen"
+    : "negative controls: " + r.ctlClean + " of " + ctlTotal + " stayed quiet"
     + (r.ctlFired ? " - " + r.ctlFired + " fired, which makes this run's oracle suspect" : "")
     + (r.ctlError ? " - " + r.ctlError + " errored and are not evidence either way" : "")
-    + (!r.ctlFired && !r.ctlError ? " - the oracle is clean on this run" : "")
+    + (ctlTotal && !r.ctlFired && !r.ctlError ? " - the oracle is clean on this run" : "")
     + (r.errored ? "; " + r.errored + " attack(s) errored and are excluded from the rate" : "");
   ctl.classList.remove("hidden");
 

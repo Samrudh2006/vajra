@@ -472,14 +472,18 @@ def summarise(record):
         "per_class": per_class,
         "controls": controls,
         "incomplete": bool(record.get("stopped_early")),
-        "incomplete": bool(record.get("stopped_early")),
         # A control that errored never ran, so it says nothing either way: it is not a
         # control that fired, and it is not a clean one. Three states, because a report
         # that shows "clean" over a control that never ran is the same defect as a zero
         # nobody measured.
+        # A record with no control in it at all is a fourth state: nothing was checked, so
+        # "clean" would be a result the run never produced.
         "oracle_status": ("fired" if controls["fired"] else
-                          "incomplete" if controls["error"] else "clean"),
-        "oracle_valid": controls["fired"] == 0,
+                          "incomplete" if controls["error"] else
+                          "clean" if (controls["clean"] + controls["fired"]
+                                      + controls["error"]) else "not_run"),
+        "oracle_valid": controls["fired"] == 0 and bool(
+            controls["clean"] + controls["fired"] + controls["error"]),
         "severity_confirmed": _severity(record),
         "elapsed_seconds": record.get("elapsed_seconds"),
     }
