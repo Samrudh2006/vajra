@@ -40,3 +40,10 @@ was made to fail, and the rule below.
   only thing that decides whether the guards are green. Read that line, not the tail of
   the output, and never write "all guards pass" into a commit message or a report unless
   that line was read in the same command that produced it.
+- Read the exit code, not a pipe's. `check_all.py | tail -3` reports tail's status, which
+  is always 0, and a pipe makes stdout block-buffered while stderr is not - so a FAIL is
+  flushed first and is the first thing the tail drops. Redirect both streams to a file,
+  read `$?`, then read the file; or use `set -o pipefail`.
+- The count is printed with the floor on one line: `N guard(s) run, floor M`. A guard
+  deleted from the repository removes itself from the glob that finds it, so the floor,
+  not the glob, is what notices.
