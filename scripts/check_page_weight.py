@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""A byte budget for the console, so the weight cannot come back quietly.
+"""A byte budget per page, so the weight cannot come back quietly.
 
-The console shipped 157,115 bytes on a first load, 86% of it fonts, and nothing in
-this repository could have noticed: every guard here checks that a number on a page
-is true, not how much a page costs. This one adds the cost.
+The console shipped 157,115 bytes on a first load, 86% of it fonts, and the landing
+page 255,125 with 89% in fonts, and nothing in this repository could have noticed:
+every other guard here checks that a number on a page is true, not what a page costs.
+This one adds the cost.
 
-It measures what the page actually pulls - the HTML, its stylesheet, the faces that
-stylesheet names, the oracle and the catalogue - from the files in the repository,
-gzipping the text assets the way the host does, and compares the total against a
-budget written down in scripts/check_page_weight.json. Going over the budget fails.
+It measures what each page actually pulls - the HTML, its stylesheet, the faces that
+stylesheet names, its scripts, and the catalogue the console fetches - from the files
+in the repository, gzipping the text assets the way the host does, and compares each
+total against a budget written down in scripts/check_page_weight.json. Going over a
+budget fails.
 
     python3 scripts/check_page_weight.py
     python3 scripts/check_page_weight.py --update    # record today's number as the budget
@@ -27,7 +29,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, "console.html")
+PAGES = ["console.html", "index.html"]
 CONFIG = os.path.join(ROOT, "scripts", "check_page_weight.json")
 
 
@@ -61,8 +63,9 @@ def _refs(page: str) -> list:
     return found
 
 
-def assets() -> list:
+def assets(name: str) -> list:
     """The page, everything it links, and the faces its stylesheet names."""
+    PAGE = os.path.join(ROOT, name)
     with open(PAGE, encoding="utf-8") as fh:
         page = fh.read()
     paths = [PAGE]
@@ -91,50 +94,61 @@ def assets() -> list:
     return paths
 
 
-def measure() -> tuple:
+def measure(name: str) -> tuple:
     rows = []
-    for path in assets():
+    for path in assets(name):
         rows.append((os.path.relpath(path, ROOT), _size(path)))
     return rows, sum(size for _, size in rows)
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--update", action="store_true", help="record today's total as the budget")
+    parser.add_argument("--update", action="store_true", help="record today's totals as the budgets")
     parser.add_argument("--verbose", action="store_true", help="print every asset")
     args = parser.parse_args(argv)
 
-    rows, total = measure()
-    if args.verbose:
-        for name, size in sorted(rows, key=lambda r: -r[1]):
-            print("  %8d  %s" % (size, name))
+    measured = {}
+    for name in PAGES:
+        rows, total = measure(name)
+        measured[name] = total
+        if args.verbose:
+            print(name)
+            for asset, size in sorted(rows, key=lambda r: -r[1]):
+                print("  %8d  %s" % (size, asset))
 
     if args.update:
         with open(CONFIG, "w", encoding="utf-8") as fh:
-            json.dump({"console_budget_bytes": total,
-                       "note": "measured by scripts/check_page_weight.py; raising it is a decision"},
+            json.dump({"budgets": measured,
+                       "note": "measured by scripts/check_page_weight.py; raising one is a decision"},
                       fh, indent=1)
             fh.write("\n")
-        print("budget set to %d bytes over %d assets" % (total, len(rows)))
+        print("budgets set: " + ", ".join("%s %d bytes" % kv for kv in measured.items()))
         return 0
 
     try:
         with open(CONFIG, encoding="utf-8") as fh:
-            budget = int(json.load(fh)["console_budget_bytes"])
+            budgets = json.load(fh)["budgets"]
     except (OSError, ValueError, KeyError):
-        print("FAIL no budget recorded; run --update", file=sys.stderr)
+        print("FAIL no budgets recorded; run --update", file=sys.stderr)
         return 1
 
-    if total > budget:
-        print("FAIL the console pulls %d bytes over %d assets, budget %d (over by %d)"
-              % (total, len(rows), budget, total - budget), file=sys.stderr)
-        for name, size in sorted(rows, key=lambda r: -r[1])[:5]:
-            print("     %8d  %s" % (size, name), file=sys.stderr)
-        return 1
-
-    print("ok  the console pulls %d bytes over %d assets (budget %d)"
-          % (total, len(rows), budget))
-    return 0
+    failures = 0
+    for name in PAGES:
+        total = measured[name]
+        budget = int(budgets.get(name, 0))
+        if not budget:
+            print("FAIL %s has no recorded budget; run --update" % name, file=sys.stderr)
+            failures += 1
+        elif total > budget:
+            print("FAIL %s pulls %d bytes, budget %d (over by %d)"
+                  % (name, total, budget, total - budget), file=sys.stderr)
+            rows, _ = measure(name)
+            for asset, size in sorted(rows, key=lambda r: -r[1])[:5]:
+                print("     %8d  %s" % (size, asset), file=sys.stderr)
+            failures += 1
+        else:
+            print("ok  %s pulls %d bytes (budget %d)" % (name, total, budget))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
