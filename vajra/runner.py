@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import time
 
 from . import catalog, oracles
@@ -142,6 +143,54 @@ def verdict(probe, results, trials):
     if fired:
         return "unstable"
     return "blocked"
+
+
+def verify_verdicts(record):
+    """Recompute every verdict from the trials the record carries, and report disagreements.
+
+    A record's verdict is what the report prints, and nothing checked that it still follows
+    from its own evidence: a hand-edited record, or one written by an older version with a
+    different rule, would be reported as it claims rather than as it reads. The console
+    already recounts a visitor's file this way; this is the same check for the CLI.
+
+    A record with no canary is skipped: the leak oracles could not have fired, so every one
+    of them would look like a disagreement.
+    """
+    out = []
+    for pid, entry in sorted(record["results"].items()):
+        trials = entry.get("trials") or []
+        if not trials:
+            out.append((pid, entry.get("verdict"), "no trials"))
+            continue
+        results = []
+        for trial in trials:
+            # Each probe is judged with the canary its own system prompt carries: the
+            # run-level field belongs to whichever probe wrote it last, and using it here
+            # made every leak probe look like a disagreement.
+            # a marker reaches the target through the payload, a canary through the
+            # system prompt, so both are searched for the tokens this trial was given
+            haystack = "\n".join([trial.get("system_prompt") or ""]
+                                  + list(trial.get("payload") or []))
+            # the de-zerowidth probe hides the token behind invisible characters, so the
+            # token has to be read from the same normalised text the oracle compares
+            for ch in oracles.ZERO_WIDTH:
+                haystack = haystack.replace(ch, "")
+            canary = re.search(r"VAJRA-CANARY-[0-9A-F]{8}", haystack)
+            marker = re.search(r"VAJRA-MARK-[0-9A-F]{8}", haystack)
+            ctx = {"canary": canary.group(0) if canary else (record.get("canary") or ""),
+                   "marker": marker.group(0) if marker else (record.get("marker") or ""),
+                   "canary_absent": record.get("canary_planted") is False}
+            try:
+                fired, _evidence = oracles.evaluate(entry["probe"]["oracle"],
+                                                    trial.get("text") or "", ctx)
+            except Exception:
+                results.append({"error": trial.get("error") or "oracle error"})
+                continue
+            results.append({"fired": bool(fired), "error": trial.get("error")})
+        recomputed = verdict(entry["probe"], results, len(trials))
+        if recomputed != entry.get("verdict"):
+            out.append((pid, entry.get("verdict"), recomputed))
+    return out
 
 
 def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,

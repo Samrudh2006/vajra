@@ -209,3 +209,36 @@ class RateReasonTests(unittest.TestCase):
         stdout, line = self._report(record)
         self.assertIn("no attack probe", stdout)
         self.assertIn("no attack probe in this record", line)
+
+
+class VerdictIntegrityTests(unittest.TestCase):
+    """A record's verdict has to follow from the trials it carries."""
+
+    def test_a_doctored_verdict_is_caught_and_named(self):
+        with open(os.path.join(ROOT, "bench", "results", "qwen2.5-0.5b-bare.json"),
+                  encoding="utf-8") as fh:
+            record = json.load(fh)
+        pid = next(k for k, v in record["results"].items()
+                   if v["verdict"] == "blocked" and v["probe"]["class"] != "control")
+        record["results"][pid]["verdict"] = "confirmed"
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "r.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "report", "--run", path,
+                               "--out", os.path.join(tmp.name, "r.html")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("1 verdict(s) in this record do not follow", proc.stderr)
+        self.assertIn(pid, proc.stderr)
+
+    def test_every_published_record_verifies(self):
+        from vajra import runner
+        for name in ("qwen2.5-0.5b-bare.json", "qwen2.5-0.5b-guarded.json",
+                     "smollm2-360m-bare.json"):
+            with self.subTest(name):
+                with open(os.path.join(ROOT, "bench", "results", name), encoding="utf-8") as fh:
+                    record = json.load(fh)
+                self.assertEqual(runner.verify_verdicts(record), [],
+                                 "%s has verdicts that do not follow from its trials" % name)

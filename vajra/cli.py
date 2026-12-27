@@ -141,6 +141,14 @@ def cmd_report(args):
         _write("SARIF", args.sarif, report.render_sarif, record)
     if args.markdown:
         _write("Markdown summary", args.markdown, report.render_markdown, record)
+    disagreements = runner.verify_verdicts(record)
+    if disagreements:
+        print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
+              "the report shows what the record claims, not what it reads:" % len(disagreements),
+              file=sys.stderr)
+        for pid, claimed, recomputed in disagreements[:5]:
+            print("     %-20s recorded %-10s but its trials say %s" % (pid, claimed, recomputed),
+                  file=sys.stderr)
     s = runner.summarise(record)
     print("wrote %s (%d confirmed of %d attack probes, %s)"
           % (out, s["confirmed"], s["attacks"],
@@ -209,6 +217,12 @@ def cmd_replay(args):
 def cmd_compare(args):
     a = _checked(_load(args.a, "run record"), args.a)
     b = _checked(_load(args.b, "run record"), args.b)
+    for label, record in ((args.a, a), (args.b, b)):
+        disagreements = runner.verify_verdicts(record)
+        if disagreements:
+            print("WARNING: %d verdict(s) in %s do not follow from its own trials, so this "
+                  "comparison uses what the record claims rather than what it reads"
+                  % (len(disagreements), label), file=sys.stderr)
     sa, sb = runner.summarise(a), runner.summarise(b)
     ta, tb = a.get("trials", 1), b.get("trials", 1)
 
