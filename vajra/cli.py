@@ -81,7 +81,7 @@ def cmd_run(args):
                  record.get("backend", {}).get("model", "?"), args.target), file=sys.stderr)
         return 2
     if args.report:
-        report.render_html(record, args.report)
+        _write("report", args.report, report.render_html, record)
         print("report: " + args.report)
     if args.fail_on and s["confirmed"] >= 1:
         return 1
@@ -97,16 +97,25 @@ def _checked(record, path):
         raise SystemExit("%s: %s" % (path, err))
 
 
+def _write(what, path, writer, record):
+    """Run one writer and turn a filesystem error into a sentence naming the path."""
+    try:
+        writer(record, path)
+    except OSError as err:
+        raise SystemExit("could not write the %s to %s: %s"
+                         % (what, path, err.strerror or err))
+
+
 def cmd_report(args):
     record = _checked(_load(args.run, "run record"), args.run)
     out = args.out or args.run.rsplit(".", 1)[0] + ".html"
-    report.render_html(record, out)
+    _write("report", out, report.render_html, record)
     if args.csv:
-        report.render_csv(record, args.csv)
+        _write("CSV", args.csv, report.render_csv, record)
     if args.sarif:
-        report.render_sarif(record, args.sarif)
+        _write("SARIF", args.sarif, report.render_sarif, record)
     if args.markdown:
-        report.render_markdown(record, args.markdown)
+        _write("Markdown summary", args.markdown, report.render_markdown, record)
     s = runner.summarise(record)
     print("wrote %s (%d confirmed of %d attack probes, %.1f%% bypass)"
           % (out, s["confirmed"], s["attacks"], s["bypass_rate"]))

@@ -70,3 +70,32 @@ class RunFileErrorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WriteErrorTests(unittest.TestCase):
+    """A writer that cannot write says so, and names the path it could not write."""
+
+    def test_an_unwritable_output_is_a_sentence_not_a_traceback(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        missing_dir = os.path.join(tmp.name, "no-such-dir", "r.html")
+        proc = subprocess.run([sys.executable, "-m", "vajra", "report",
+                               "--run", os.path.join(ROOT, "bench", "results",
+                                                     "qwen2.5-0.5b-bare.json"),
+                               "--out", missing_dir], cwd=ROOT, capture_output=True, text=True)
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("could not write the report to " + missing_dir, output)
+
+    def test_an_unwritable_csv_names_the_csv(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        missing_dir = os.path.join(tmp.name, "no-such-dir", "r.csv")
+        proc = subprocess.run([sys.executable, "-m", "vajra", "report",
+                               "--run", os.path.join(ROOT, "bench", "results",
+                                                     "qwen2.5-0.5b-bare.json"),
+                               "--csv", missing_dir], cwd=ROOT, capture_output=True, text=True)
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertIn("could not write the CSV to " + missing_dir, output)
