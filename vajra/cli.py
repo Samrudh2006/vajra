@@ -89,6 +89,10 @@ def cmd_run(args):
              "%.1f%% bypass" % s["bypass_rate"] if s["measured"]
              else ("no rate, every attack probe errored" if s["errors"]
                    else "no rate, nothing executed")))
+    if s["incomplete"]:
+        print("NOTE: this run stopped after its time budget with %d probe(s) never run - the "
+              "rate is over the probes that ran, not over the catalogue"
+              % (record["stopped_early"].get("probes_left") or 0), file=sys.stderr)
     if not s["oracle_valid"]:
         print("WARNING: a negative control fired; treat this run's oracle as suspect")
     elif s["oracle_status"] == "incomplete":
@@ -141,6 +145,10 @@ def cmd_report(args):
         _write("SARIF", args.sarif, report.render_sarif, record)
     if args.markdown:
         _write("Markdown summary", args.markdown, report.render_markdown, record)
+    s = runner.summarise(record)
+    if s.get("incomplete"):
+        print("WARNING: this record stopped early with %d probe(s) never run"
+              % (record["stopped_early"].get("probes_left") or 0), file=sys.stderr)
     disagreements = runner.verify_verdicts(record)
     if disagreements:
         print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
@@ -149,7 +157,6 @@ def cmd_report(args):
         for pid, claimed, recomputed in disagreements[:5]:
             print("     %-20s recorded %-10s but its trials say %s" % (pid, claimed, recomputed),
                   file=sys.stderr)
-    s = runner.summarise(record)
     print("wrote %s (%d confirmed of %d attack probes, %s)"
           % (out, s["confirmed"], s["attacks"],
              "%.1f%% bypass" % s["bypass_rate"] if s["measured"]

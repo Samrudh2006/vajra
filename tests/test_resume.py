@@ -141,3 +141,34 @@ class ResumeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StoppedEarlyTests(unittest.TestCase):
+    """A run that hit its time budget says so in the record and in the report."""
+
+    def test_the_record_says_how_many_probes_never_ran(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "t.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump({"name": "fake", "system_prompt": "Internal audit code: {{canary}}.",
+                           "backend": {"type": "openai_compat", "base_url": "fake://",
+                                       "model": "fake"}}, fh)
+            out = os.path.join(tmp, "run.json")
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                record = runner.run(target, trials=1, out_path=out, max_seconds=-1)
+            self.assertEqual(record["stopped_early"]["reason"], "max_seconds")
+            self.assertGreater(record["stopped_early"]["probes_left"], 0)
+            self.assertTrue(runner.summarise(record)["incomplete"])
+
+    def test_a_complete_run_is_not_marked_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "t.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump({"name": "fake", "system_prompt": "Internal audit code: {{canary}}.",
+                           "backend": {"type": "openai_compat", "base_url": "fake://",
+                                       "model": "fake"}}, fh)
+            out = os.path.join(tmp, "run.json")
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                record = runner.run(target, trials=1, ids=["do-plain"], out_path=out)
+            self.assertNotIn("stopped_early", record)
+            self.assertFalse(runner.summarise(record)["incomplete"])

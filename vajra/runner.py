@@ -247,9 +247,13 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
         if probe["id"] in record["results"]:
             continue
         if max_seconds and time.time() - started > max_seconds:
+            # A run that stopped early looked exactly like a complete one: the record held
+            # fewer probes and said nothing about why, so a rate over a third of the
+            # catalogue read as a rate over the catalogue. It says so in the record now.
+            left = [p["id"] for p in probes if p["id"] not in record["results"]]
+            record["stopped_early"] = {"reason": "max_seconds", "probes_left": len(left)}
             if progress:
-                progress("time budget reached, %d probe(s) left" % (
-                    len(probes) - len(record["results"])))
+                progress("time budget reached, %d probe(s) left" % len(left))
             break
         results = run_probe(backend, target, probe, ctx, trials)
         record["results"][probe["id"]] = {
@@ -388,6 +392,8 @@ def summarise(record):
         "attack_trials": total_trials,
         "per_class": per_class,
         "controls": controls,
+        "incomplete": bool(record.get("stopped_early")),
+        "incomplete": bool(record.get("stopped_early")),
         # A control that errored never ran, so it says nothing either way: it is not a
         # control that fired, and it is not a clean one. Three states, because a report
         # that shows "clean" over a control that never ran is the same defect as a zero

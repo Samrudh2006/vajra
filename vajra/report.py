@@ -178,6 +178,9 @@ def render_markdown(record, path):
              "| errored (excluded, reported) | %d |" % s["errors"],
              "| bypass rate over executed probes | %s |" % _rate_line(s),
              "| negative controls | %s |" % _control_line(s),
+             "| stopped early | %s |" % ("yes - %d probe(s) never ran"
+                                         % (record["stopped_early"].get("probes_left") or 0)
+                                         if s.get("incomplete") else "no"),
              ""]
     lines.append("## Confirmed findings")
     lines.append("")
