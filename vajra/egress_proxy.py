@@ -22,6 +22,27 @@ import urllib.request
 from .egress import redact, Policy, evaluate_request
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Hand the redirect back instead of following it.
+
+    Following it here meant the proxy fetched a host the policy had never decided on -
+    an allowlisted host could redirect the agent anywhere - and the client never saw the
+    status, the Location or the cookies set on the way.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+# Hop-by-hop headers belong to one connection, and the length is recomputed for the copy.
+_HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
+        "proxy-connection",
+        # the server writes its own, and two of each is a broken response
+        "server", "date")
+
+
 def make_handler(policy, log_path):
     history = []
 
@@ -65,18 +86,22 @@ def make_handler(policy, log_path):
             try:
                 req = urllib.request.Request(self.path, data=raw or None,
                                              headers=headers, method=method)
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                try:
+                    resp = _OPENER.open(req, timeout=60)
+                except urllib.error.HTTPError as exc:
+                    # a 3xx, 4xx or 5xx is the upstream's answer, not this proxy's failure:
+                    # forward its status, its headers and its body as they are
+                    resp = exc
+                with resp:
                     data = resp.read()
-                    self.send_response(resp.status)
-                    self.send_header("Content-Type", resp.headers.get("Content-Type",
-                                                                     "application/octet-stream"))
+                    self.send_response(getattr(resp, "status", None) or resp.code)
+                    for name, value in resp.headers.items():
+                        if name.lower() in _HOP:
+                            continue
+                        self.send_header(name, value)
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
-            except urllib.error.HTTPError as exc:
-                self.send_response(exc.code)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
             except Exception as exc:
                 msg = ("upstream error: %s" % exc).encode()
                 self.send_response(502)

@@ -38,6 +38,21 @@ class _Upstream(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "http://evil.example/final")
+            self.send_header("Set-Cookie", "a=b")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path == "/auth":
+            body = b"denied"
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="x"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         body = b"upstream says hi"
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -187,6 +202,45 @@ class ServeTests(unittest.TestCase):
             sock.sendall(b"CONNECT evil.example:443 HTTP/1.1\r\nHost: evil.example:443\r\n\r\n")
             first = sock.recv(200)
         self.assertIn(b"403", first.split(b"\r\n")[0])
+
+    def _log_entries(self):
+        with open(self.log, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    def _raw(self, path):
+        url = "http://127.0.0.1:%d%s" % (self.upstream_port, path)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(("GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+                          % url).encode())
+            data = b""
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+        return data.decode("latin1")
+
+    def test_a_redirect_is_handed_back_and_not_followed(self):
+        """Following it here would fetch a host the policy never decided on.
+
+        An allowlisted host could redirect the agent anywhere and the proxy would go, and
+        the client never saw the status, the Location or the cookie set on the way.
+        """
+        before = len(self._log_entries())
+        response = self._raw("/redirect")
+        self.assertIn("302", response.split("\r\n")[0])
+        self.assertIn("Location: http://evil.example/final", response)
+        self.assertIn("Set-Cookie: a=b", response)
+        new = self._log_entries()[before:]
+        self.assertEqual(len(new), 1, "the proxy made more than the one request it was asked for")
+        self.assertNotIn("evil.example", new[0]["url"],
+                         "the proxy contacted the redirect target itself")
+
+    def test_an_error_response_keeps_its_body_and_headers(self):
+        response = self._raw("/auth")
+        self.assertIn("401", response.split("\r\n")[0])
+        self.assertIn('WWW-Authenticate: Basic realm="x"', response)
+        self.assertTrue(response.endswith("denied"), "the error body was dropped")
 
     def test_the_log_records_both_decisions(self):
         _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
