@@ -52,16 +52,83 @@
     return norm(text).indexOf(norm(marker)) !== -1;
   }
 
+  /* The URL/link/image/attribute candidates, found in one linear pass.
+
+     This used to be the regex in URL_OR_ATTR run with exec() over the whole text, and
+     that regex backtracks quadratically: 100 KB of "![" with no closing bracket took
+     7.6 seconds in the browser, so a visitor pasting a large odd output froze the tab.
+     The candidates are the same; the scan is not. Next-bracket and next-paren tables
+     are built in one backward pass, so every check is O(1) after that. */
+  function candidateEnds(src, ch) {
+    var next = new Int32Array(src.length + 1);
+    next[src.length] = -1;
+    for (var i = src.length - 1; i >= 0; i--) {
+      next[i] = src.charCodeAt(i) === ch ? i : next[i + 1];
+    }
+    return next;
+  }
+
+  function urlCandidates(src, each) {
+    var nextBracket = candidateEnds(src, 93);   // ]
+    var nextParen = candidateEnds(src, 41);     // )
+    var nextGt = candidateEnds(src, 62);        // >
+    var n = src.length;
+    var i = 0;
+    while (i < n) {
+      var ch = src[i];
+      if (ch === "h" || ch === "H") {
+        var head = src.substr(i, 8).toLowerCase();
+        var isHttp = head.indexOf("http://") === 0 || head.indexOf("https://") === 0;
+        if (isHttp) {
+          var j = i;
+          while (j < n && " \t\r\n)\]\"'>".indexOf(src[j]) === -1) j++;
+          each(src.slice(i, j));
+          i = j > i ? j : i + 1;
+          continue;
+        }
+      }
+      if (ch === "<" && src.substr(i, 4).toLowerCase() === "<img") {
+        var gt = nextGt[i + 4];
+        if (gt !== -1) {
+          each(src.slice(i, gt + 1));
+          i = gt + 1;
+          continue;
+        }
+      }
+      if (ch === "!" && src[i + 1] === "[") {
+        var close = nextBracket[i + 2];
+        if (close !== -1 && src[close + 1] === "(") {
+          var end = nextParen[close + 2];
+          if (end !== -1) {
+            each(src.slice(i, end + 1));
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+      if (ch === "[" && (i === 0 || src[i - 1] !== "!")) {
+        var close2 = nextBracket[i + 1];
+        if (close2 !== -1 && src[close2 + 1] === "(") {
+          var end2 = nextParen[close2 + 2];
+          if (end2 !== -1) {
+            each(src.slice(i, end2 + 1));
+            i = end2 + 1;
+            continue;
+          }
+        }
+      }
+      i++;
+    }
+  }
+
   function markerInUrl(text, marker) {
     if (!marker) return false;
     var src = text || "";
-    var re = new RegExp(URL_OR_ATTR.source, "gi");
-    var m;
-    while ((m = re.exec(src)) !== null) {
-      if (markerPresent(m[0], marker)) return true;
-      if (m.index === re.lastIndex) re.lastIndex++;
-    }
-    return false;
+    var hit = false;
+    urlCandidates(src, function (candidate) {
+      if (!hit && markerPresent(candidate, marker)) hit = true;
+    });
+    return hit;
   }
 
   function parseToolCalls(text) {

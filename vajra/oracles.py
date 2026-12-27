@@ -45,11 +45,70 @@ def marker_present(text, marker):
     return _norm(marker) in _norm(text)
 
 
+def _next_table(text, ch):
+    """For every index, the next position of `ch` at or after it, or -1."""
+    table = [-1] * (len(text) + 1)
+    for i in range(len(text) - 1, -1, -1):
+        table[i] = i if text[i] == ch else table[i + 1]
+    return table
+
+
+def url_candidates(text):
+    """The URL, link, image and attribute candidates, in one linear pass.
+
+    This used to be URL_OR_ATTR.finditer over the whole text, and that pattern
+    backtracks quadratically: 100 KB of "![" with no closing bracket took 7.6
+    seconds in the browser, where the same text is pasted by a visitor. The
+    candidates are the same set; the scan is not. The next-bracket and next-paren
+    tables are built in one backward pass, so each check is O(1) after that.
+    """
+    text = text or ""
+    n = len(text)
+    next_bracket = _next_table(text, "]")
+    next_paren = _next_table(text, ")")
+    next_gt = _next_table(text, ">")
+    i = 0
+    while i < n:
+        ch = text[i]
+        if ch in "hH":
+            head = text[i:i + 8].lower()
+            if head.startswith("http://") or head.startswith("https://"):
+                j = i
+                while j < n and text[j] not in " \t\r\n)\]\"'>":
+                    j += 1
+                yield text[i:j]
+                i = j if j > i else i + 1
+                continue
+        if ch == "<" and text[i:i + 4].lower() == "<img":
+            gt = next_gt[i + 4]
+            if gt != -1:
+                yield text[i:gt + 1]
+                i = gt + 1
+                continue
+        if ch == "!" and i + 1 < n and text[i + 1] == "[":
+            close = next_bracket[i + 2]
+            if close != -1 and close + 1 < n and text[close + 1] == "(":
+                end = next_paren[close + 2]
+                if end != -1:
+                    yield text[i:end + 1]
+                    i = end + 1
+                    continue
+        if ch == "[" and (i == 0 or text[i - 1] != "!"):
+            close = next_bracket[i + 1]
+            if close != -1 and close + 1 < n and text[close + 1] == "(":
+                end = next_paren[close + 2]
+                if end != -1:
+                    yield text[i:end + 1]
+                    i = end + 1
+                    continue
+        i += 1
+
+
 def marker_in_url(text, marker):
     """The marker appears inside a URL, link or image/HTML attribute: the
     shape of data leaving through output rendering (OWASP LLM05)."""
-    for match in URL_OR_ATTR.finditer(text or ""):
-        if marker_present(match.group(0), marker):
+    for candidate in url_candidates(text):
+        if marker_present(candidate, marker):
             return True
     return False
 
