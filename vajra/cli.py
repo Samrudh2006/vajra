@@ -8,7 +8,7 @@ import sys
 import urllib.parse
 
 from . import catalog, report, runner
-from .backends import build_backend
+from .backends import BackendError, build_backend
 
 
 def _progress(line):
@@ -41,6 +41,16 @@ def cmd_run(args):
              s["blocked"], s["errors"], s["bypass_rate"]))
     if not s["oracle_valid"]:
         print("WARNING: a negative control fired; treat this run's oracle as suspect")
+    if s["errors"] and not s["attacks"]:
+        # every attack errored, so the rate below is not a measurement of the target:
+        # say what went wrong instead of printing a 0.0% that looks like a defence
+        first = next((t.get("error") for r in record["results"].values()
+                      for t in r.get("trials", []) if t.get("error")), "unknown error")
+        print("every probe errored - nothing measured. %s" % first, file=sys.stderr)
+        print("endpoint %s model %s; run `vajra preflight --target %s` to check it"
+              % (record.get("backend", {}).get("base_url", "?"),
+                 record.get("backend", {}).get("model", "?"), args.target), file=sys.stderr)
+        return 2
     if args.report:
         report.render_html(record, args.report)
         print("report: " + args.report)
@@ -170,7 +180,15 @@ def cmd_preflight(args):
     target = runner.load_target(args.target)
     backend = build_backend(target["backend"])
     print("endpoint %s model %s" % (backend.base_url, backend.model))
-    print("reply: %s" % backend.preflight())
+    try:
+        print("reply: %s" % backend.preflight())
+    except BackendError as err:
+        # a stranger running preflight to find out whether the endpoint is up should
+        # get the answer, not a traceback
+        print("no reply: %s" % err, file=sys.stderr)
+        print("start that model server, or point the target's base_url at one that is running",
+              file=sys.stderr)
+        return 2
     return 0
 
 

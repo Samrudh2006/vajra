@@ -53,3 +53,40 @@ class ReplayOfflineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EndpointDownTests(unittest.TestCase):
+    """The two other commands that talk to the endpoint have to answer, not traceback."""
+
+    def _target(self, tmpdir):
+        import json
+        path = os.path.join(tmpdir, "dead.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({
+                "name": "dead",
+                "backend": {"type": "openai_compat", "base_url": DEAD,
+                            "model": "none", "retries": 1, "timeout": 5},
+                "system_prompt": "audit code {{canary}}",
+            }, fh)
+        return path
+
+    def test_preflight_answers_instead_of_raising(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._target(tmp)
+            out = _cli("preflight", "--target", target)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("no reply", out.stderr)
+        self.assertIn("start that model server", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+
+    def test_a_run_where_everything_errored_says_so(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self._target(tmp)
+            out = _cli("run", "--target", target, "--trials", "1", "--probe", "do-plain",
+                       "--out", os.path.join(tmp, "run.json"))
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("every probe errored", out.stderr)
+        self.assertIn(DEAD, out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
