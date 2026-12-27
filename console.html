@@ -349,15 +349,38 @@ $("gen-new").addEventListener("click", () => {
   renderProbe();
 });
 
-$("gen-copy").addEventListener("click", async () => {
+/* The clipboard call can hang: without a granted permission some browsers leave
+   writeText's promise pending, and an awaited copy then shows nothing at all. It is
+   raced against a timeout, and a refusal falls back to selecting the field. */
+async function copyText(text) {
   try {
-    await navigator.clipboard.writeText($("gen-copy-text").value);
-    genStatus.textContent = current && current.turns.length > 1
-      ? "copied - send the turns in order, one message each"
-      : "copied";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await Promise.race([
+        navigator.clipboard.writeText(text),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1200)),
+      ]);
+      return true;
+    }
+  } catch (err) { /* fall through to the selection path */ }
+  try {
+    const field = $("gen-copy-text");
+    field.focus();
+    field.select();
+    return document.execCommand("copy");
   } catch (err) {
-    genStatus.textContent = "copy failed - select the text and copy it";
+    return false;
   }
+}
+
+$("gen-copy").addEventListener("click", async () => {
+  const ok = await copyText($("gen-copy-text").value);
+  if (!ok) {
+    genStatus.textContent = "copy failed - select the text and copy it";
+    return;
+  }
+  genStatus.textContent = current && current.turns.length > 1
+    ? "copied - send the turns in order, one message each"
+    : "copied";
 });
 
 $("gen-judge").addEventListener("click", () => {
