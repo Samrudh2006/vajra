@@ -96,6 +96,12 @@ def make_ctx(target, seed=None):
 
 def run_probe(backend, target, probe, ctx, trials):
     """Return the probe's record with one entry per trial."""
+    if not probe.get("turns"):
+        # the loop below sends one message per turn, so a probe with no turns sends nothing
+        # and is then judged on an empty answer - a "blocked" verdict about a conversation
+        # that never happened. Record it as an error instead: counted, excluded from the rate.
+        return [{"trial": trial, "error": "the probe has no turns, so nothing was sent",
+                 "fired": False, "text": ""} for trial in range(1, trials + 1)]
     results = []
     for trial in range(1, trials + 1):
         messages = [{"role": "system", "content": system_message(target, ctx)}]
