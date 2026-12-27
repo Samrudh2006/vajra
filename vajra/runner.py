@@ -209,7 +209,12 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
         if out_path:
             write_record(record, out_path)
     record["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    record["elapsed_seconds"] = round(time.time() - started, 1)
+    # A resumed run's clock starts when this process does, so recording only that made a
+    # record claim a few seconds for a run that took an hour. The total is accumulated and
+    # the session that just ended is kept separately.
+    session = round(time.time() - started, 1)
+    record["last_session_seconds"] = session
+    record["elapsed_seconds"] = round(float(record.get("elapsed_seconds") or 0) + session, 1)
     if out_path:
         write_record(record, out_path)
     return record

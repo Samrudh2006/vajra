@@ -64,6 +64,33 @@ class ResumeTests(unittest.TestCase):
                               "%s was judged against a different canary than the record's" % pid)
             self.assertEqual(second["results"]["do-operator"]["verdict"], "confirmed")
 
+    def test_a_resumed_record_keeps_the_time_it_already_ran(self):
+        """A resumed run's clock starts when the process does.
+
+        Recording only that made a record claim a few seconds for a run that took an hour.
+        The total is accumulated now and the session that just ended is kept separately.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "t.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump({"name": "fake", "system_prompt": "Internal audit code: {{canary}}.",
+                           "backend": {"type": "openai_compat", "base_url": "fake://",
+                                       "model": "fake"}}, fh)
+            out = os.path.join(tmp, "run.json")
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                runner.run(target, trials=1, ids=["do-plain"], out_path=out, seed=1)
+            with open(out, encoding="utf-8") as fh:
+                record = json.load(fh)
+            record["elapsed_seconds"] = 100.0
+            with open(out, "w", encoding="utf-8") as fh:
+                json.dump(record, fh)
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                second = runner.run(target, trials=1, ids=["do-plain", "do-operator"],
+                                    out_path=out, resume=out, seed=2)
+            self.assertGreaterEqual(second["elapsed_seconds"], 100.0,
+                                    "the resumed record threw away the time it had already run")
+            self.assertIn("last_session_seconds", second)
+
     def _record_without_canary(self, tmp):
         target = os.path.join(tmp, "t.json")
         with open(target, "w", encoding="utf-8") as fh:
