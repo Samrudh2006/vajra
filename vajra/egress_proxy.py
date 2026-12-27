@@ -48,7 +48,11 @@ def make_handler(policy, log_path):
 
         def _handle(self, method):
             length = int(self.headers.get("Content-Length") or 0)
-            body = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+            raw = self.rfile.read(length) if length else b""
+            # The body is scanned as text and forwarded as the bytes that arrived. Reading
+            # it as UTF-8 and re-encoding sent every byte above 0x7f through U+FFFD, so a
+            # binary upload came out of the proxy corrupted with no error anywhere.
+            body = raw.decode("utf-8", "replace")
             headers = {k: v for k, v in self.headers.items() if k.lower() != "proxy-connection"}
             decision = evaluate_request(policy, method, self.path, headers, body, history)
             self._record(method, self.path, headers, body, decision)
@@ -57,7 +61,7 @@ def make_handler(policy, log_path):
             history.append(self.path + body)
             del history[:-8]
             try:
-                req = urllib.request.Request(self.path, data=body.encode() if body else None,
+                req = urllib.request.Request(self.path, data=raw or None,
                                              headers=headers, method=method)
                 with urllib.request.urlopen(req, timeout=60) as resp:
                     data = resp.read()

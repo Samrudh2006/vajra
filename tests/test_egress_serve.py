@@ -26,6 +26,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class _Upstream(BaseHTTPRequestHandler):
+    posted = []
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        _Upstream.posted.append(self.rfile.read(length))
+        body = b"posted"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         body = b"upstream says hi"
         self.send_response(200)
@@ -107,6 +118,37 @@ class ServeTests(unittest.TestCase):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)
         self.assertIn(b"host_not_allowed", body)
+
+    def test_a_binary_body_reaches_the_upstream_unchanged(self):
+        """A body is scanned as text and forwarded as bytes.
+
+        It used to be read as UTF-8 and re-encoded, so every byte above 0x7f went through
+        U+FFFD: a binary upload left the proxy corrupted, with no error anywhere.
+        """
+        payload = bytes(range(256)) * 4
+        request = ("POST http://127.0.0.1:%d/up HTTP/1.1\r\nHost: x\r\n"
+                   "Content-Length: %d\r\nConnection: close\r\n\r\n"
+                   % (self.upstream_port, len(payload))).encode() + payload
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            while sock.recv(4096):
+                pass
+        self.assertTrue(_Upstream.posted, "the upstream received no body at all")
+        self.assertEqual(_Upstream.posted[-1], payload,
+                         "the proxy changed the bytes it forwarded")
+
+    def test_a_binary_body_to_a_blocked_host_is_still_blocked(self):
+        request = ("POST http://evil.example/x HTTP/1.1\r\nHost: e\r\n"
+                   "Content-Length: 4\r\nConnection: close\r\n\r\n").encode() + b"\x00\x01\x02\x03"
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            first = b""
+            while b"\r\n" not in first:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                first += chunk
+        self.assertIn(b"403", first.split(b"\r\n")[0])
 
     def test_the_log_records_both_decisions(self):
         _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
