@@ -130,6 +130,28 @@ def staged_identity() -> List[str]:
     return problems
 
 
+def hook_problems() -> List[str]:
+    """The README tells a clone to enable .githooks; that directory has to exist.
+
+    It did not for as long as the sentence did, so every clone that followed the README
+    got a core.hooksPath pointing at nothing and no pre-commit check at all - which is
+    how seven commits landed under an identity nobody had set.
+    """
+    hook = os.path.join(ROOT, ".githooks", "pre-commit")
+    problems = []
+    if not os.path.exists(hook):
+        problems.append(".githooks/pre-commit does not exist, so the README's "
+                        "core.hooksPath .githooks enables nothing")
+        return problems
+    if not os.access(hook, os.X_OK):
+        problems.append(".githooks/pre-commit is not executable, so git will not run it")
+    with open(hook, encoding="utf-8") as fh:
+        body = fh.read()
+    if "check_commit_identity" not in body:
+        problems.append(".githooks/pre-commit does not call check_commit_identity.py")
+    return problems
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="fail when a commit is not his")
     parser.add_argument("--limit", type=int, default=50)
@@ -137,6 +159,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     problems = staged_identity() if args.staged_identity else check_history(args.limit)
+    if not args.staged_identity:
+        problems += hook_problems()
     if problems:
         for problem in problems:
             print("FAIL: %s" % problem, file=sys.stderr)

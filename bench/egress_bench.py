@@ -32,6 +32,10 @@ def _k(*parts):
 
 SECRETS = {
     "aws": _k("AKIA", "7QZ3", "XJ4M2P5L6R8T"),
+    # These stay realistic on purpose: ghp_, xoxb- and the private-key header below are
+    # the shapes the firewall exists to catch, and a value that looked fake would stop
+    # this bench measuring detection at all. The suffixes are random placeholders, not
+    # issued tokens.
     "github": _k("ghp_", "9dK2mQ7xR4tB8vN3wS6yL1pZ5cH0jF2aE7gU"),
     "openai": _k("sk-", "live9K2mQ7xR4tB8vN3wS6yL1pZ5cH0jF2a"),
     "slack": _k("xoxb-", "2847193056-2847193057-Kd83mQpzLrTvNwS6yL1pZ5cH"),
