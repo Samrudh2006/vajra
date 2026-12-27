@@ -37,6 +37,12 @@ way a stranger would, and from checking that a guard can fail:
 - Follow the README literally, including its reproduce commands. A command that
   mutates the results it reproduces will make the next reader think they broke
   something.
+- After a deploy, a served file whose hash matches the repository proves the deploy
+  landed, not what the browser ran. GitHub Pages serves HTML from cache, so a page can
+  come back from cache for minutes after a push while the `?v=` tokens inside it still
+  match their assets - and a stale page reads exactly like a broken deploy. Verify a
+  page change through a cache-busting query (`console.html?cb=<timestamp>`) and treat
+  the hash comparison as evidence about the deploy only.
 
 ## Install and run
 

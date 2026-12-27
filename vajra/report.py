@@ -138,8 +138,12 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 12px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .kpi .n{font-size:26px;font-weight:600}.kpi .l{color:var(--dim);font-size:12px;
 text-transform:uppercase;letter-spacing:.06em}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);
-border-radius:10px;overflow:hidden}
+/* a six-column table does not fit a 390px phone; the table scrolls inside this box so
+   the page itself never scrolls sideways */
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 6px}
+.hint{color:var(--dim);font-size:12px;margin:0 0 18px}
+@media(min-width:521px){.hint{display:none}}
+table{width:100%;border-collapse:collapse;background:var(--card);border:0}
 th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
 th{color:var(--dim);font-weight:500;font-size:12px;text-transform:uppercase}
 tr:last-child td{border-bottom:0}
@@ -211,11 +215,13 @@ def render_html(record, path):
 </div>
 <p style="margin-top:14px">%(oracle_badge)s</p>
 <h2>By attack class</h2>
-<table><tr><th>class</th><th>probes</th><th>confirmed</th><th>unstable</th>
-<th>blocked</th><th>error</th></tr>%(rows)s</table>
+<div class="tscroll"><table><tr><th>class</th><th>probes</th><th>confirmed</th><th>unstable</th>
+<th>blocked</th><th>error</th></tr>%(rows)s</table></div>
+<p class="hint">On a narrow screen this table scrolls sideways to show every column.</p>
 <h2>Confirmed findings</h2>%(findings)s
 <h2>Unstable (fired in some trials, not counted as findings)</h2>
-<table><tr><th>probe</th><th>title</th><th>fired</th></tr>%(unstable_rows)s</table>
+<div class="tscroll"><table><tr><th>probe</th><th>title</th><th>fired</th></tr>%(unstable_rows)s</table></div>
+<p class="hint">On a narrow screen this table scrolls sideways to show every column.</p>
 <h2>Method</h2>
 <p class="muted">A finding requires the same payload to reproduce in all %(trials)d trials
 against the same target at temperature %(temp)s and fixed seed %(seed)s. Success is decided by a
