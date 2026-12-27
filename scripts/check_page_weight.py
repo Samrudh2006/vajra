@@ -56,7 +56,8 @@ def _refs(page: str) -> list:
         ref = match.group(1)
         if ref.startswith(("http://", "https://", "//", "#", "data:", "mailto:")):
             continue
-        found.append(ref)
+        # the cache-busting token is not part of the path
+        found.append(ref.split("#", 1)[0].split("?", 1)[0])
     # fetched by the page's own script, not by a tag
     if "catalogue.json" in page:
         found.append("catalogue.json")

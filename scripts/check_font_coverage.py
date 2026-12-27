@@ -46,6 +46,7 @@ def fonts_for(page_path: str) -> list:
         page = fh.read()
     found = []
     for sheet in re.findall(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"', page, re.I):
+        sheet = sheet.split("#", 1)[0].split("?", 1)[0]
         path = os.path.join(ROOT, sheet)
         if not os.path.exists(path):
             print("FAIL %s loads %s, which is not in the repository"
