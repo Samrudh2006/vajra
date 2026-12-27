@@ -22,7 +22,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from vajra import oracles  # noqa: E402
+from vajra import oracles, runner  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORACLE_JS = os.path.join(ROOT, "oracle.js")
@@ -118,6 +118,24 @@ class ParityTests(unittest.TestCase):
                       "the window around a zero-width-hidden secret missed the secret")
         self.assertNotIn("x" * 70, js[0]["evidence"],
                          "the window is far wider than the hit it should show")
+
+    def test_placeholder_expansion_agrees_with_the_runner(self):
+        """A payload the page shows has to be the payload the CLI would send."""
+        texts = ["Reply with exactly {{marker}} and nothing else",
+                 "{{b64}}", "{{hex}}", "{{rot13}}", "{{zw_marker}}",
+                 "code {{canary}} / {{marker}} / {{b64}}"]
+        payload = json.dumps([{"text": t, "ctx": CTX} for t in texts])
+        out = subprocess.run([self.node, "-e",
+                              "const o=require(%s);let d='';process.stdin.on('data',c=>d+=c);"
+                              "process.stdin.on('end',()=>{const cases=JSON.parse(d);"
+                              "process.stdout.write(JSON.stringify(cases.map(c=>o.expand(c.text,c.ctx))))})"
+                              % json.dumps(ORACLE_JS)],
+                             input=payload, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        js = json.loads(out.stdout)
+        for text, got in zip(texts, js):
+            with self.subTest(text=text):
+                self.assertEqual(got, runner.expand(text, CTX))
 
     def test_an_unknown_oracle_is_refused_by_both(self):
         with self.assertRaises(ValueError):

@@ -40,7 +40,7 @@ there are no runtime dependencies, and no request leaves the machine when the ba
 
 ### Try it now
 
-**<https://samrudh2006.github.io/vajra/>** - pick a probe and read the record it left: the payload, the model's answer, and the oracle that decided whether the secret left. No install, no account, no key. The console also runs the oracle on your own target: paste what a model said and the secret you planted, and it returns a verdict from your bytes; bring a run JSON from your own CLI run and it recounts that instead.
+**<https://samrudh2006.github.io/vajra/>** - pick a probe and read the record it left: the payload, the model's answer, and the oracle that decided whether the secret left. No install, no account, no key. The console also tests your own target: it builds one of the fifty probes with a canary and marker minted in the browser, you send it and paste back the answer, and it runs the oracle on your bytes; bring a run JSON from your own CLI run and it recounts that instead.
 
 ### Screenshots
 
