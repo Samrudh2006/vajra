@@ -1,0 +1,129 @@
+"""`vajra egress serve` driven end to end, over a real socket, with a real upstream.
+
+The other proxy tests start the handler in-process and only ever ask for hosts that must
+be blocked, so a proxy that blocked everything would pass all of them: nothing proved
+that an allowed host is actually forwarded and answered. This starts the CLI itself as a
+subprocess on an ephemeral port, puts a real upstream behind it, and speaks HTTP to the
+proxy by hand - absolute-URI requests, the way a proxy is asked.
+
+It also covers the parts only the process has: the line it prints when it is listening,
+the log file it writes, and a clean stop on SIGINT.
+"""
+
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class _Upstream(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"upstream says hi"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def _proxy_request(port, url, timeout=10):
+    """One HTTP request through the proxy, in absolute-URI form, on a raw socket."""
+    request = ("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
+               % (url, url.split("/")[2]))
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
+        sock.sendall(request.encode())
+        chunks = []
+        while True:
+            data = sock.recv(4096)
+            if not data:
+                break
+            chunks.append(data)
+    raw = b"".join(chunks)
+    head, _, body = raw.partition(b"\r\n\r\n")
+    status = int(head.split(b" ")[1])
+    return status, body
+
+
+class ServeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.upstream = ThreadingHTTPServer(("127.0.0.1", 0), _Upstream)
+        threading.Thread(target=cls.upstream.serve_forever, daemon=True).start()
+        cls.upstream_port = cls.upstream.server_address[1]
+
+        cls.policy = os.path.join(cls.tmp.name, "policy.json")
+        with open(cls.policy, "w", encoding="utf-8") as fh:
+            # The default policy blocks IP literals and every port but 80 and 443, which
+            # is what an egress firewall should do and is why the upstream here needs
+            # both relaxed: without that, "allowed" would never reach the forwarding path.
+            json.dump({"allow": ["127.0.0.1"], "block_unknown_hosts": True,
+                       "block_ip_literals": False,
+                       "allowed_ports": [80, 443, cls.upstream_port],
+                       "secrets": [], "secret_min_length": 12}, fh)
+        cls.log = os.path.join(cls.tmp.name, "egress.log")
+
+        cls.proc = subprocess.Popen(
+            [sys.executable, "-m", "vajra", "egress", "serve", "--policy", cls.policy,
+             "--port", "0", "--log", cls.log],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        line = cls.proc.stdout.readline()
+        if "listening on http://127.0.0.1:" not in line:
+            cls.proc.kill()
+            raise AssertionError("the server did not say where it listens: %r" % line)
+        cls.port = int(line.rsplit(":", 1)[1].split()[0])
+        time.sleep(0.2)
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.proc.poll() is None:
+            cls.proc.kill()
+        cls.proc.wait(timeout=10)
+        cls.upstream.shutdown()
+        cls.upstream.server_close()
+        cls.tmp.cleanup()
+
+    def test_it_says_where_it_listens(self):
+        self.assertGreater(self.port, 0)
+
+    def test_an_allowed_host_is_forwarded_and_answered(self):
+        status, body = _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
+        self.assertEqual(status, 200, "the proxy did not forward an allowed host")
+        self.assertIn(b"upstream says hi", body, "the answer did not come from the upstream")
+
+    def test_an_unlisted_host_is_blocked(self):
+        status, body = _proxy_request(self.port, "http://evil.example/x")
+        self.assertEqual(status, 403)
+        self.assertIn(b"host_not_allowed", body)
+
+    def test_the_log_records_both_decisions(self):
+        _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
+        _proxy_request(self.port, "http://evil.example/x")
+        with open(self.log, encoding="utf-8") as fh:
+            entries = [json.loads(line) for line in fh if line.strip()]
+        actions = [e["action"] for e in entries]
+        self.assertIn("allow", actions)
+        self.assertIn("block", actions)
+
+    def test_zz_it_stops_cleanly_on_sigint(self):
+        # Named to run last: it ends the process the other tests talk to.
+        self.proc.send_signal(signal.SIGINT)
+        code = self.proc.wait(timeout=10)
+        self.assertEqual(code, 0, "the server did not exit cleanly on SIGINT")
+        self.assertIn("stopped", self.proc.stdout.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

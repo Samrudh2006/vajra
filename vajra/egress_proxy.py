@@ -112,8 +112,10 @@ def serve(policy_path, port=8899, log_path=None):
     policy = Policy.load(policy_path)
     log_path = log_path or os.path.join(os.getcwd(), "egress.log")
     server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path))
-    print("vajra egress listening on http://127.0.0.1:%d (log %s)" % (port, log_path),
-          flush=True)
+    # the bound port, not the one that was asked for: with --port 0 the OS picks one, and
+    # a message naming 0 leaves the caller with no address to connect to
+    print("vajra egress listening on http://127.0.0.1:%d (log %s)"
+          % (server.server_address[1], log_path), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
