@@ -268,3 +268,21 @@ class CompareUniverseTests(unittest.TestCase):
         self.assertIn("over the %d probe(s) both ran" % len(set(subset["results"])), proc.stderr)
         # the comparison itself is over the shared probes, so the attack counts match
         self.assertIn("attacks                      8                              8", proc.stdout)
+
+
+class ProbeIdTests(unittest.TestCase):
+    """A mistyped probe id must not produce a green run that tested nothing."""
+
+    def test_an_unknown_probe_is_refused(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "run", "--target",
+                               os.path.join(ROOT, "targets", "qwen2.5-0.5b-bare.json"),
+                               "--probe", "nope", "--out", os.path.join(tmp.name, "r.json")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(proc.returncode, 1, output)
+        self.assertIn("no probe called 'nope'", output)
+        self.assertFalse(os.path.exists(os.path.join(tmp.name, "r.json")),
+                         "a run that tested nothing still wrote a record")

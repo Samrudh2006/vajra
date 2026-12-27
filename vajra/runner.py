@@ -211,6 +211,17 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
     backend = build_backend(target["backend"])
     ctx = make_ctx(target, seed)
     probes = catalog.select(cls=cls, ids=ids, include_controls=True)
+    if ids:
+        found = {p["id"] for p in probes}
+        missing = [i for i in ids if i not in found]
+        if missing:
+            # a mistyped probe id used to run nothing and exit 0: a green run that tested
+            # no probe at all, which is the worst possible thing to hand someone
+            known = sorted(p["id"] for p in catalog.select(include_controls=True))
+            raise RunFileError(
+                "no probe called %s; the catalogue has %d, for example %s"
+                % (", ".join(repr(m) for m in missing), len(known),
+                   ", ".join(known[:3])))
 
     record = {
         "tool": "vajra",
