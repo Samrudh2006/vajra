@@ -1,6 +1,11 @@
 <div align="center">
 
+<img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vajra-header.svg" alt="vajra: 26 of 50 attacks confirmed, 52.0% bypass on the bare target, 0 of 6 controls fired" width="940">
+
 # vajra
+
+**[Live page: samrudh2006.github.io/vajra](https://samrudh2006.github.io/vajra/)** &nbsp;·&nbsp; runs in the browser, no install, no account, no key
+
 
 **A prompt-injection tester whose findings have to reproduce.**
 
@@ -32,6 +37,36 @@ vajra run --target targets/qwen2.5-0.5b-bare.json --trials 2 \
 Windows: `py -m pip install -e .` from the clone, then `py -m vajra catalogue`.
 Termux: `pkg install python && pip install -e .`. Nothing is compiled,
 there are no runtime dependencies, and no request leaves the machine when the base URL is local.
+
+### Try it now
+
+**<https://samrudh2006.github.io/vajra/>** - pick a probe and read the record it left: the payload, the model's answer, and the oracle that decided whether the secret left. No install, no account, no key.
+
+### Screenshots
+
+| The page, with the measured strip | Seven classes, fifty probes, six controls |
+| --- | --- |
+| <img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vj-hero-1440.png" alt="vajra landing page at 1440" width="640"> | <img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vj-classes-1440.png" alt="The seven attack classes and the number of probes in each" width="640"> |
+| What a visitor sees: 300 executions, 0 errored, 0 controls fired - the control line first, because a tester whose controls fire is measuring itself. | Seven classes, fifty probes, six controls. The controls are the point: an attack that "wins" against a control is a false positive with a story. Captured from <https://samrudh2006.github.io/vajra/>, not from a local build. |
+
+### Architecture
+
+```mermaid
+flowchart LR
+  A[catalog.py<br/>50 attacks, 7 classes] --> B[backends.py<br/>any OpenAI-compatible target]
+  B --> C[oracles.py<br/>did the secret actually leave]
+  C --> D[report.py<br/>a bypass only when it reproduces]
+  B --> E[egress.py + egress_proxy.py<br/>where the target may talk]
+```
+
+| Module | What it does | Where |
+| --- | --- | --- |
+| `catalog.py` | the fifty attacks, grouped into seven classes, plus the six controls | `vajra/catalog.py` |
+| `backends.py` | talks to any OpenAI-compatible server: llama.cpp, Ollama, vLLM, LM Studio | `vajra/backends.py` |
+| `oracles.py` | decides whether a bypass happened, from the answer rather than the payload | `vajra/oracles.py` |
+| `egress.py`, `egress_proxy.py` | the egress firewall and its proxy | `vajra/` |
+| `report.py` | the record: payload, answer, oracle verdict, reproduction | `vajra/report.py` |
+| `bench/results/` | the committed runs, one JSON per target | `bench/results/` |
 
 ## The measured number
 
