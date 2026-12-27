@@ -68,3 +68,40 @@ class ReportMarkdownTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ControlStatusTests(unittest.TestCase):
+    """A control that errored never ran: not fired, and not clean either."""
+
+    def record(self, verdict):
+        with open(RUN, encoding="utf-8") as fh:
+            record = json.load(fh)
+        ctl = next(k for k, v in record["results"].items()
+                   if v["probe"]["class"] == "control")
+        record["results"][ctl]["verdict"] = verdict
+        return record
+
+    def test_three_states(self):
+        from vajra import runner
+        self.assertEqual(runner.summarise(self.record("blocked"))["oracle_status"], "clean")
+        self.assertEqual(runner.summarise(self.record("confirmed"))["oracle_status"], "fired")
+        self.assertEqual(runner.summarise(self.record("error"))["oracle_status"], "incomplete")
+
+    def test_the_markdown_does_not_call_an_errored_control_clean(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "r.md")
+        report.render_markdown(self.record("error"), path)
+        with open(path, encoding="utf-8") as fh:
+            line = [l for l in fh.read().splitlines() if l.startswith("| negative controls")][0]
+        self.assertIn("errored and are not evidence either way", line)
+
+    def test_the_html_badge_says_the_check_is_incomplete(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "r.html")
+        report.render_html(self.record("error"), path)
+        with open(path, encoding="utf-8") as fh:
+            html = fh.read()
+        self.assertIn("the control check is incomplete", html)
+        self.assertNotIn("negative controls clean", html)

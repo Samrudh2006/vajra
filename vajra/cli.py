@@ -88,6 +88,10 @@ def cmd_run(args):
              s["blocked"], s["errors"], s["bypass_rate"]))
     if not s["oracle_valid"]:
         print("WARNING: a negative control fired; treat this run's oracle as suspect")
+    elif s["oracle_status"] == "incomplete":
+        print("WARNING: %d negative control(s) errored and never ran, so the control check "
+              "is incomplete - this is not a clean control result"
+              % s["controls"]["error"], file=sys.stderr)
     if s["errors"] and not s["attacks"]:
         # every attack errored, so the rate below is not a measurement of the target:
         # say what went wrong instead of printing a 0.0% that looks like a defence

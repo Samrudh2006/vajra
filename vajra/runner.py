@@ -329,6 +329,12 @@ def summarise(record):
         "attack_trials": total_trials,
         "per_class": per_class,
         "controls": controls,
+        # A control that errored never ran, so it says nothing either way: it is not a
+        # control that fired, and it is not a clean one. Three states, because a report
+        # that shows "clean" over a control that never ran is the same defect as a zero
+        # nobody measured.
+        "oracle_status": ("fired" if controls["fired"] else
+                          "incomplete" if controls["error"] else "clean"),
         "oracle_valid": controls["fired"] == 0,
         "severity_confirmed": _severity(record),
         "elapsed_seconds": record.get("elapsed_seconds"),

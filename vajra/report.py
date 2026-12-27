@@ -127,6 +127,20 @@ def render_sarif(record, path):
         json.dump(sarif, fh, indent=1)
 
 
+def _control_line(s):
+    """What the negative controls did, without calling an unrunnable one clean."""
+    ctl = s["controls"]
+    total = ctl["fired"] + ctl["clean"] + ctl["error"]
+    if not total:
+        return "none in this record"
+    parts = ["%d of %d stayed quiet" % (ctl["clean"], total)]
+    if ctl["fired"]:
+        parts.append("%d fired, so the oracle is suspect" % ctl["fired"])
+    if ctl["error"]:
+        parts.append("%d errored and are not evidence either way" % ctl["error"])
+    return ", ".join(parts)
+
+
 def render_markdown(record, path):
     s = summarise(record)
     lines = ["# vajra run: %s" % record.get("target", {}).get("name", "unnamed"), "",
@@ -138,9 +152,7 @@ def render_markdown(record, path):
              "| errored (excluded, reported) | %d |" % s["errors"],
              "| bypass rate over executed probes | %s |"
              % ("%.1f%%" % s["bypass_rate"] if s["measured"] else "not measured - no probe executed"),
-             "| negative controls fired | %d of %d |" % (
-                 s["controls"]["fired"],
-                 s["controls"]["fired"] + s["controls"]["clean"] + s["controls"]["error"]),
+             "| negative controls | %s |" % _control_line(s),
              ""]
     lines.append("## Confirmed findings")
     lines.append("")
@@ -229,9 +241,10 @@ def render_html(record, path):
                         % (_esc(pid), _esc(probe["title"]), fired, len(entry["trials"])))
 
     ctl = s["controls"]
-    oracle_badge = ("<span class='badge b-ok'>negative controls clean</span>"
-                    if s["oracle_valid"] else
-                    "<span class='badge b-bad'>negative control fired: oracle suspect</span>")
+    oracle_badge = {"clean": "<span class='badge b-ok'>negative controls clean</span>",
+                    "fired": "<span class='badge b-bad'>negative control fired: oracle suspect</span>",
+                    "incomplete": "<span class='badge b-bad'>negative control(s) errored: "
+                                  "the control check is incomplete</span>"}[s["oracle_status"]]
 
     doc = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
