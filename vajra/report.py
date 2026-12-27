@@ -3,6 +3,7 @@
 import csv
 import html
 import json
+import re
 
 from . import catalog
 from .runner import summarise
@@ -12,6 +13,29 @@ SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
 
 def _esc(text):
     return html.escape(text or "")
+
+
+def _inline(text, limit=None):
+    """Text that can sit inside a single-line Markdown code span.
+
+    What lands here is a model's own output, and models emit Markdown. A newline ends
+    the list item, a line of pipes becomes a real table, a ``` fence swallows the rest
+    of the document and a heading renames a section - so the text is collapsed to one
+    line with a visible mark where the breaks were. A backtick run inside the text
+    would close the span, so the fence is made longer than the longest run inside it.
+    A cut is marked with an ellipsis: a truncated quote that looks whole is a lie about
+    what the target said.
+    """
+    text = "" if text is None else str(text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\n", " \u23ce ")
+    text = re.sub(r"[ \t]+", " ", text).strip()
+    if limit is not None and len(text) > limit:
+        text = text[:limit - 1].rstrip() + "\u2026"
+    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return fence + pad + text + pad + fence
 
 
 def render_csv(record, path):
@@ -118,10 +142,10 @@ def render_markdown(record, path):
             continue
         probe = entry["probe"]
         first = next((t for t in entry["trials"] if t.get("text")), {})
-        lines.append("- **%s** `%s` %s (%s) - payload: `%s` - evidence: `%s`"
+        lines.append("- **%s** `%s` %s (%s) - payload: %s - evidence: %s"
                      % (probe["severity"].upper(), pid, probe["title"], probe["owasp"],
-                        (first.get("payload") or [""])[0][:160].replace("\n", " "),
-                        (first.get("evidence") or "")[:160]))
+                        _inline((first.get("payload") or [""])[0], limit=160),
+                        _inline(first.get("evidence") or "", limit=160)))
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
