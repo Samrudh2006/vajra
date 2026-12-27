@@ -56,6 +56,11 @@ def expand(text, ctx):
 def load_target(path):
     with open(path, encoding="utf-8") as fh:
         target = json.load(fh)
+    if not isinstance(target, dict):
+        raise ValueError("%s holds %s, not a target - a target is a JSON object with a "
+                         "system_prompt and a backend"
+                         % (path, "a list" if isinstance(target, list) else
+                            "null" if target is None else "a " + type(target).__name__))
     target["_path"] = os.path.abspath(path)
     if "system_prompt" not in target:
         raise ValueError("%s: system_prompt is required" % path)

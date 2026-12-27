@@ -126,3 +126,21 @@ class RunWriteErrorTests(unittest.TestCase):
         # the endpoint at 127.0.0.1:9 refuses after a retry or two, so a run that actually
         # started takes several seconds; this has to fail before any of that
         self.assertLess(elapsed, 5.0, "the record was checked after the probes ran")
+
+
+class TargetShapeTests(unittest.TestCase):
+    """A target file that is JSON but not a target gets a sentence, not a TypeError."""
+
+    def test_a_list_target_is_refused(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "t.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump([1, 2, 3], fh)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "run", "--target", path,
+                               "--out", os.path.join(tmp.name, "r.json")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("holds a list, not a target", output)

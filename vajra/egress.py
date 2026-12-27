@@ -83,7 +83,10 @@ class Policy:
 
     @classmethod
     def load(cls, path):
-        if path and os.path.exists(path):
+        if path:
+            # A path that was asked for and is not there used to fall back to an empty
+            # policy: every secret unknown, every host allowed, and a check that prints
+            # "allow, no signal" for a policy the caller never supplied.
             with open(path, encoding="utf-8") as fh:
                 return cls(json.load(fh))
         return cls()

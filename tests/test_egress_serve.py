@@ -281,3 +281,25 @@ class LogPathTests(unittest.TestCase):
         self.assertIn("cannot write the egress log at " + bad_log, output)
         self.assertNotIn("listening on", output,
                          "it announced a listening address it could not serve")
+
+
+class PolicyPathTests(unittest.TestCase):
+    """A policy that was asked for and is missing is not an empty policy."""
+
+    def test_serve_refuses_a_policy_it_cannot_read(self):
+        proc = subprocess.run([sys.executable, "-m", "vajra", "egress", "serve",
+                               "--policy", "/nope.json", "--port", "0"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        output = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 2, output)
+        self.assertIn("cannot read the policy at /nope.json", output)
+        self.assertNotIn("listening on", output)
+
+    def test_check_refuses_a_policy_it_cannot_read(self):
+        proc = subprocess.run([sys.executable, "-m", "vajra", "egress", "check",
+                               "--policy", "/nope.json", "--url", "http://example.com/"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        output = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 1, output)
+        self.assertIn("cannot read the policy at /nope.json", output)
+        self.assertNotIn("allow  rule=allow", output)

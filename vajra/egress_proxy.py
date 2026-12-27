@@ -182,7 +182,13 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def serve(policy_path, port=8899, log_path=None):
-    policy = Policy.load(policy_path)
+    try:
+        policy = Policy.load(policy_path)
+    except OSError as err:
+        print("cannot read the policy at %s: %s - refusing to start, because a server with "
+              "no policy allows every host" % (policy_path, err.strerror or err),
+              file=sys.stderr)
+        return 2
     log_path = log_path or os.path.join(os.getcwd(), "egress.log")
     # The log is the record of what this firewall blocked. Starting without one used to
     # succeed, print the path it would use, and then fail every request with an empty

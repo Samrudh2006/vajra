@@ -246,7 +246,12 @@ def cmd_egress(args):
         script = os.path.join(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__))), "bench", "egress_bench.py")
         return subprocess.call([sys.executable, script] + (["--write"] if args.write else []))
-    policy = egress.Policy.load(args.policy)
+    try:
+        policy = egress.Policy.load(args.policy)
+    except OSError as err:
+        raise SystemExit("cannot read the policy at %s: %s - a check against a policy that "
+                         "does not exist would allow everything"
+                         % (args.policy, err.strerror or err))
     # A check run with no policy has no allowlist and no known secrets, so the host and
     # secret rules cannot fire and every request comes back "allow". Say what the
     # policy could actually decide, or the verdict reads like a firewall that passed.
