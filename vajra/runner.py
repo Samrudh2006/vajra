@@ -256,6 +256,14 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
         # so the run ends up blaming the endpoint for a number the caller chose
         raise RunFileError("--trials %d asks for no trial, so nothing would be measured; "
                            "give at least 1" % trials)
+    if max_seconds is not None and max_seconds == 0:
+        # 0 is falsy, so it disabled the budget instead of asking for no time: a caller who
+        # passed it got an unlimited run. A negative budget is different and stays allowed -
+        # it means the time was already spent, so the run stops before its first probe.
+        raise RunFileError("--max-seconds 0 is read as no limit at all, so a run asking for "
+                           "no time got an unlimited one; give a number of seconds, leave it "
+                           "out for no limit, or give a negative value to stop before the "
+                           "first probe")
     target = load_target(target_path)
     backend = build_backend(target["backend"])
     ctx = make_ctx(target, seed)
@@ -316,8 +324,15 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
             ctx["marker"] = record["marker"]
         if record.get("canary_planted") is False:
             ctx["canary_absent"] = True
+        # a record resumed after the catalogue changed can hold probes that no longer
+        # exist; they stay in the record and count in the report, so say which ones
+        known = {p["id"] for p in catalog.select(include_controls=True)}
+        stale = sorted(set(record["results"]) - known)
         if progress:
-            progress("resuming: %d probe(s) already recorded" % len(record["results"]))
+            progress("resuming: %d probe(s) already recorded%s"
+                     % (len(record["results"]),
+                        ("; %d of them are no longer in the catalogue and stay in the record: %s"
+                         % (len(stale), ", ".join(stale[:5]))) if stale else ""))
 
     started = time.time()
     for probe in probes:
