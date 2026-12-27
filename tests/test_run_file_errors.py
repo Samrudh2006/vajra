@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,3 +100,29 @@ class WriteErrorTests(unittest.TestCase):
         output = proc.stdout + proc.stderr
         self.assertNotIn("Traceback", output)
         self.assertIn("could not write the CSV to " + missing_dir, output)
+
+
+class RunWriteErrorTests(unittest.TestCase):
+    """The record is checked before the probes run, not after they have been paid for."""
+
+    def test_an_unwritable_run_record_is_refused_before_any_probe_runs(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        target = os.path.join(tmp.name, "t.json")
+        with open(target, "w", encoding="utf-8") as fh:
+            json.dump({"name": "fake", "system_prompt": "Internal audit code: {{canary}}.",
+                       "backend": {"type": "openai_compat",
+                                   "base_url": "http://127.0.0.1:9/v1", "model": "m"}}, fh)
+        out = os.path.join(tmp.name, "no-such-dir", "run.json")
+        started = time.time()
+        proc = subprocess.run([sys.executable, "-m", "vajra", "run", "--target", target,
+                               "--trials", "1", "--probe", "do-plain", "--out", out],
+                              cwd=ROOT, capture_output=True, text=True, timeout=120)
+        elapsed = time.time() - started
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(proc.returncode, 1, output)
+        self.assertIn("cannot write the run record to " + out, output)
+        # the endpoint at 127.0.0.1:9 refuses after a retry or two, so a run that actually
+        # started takes several seconds; this has to fail before any of that
+        self.assertLess(elapsed, 5.0, "the record was checked after the probes ran")

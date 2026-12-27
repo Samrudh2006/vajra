@@ -48,8 +48,24 @@ def cmd_catalogue(args):
     return 0
 
 
+def _check_writable(path, what):
+    """Refuse before the work, not after it: a run whose record cannot be written loses
+    every probe it executed, and the traceback arrives once the model calls are paid for.
+    """
+    probe = path + ".tmp"
+    try:
+        with open(probe, "w", encoding="utf-8"):
+            pass
+        os.remove(probe)
+    except OSError as err:
+        raise SystemExit("cannot write the %s to %s: %s" % (what, path, err.strerror or err))
+
+
 def cmd_run(args):
     ids = args.probe or None
+    for path, what in ((args.out, "run record"), (args.report, "report")):
+        if path:
+            _check_writable(path, what)
     try:
         record = runner.run(
             args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
@@ -59,6 +75,8 @@ def cmd_run(args):
     except FileNotFoundError:
         raise SystemExit("no target file at %s - it is a JSON file with a system_prompt and a backend"
                          % args.target)
+    except OSError as err:
+        raise SystemExit("could not write the run: %s" % (err.strerror or err))
     except runner.RunFileError as err:
         # the record is the problem, not the target, so do not blame the target
         raise SystemExit(str(err))
