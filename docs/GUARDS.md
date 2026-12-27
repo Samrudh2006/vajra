@@ -20,6 +20,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_page.py` | changing 52.0% to 53.0% in `index.html` | `2 of 99 checks failed` |
 | `check_page_weight.py` | appending 40 KB of CSS to `fonts/console.css` | `FAIL console.html pulls 109594 bytes, budget 109485 (over by 109)` |
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
+| `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_readme_render.py` | deleting a table separator row from the README | `PROBLEM line 73 table header without a separator row` |
 | `check_all.py` | adding a test only pytest collects | `FAIL unittest ran 89 tests, pytest collects 90 - a test exists that one runner cannot see` |
 
