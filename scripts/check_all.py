@@ -81,6 +81,75 @@ def _tree_state() -> str:
         return ""
 
 
+def _count(pattern: str, text: str):
+    match = re.search(pattern, text or "")
+    return int(match.group(1)) if match else None
+
+
+def _pytest_only_tests() -> list:
+    """Tests pytest would collect and unittest would not.
+
+    unittest only collects unittest.TestCase classes; pytest also collects
+    module-level functions and plain classes. A file written that way passes under
+    pytest and silently vanishes under unittest, which is how a suite can look green
+    with a fifth of its tests missing.
+    """
+    found = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "*.py"))):
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+        for i, line in enumerate(lines, 1):
+            if re.match(r"def test_", line):
+                found.append("%s:%d %s" % (os.path.relpath(path, ROOT), i, line.strip()[:60]))
+            elif re.match(r"class (Test|Tests)", line) and "unittest.TestCase" not in line:
+                found.append("%s:%d %s" % (os.path.relpath(path, ROOT), i, line.strip()[:60]))
+    return found
+
+
+def run_tests(verbose: bool) -> int:
+    """Run the suite, and say which runner ran it and how many tests it saw."""
+    tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+                           cwd=ROOT, capture_output=True, text=True)
+    if tests.returncode != 0:
+        print("FAIL the test suite", file=sys.stderr)
+        for line in (tests.stderr or tests.stdout).strip().splitlines()[-8:]:
+            print("     " + line, file=sys.stderr)
+        return 1
+
+    count = _count(r"Ran (\d+) test", tests.stderr or "")
+    have_pytest = subprocess.run([sys.executable, "-m", "pytest", "--version"],
+                                 capture_output=True, text=True).returncode == 0
+    if have_pytest:
+        collected = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q", "--collect-only"],
+                                   cwd=ROOT, capture_output=True, text=True)
+        pytest_count = _count(r"(\d+) tests? collected", collected.stdout or "")
+        if pytest_count is None:
+            print("FAIL pytest collected nothing; the cross-check did not run", file=sys.stderr)
+            return 1
+        if pytest_count != count:
+            print("FAIL unittest ran %s tests, pytest collects %s - a test exists that one "
+                  "runner cannot see" % (count, pytest_count), file=sys.stderr)
+            for line in _pytest_only_tests()[:5]:
+                print("     " + line, file=sys.stderr)
+            return 1
+        if verbose:
+            print("ok   the test suite  %s tests (unittest), %s tests (pytest)" % (count, pytest_count))
+        return 0
+
+    # No pytest here: check statically that nothing in tests/ is pytest-only.
+    offenders = _pytest_only_tests()
+    if offenders:
+        print("FAIL pytest is not installed and %d test(s) here would only be collected by "
+              "pytest, so the suite below is not the whole suite:" % len(offenders), file=sys.stderr)
+        for line in offenders[:5]:
+            print("     " + line, file=sys.stderr)
+        return 1
+    if verbose:
+        print("ok   the test suite  %s tests (unittest); pytest is not installed, and no test "
+              "here is pytest-only, so the two runners collect the same %s" % (count, count))
+    return 0
+
+
 def run_all(verbose: bool = True) -> int:
     failures = 0
     before = _tree_state()
@@ -100,16 +169,7 @@ def run_all(verbose: bool = True) -> int:
         elif verbose:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
-    tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
-                           cwd=ROOT, capture_output=True, text=True)
-    if tests.returncode != 0:
-        failures += 1
-        print("FAIL the test suite", file=sys.stderr)
-        for line in (tests.stderr or tests.stdout).strip().splitlines()[-8:]:
-            print("     " + line, file=sys.stderr)
-    elif verbose:
-        ran = re.search(r"Ran (\d+) test", tests.stderr or "")
-        print("ok   the test suite  %s tests" % (ran.group(1) if ran else ""))
+    failures += run_tests(verbose)
     after = _tree_state()
     if after != before:
         changed = sorted({line[3:] for line in after.splitlines()} -
