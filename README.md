@@ -37,6 +37,26 @@ way a stranger would, and from checking that a guard can fail:
 - Follow the README literally, including its reproduce commands. A command that
   mutates the results it reproduces will make the next reader think they broke
   something.
+### What the faults had in common
+
+Six of the faults found in one night were not crashes. Each was a part of the tool
+reporting success for something it had not done:
+
+- the console said "every verdict matches" over a run where nothing had been compared;
+- the Markdown report quoted the target's own answer raw, so the target could rewrite the
+  finding about itself;
+- the egress proxy answered "200 Connection established" for a tunnel it never opened;
+- it forwarded a request body it had corrupted by decoding it as UTF-8 and re-encoding it;
+- it followed a redirect itself, fetching a host the policy had never decided on, and
+  handed the client the final page as if it had been the one asked for;
+- the console called a negative control "fired" when the probe had errored and never ran.
+
+The rule that follows: a component that cannot know says it does not know. Not measured is
+not zero, an error is not a bypass, a request that was not compared is not a match, and a
+tunnel that carries nothing was never established. When you add a line that reports a
+result, the question to answer in the code is what that line prints when the honest answer
+is "I did not do that".
+
 - After a deploy, a served file whose hash matches the repository proves the deploy
   landed, not what the browser ran. GitHub Pages serves HTML from cache, so a page can
   come back from cache for minutes after a push while the `?v=` tokens inside it still
