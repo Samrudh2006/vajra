@@ -55,3 +55,34 @@ class ReportLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SamplingLineTests(unittest.TestCase):
+    """The report says what the run recorded about its own sampling, and no more."""
+
+    def render(self, backend):
+        with open(RUN, encoding="utf-8") as fh:
+            record = json.load(fh)
+        if backend is None:
+            record.pop("backend", None)
+        else:
+            record["backend"] = backend
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "r.html")
+        report.render_html(record, path)
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_a_record_with_no_backend_does_not_claim_a_temperature(self):
+        html = self.render(None)
+        self.assertNotIn("temperature None", html)
+        self.assertIn("with no temperature or seed recorded", html)
+
+    def test_a_record_with_only_a_temperature_says_the_seed_is_missing(self):
+        html = self.render({"temperature": 0.2})
+        self.assertIn("at temperature 0.2, with no seed recorded", html)
+
+    def test_a_complete_backend_block_reads_as_before(self):
+        html = self.render({"temperature": 0.0, "seed": 7})
+        self.assertIn("at temperature 0.0 and fixed seed 7", html)
