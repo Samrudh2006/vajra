@@ -75,13 +75,18 @@ def identity_problems(name: str, email: str, role: str, ref: str = "") -> List[s
     return problems
 
 
-def history(limit: int = 50) -> List[Tuple[str, str, str, str, str]]:
-    """(ref, author name, author email, committer name, committer email) per commit."""
-    out = subprocess.run(
-        ["git", "-C", ROOT, "log", "-n", str(limit), "--format=%h%x00%an%x00%ae%x00%cn%x00%ce"],
-        capture_output=True,
-        text=True,
-    )
+def history(limit: int = 0) -> List[Tuple[str, str, str, str, str]]:
+    """(ref, author name, author email, committer name, committer email) per commit.
+
+    limit 0 means the whole history. A window was the wrong default: in a long session
+    the commits it skips are the newest ones, which are exactly the ones a restarted
+    environment writes with an identity nobody set.
+    """
+    args = ["git", "-C", ROOT, "log", "--format=%h%x00%an%x00%ae%x00%cn%x00%ce"]
+    if limit > 0:
+        args = ["git", "-C", ROOT, "log", "-n", str(limit),
+                "--format=%h%x00%an%x00%ae%x00%cn%x00%ce"]
+    out = subprocess.run(args, capture_output=True, text=True)
     if out.returncode != 0:
         return []
     commits = []
@@ -154,7 +159,10 @@ def hook_problems() -> List[str]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="fail when a commit is not his")
-    parser.add_argument("--limit", type=int, default=50)
+    parser.add_argument("--limit", type=int, default=0,
+                        help="commits to read; 0 (the default) reads the whole history. "
+                             "A window means the newest commits - the ones that matter "
+                             "most in a long session - are the ones it does not read.")
     parser.add_argument("--staged-identity", action="store_true")
     args = parser.parse_args(argv)
 
@@ -171,8 +179,10 @@ def main(argv=None) -> int:
     if args.staged_identity:
         print("identity ok: %s <%s>" % (NAME, EMAIL))
     else:
-        print("every one of the last %d commits is %s <%s> as author and committer"
-              % (min(args.limit, len(history(args.limit))), NAME, EMAIL))
+        read = history(args.limit)
+        print("every one of the %s commits is %s <%s> as author and committer"
+              % ("last %d" % args.limit if args.limit > 0 else "whole history's %d" % len(read),
+                 NAME, EMAIL))
     return 0
 
 

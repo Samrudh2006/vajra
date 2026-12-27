@@ -150,10 +150,20 @@ def run_tests(verbose: bool) -> int:
     return 0
 
 
+# A guard deleted from the repository takes itself out of the glob that enumerates it,
+# so enumeration alone cannot notice one going missing. The floor is the count this
+# repository is expected to have; raising it when a guard is added is the point, and
+# lowering it has to be a deliberate edit. The test suite is not a guard and is not
+# counted here - that mistake was made once already, with a floor set one too high.
+GUARD_FLOOR = 11
+
+
 def run_all(verbose: bool = True) -> int:
     failures = 0
+    ran = 0
     before = _tree_state()
     for path, extra in guards():
+        ran += 1
         result = _run(path, *extra)
         name = os.path.relpath(path, ROOT)
         if result.returncode != 0 and "the following arguments are required" in result.stderr:
@@ -170,6 +180,12 @@ def run_all(verbose: bool = True) -> int:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
     failures += run_tests(verbose)
+    print("\n%d guard(s) run, floor %d" % (ran, GUARD_FLOOR))
+    if ran < GUARD_FLOOR:
+        print("FAIL only %d guard(s) ran, and this repository is expected to have at "
+              "least %d - one has been removed or renamed" % (ran, GUARD_FLOOR),
+              file=sys.stderr)
+        failures += 1
     after = _tree_state()
     if after != before:
         changed = sorted({line[3:] for line in after.splitlines()} -
