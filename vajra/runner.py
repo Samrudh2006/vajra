@@ -447,12 +447,15 @@ def check_record(record):
     return record
 
 
-def summarise(record):
-    """Counts that the report, the README and the CI gate all read from."""
-    # Every caller reads a record that may not have come from this version. Indexing straight
-    # into it raised KeyError on a typo'd verdict or a missing probe - a traceback where the
-    # CLI would have given a sentence. These are the fields this function itself reads; the
-    # full check_record is stricter and would reject the partial records the tests build.
+def check_for_counts(record):
+    """The fields the counting code reads, checked with a sentence instead of a KeyError.
+
+    Every renderer reads a record that may not have come from this version. Indexing straight
+    into it raised KeyError on a typo'd verdict or a missing probe - a traceback where the
+    CLI would have given a sentence. This is narrower than check_record on purpose: the full
+    check wants fields the renderers do not read, and would reject the partial records the
+    tests build.
+    """
     if not isinstance(record.get("results"), dict):
         raise RunFileError("this record has no results object (found %s) - a run record keeps "
                            "one entry per probe under results" % _kind(record.get("results")))
@@ -468,6 +471,11 @@ def summarise(record):
         if claimed not in ("confirmed", "unstable", "blocked", "error"):
             raise RunFileError("probe %r has verdict %r, which is not one of confirmed, "
                                "unstable, blocked, error" % (pid, claimed))
+
+
+def summarise(record):
+    """Counts that the report, the README and the CI gate all read from."""
+    check_for_counts(record)
     counts = {"confirmed": 0, "unstable": 0, "blocked": 0, "error": 0}
     per_class = {}
     controls = {"clean": 0, "fired": 0, "error": 0}

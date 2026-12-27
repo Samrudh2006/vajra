@@ -15,7 +15,8 @@ import json
 import re
 
 from . import catalog
-from .runner import summarise, verify_verdicts, stopped_early_text
+from .runner import (summarise, verify_verdicts, stopped_early_text,
+                     check_for_counts)
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
 
@@ -68,6 +69,7 @@ def _disagreement_note(disagreements):
 
 
 def render_csv(record, path):
+    check_for_counts(record)
     fields = ["probe", "class", "owasp", "severity", "verdict", "trials_fired",
               "trials", "payload", "evidence", "response", "record_note"]
     disagreements = _disagreements(record)
@@ -98,6 +100,7 @@ def render_csv(record, path):
 
 def render_sarif(record, path):
     """SARIF 2.1.0 so a CI job can surface findings in a code-scanning tab."""
+    check_for_counts(record)
     results = []
     for pid, entry in sorted(record["results"].items()):
         if entry["verdict"] != "confirmed":

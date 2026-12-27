@@ -52,6 +52,20 @@ class SummariseSentenceTests(unittest.TestCase):
             self._summarise()
         self.assertIn("no results object", str(caught.exception))
 
+    def test_the_csv_and_the_sarif_name_it_too(self):
+        """They read the record themselves and used to raise KeyError or emit a bogus row."""
+        from vajra import report
+        import tempfile
+        for name, mutate in (("verdict", lambda r: r["results"][self.pid].__setitem__(
+                                  "verdict", "confirmed ")),
+                             ("noprobe", lambda r: r["results"][self.pid].pop("probe"))):
+            record = json.loads(json.dumps(self.record))
+            mutate(record)
+            for renderer, ext in ((report.render_csv, "csv"), (report.render_sarif, "sarif")):
+                with tempfile.TemporaryDirectory() as tmp:
+                    with self.assertRaises(runner.RunFileError, msg=name + " " + ext):
+                        renderer(record, os.path.join(tmp, "out." + ext))
+
     def test_a_sound_record_still_summarises(self):
         self.assertEqual(self._summarise()["attacks"], 50)
 
