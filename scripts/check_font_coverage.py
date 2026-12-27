@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Every character a page shows must be in the font files that page loads.
+
+The subsets in fonts/subset/ are cut by hand with pyftsubset, and a hand-cut subset
+has one failure mode that no other guard here can see: a character the page shows
+but the file does not carry renders in the browser's fallback face, which looks
+almost right and is wrong. It only appears when someone edits the copy.
+
+This reads each page's own text, resolves the stylesheet it loads and the faces that
+stylesheet names, and checks the union of their character maps covers every
+character the page displays. It also prints the coverage, so a page that stops being
+scanned shows up as a number rather than as a pass.
+
+    python3 scripts/check_font_coverage.py
+"""
+
+from __future__ import annotations
+
+import html
+import os
+import re
+import sys
+
+from fontTools.ttLib import TTFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAGES = ["index.html", "console.html"]
+
+# Characters a page shows that none of its own faces carry, and that have never come
+# from one. Written down rather than skipped, so a new gap is still a failure.
+ALLOWED = {
+    0x25D1: "the theme-toggle glyph; no face this page loads has ever carried it, so it comes from the system font by design",
+}
+
+
+def visible_text(page: str) -> str:
+    page = re.sub(r"<script\b.*?</script>", " ", page, flags=re.S | re.I)
+    page = re.sub(r"<style\b.*?</style>", " ", page, flags=re.S | re.I)
+    page = re.sub(r"<[^>]+>", " ", page)
+    return html.unescape(page)
+
+
+def fonts_for(page_path: str) -> list:
+    """The font files the page's stylesheets name, resolved from disk."""
+    with open(page_path, encoding="utf-8") as fh:
+        page = fh.read()
+    found = []
+    for sheet in re.findall(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"', page, re.I):
+        path = os.path.join(ROOT, sheet)
+        if not os.path.exists(path):
+            print("FAIL %s loads %s, which is not in the repository"
+                  % (os.path.relpath(page_path, ROOT), sheet), file=sys.stderr)
+            sys.exit(1)
+        with open(path, encoding="utf-8") as fh:
+            css = fh.read()
+        for url in re.findall(r"url\(([^)]+)\)", css):
+            url = url.strip("'\"")
+            if url.startswith(("http://", "https://", "data:")):
+                continue
+            font = os.path.normpath(os.path.join(os.path.dirname(path), url))
+            if not os.path.exists(font):
+                print("FAIL %s names %s, which is not in the repository"
+                      % (os.path.relpath(path, ROOT), url), file=sys.stderr)
+                sys.exit(1)
+            if font not in found:
+                found.append(font)
+    return found
+
+
+def covered(paths: list) -> set:
+    chars = set()
+    for path in paths:
+        font = TTFont(path, fontNumber=0)
+        for table in font["cmap"].tables:
+            chars.update(table.cmap.keys())
+    return chars
+
+
+def main() -> int:
+    problems = []
+    for name in PAGES:
+        path = os.path.join(ROOT, name)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = visible_text(fh.read())
+        fonts = fonts_for(path)
+        if not fonts:
+            problems.append("%s loads no font of its own, so its subsets were not checked" % name)
+            continue
+        have = covered(fonts)
+        wanted = {ord(ch) for ch in text if not ch.isspace()}
+        missing = sorted(wanted - have - set(ALLOWED))
+        if missing:
+            problems.append("%s shows %d character(s) its fonts do not carry: %s"
+                            % (name, len(missing),
+                               ", ".join("U+%04X %r" % (c, chr(c)) for c in missing[:8])))
+        print("%-13s %5d characters shown, %d font files, %d uncovered, %d allowed from the system font"
+              % (name, len(wanted), len(fonts), len(missing),
+                 len(wanted & set(ALLOWED))))
+
+    if problems:
+        for p in problems:
+            print("FAIL " + p, file=sys.stderr)
+        print("add the missing characters to the subset, or use a face that carries them",
+              file=sys.stderr)
+        return 1
+    print("ok  every character on every page is in the fonts that page loads")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

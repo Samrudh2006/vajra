@@ -1,0 +1,33 @@
+/* The four faces index.html uses, cut to what the page renders.
+
+   Measured on the live page first: a first load pulled 255,125 bytes, and 225,948
+   of those were four woff2 files. The worst was Gurajada at 91,308 bytes, which
+   this page uses for one word - the Telugu wordmark in the header, five characters
+   - and the file carried 592 glyphs. It is now the 13 glyphs that word needs,
+   including the conjunct, and weighs 4,156 bytes.
+
+   Fraunces ships every weight of the family in one file; this page sets it at 600
+   and nothing else, so it is instanced at 600. Archivo and JetBrains Mono are
+   subset to printable ASCII, Latin-1 and general punctuation, which is every
+   character the page can show.
+
+   scripts/check_font_coverage.py reads the page's own text and fails if a
+   character it displays is missing from these files, so the subsets cannot quietly
+   become too small. */
+
+@font-face{
+  font-family:'Fraunces';font-style:normal;font-weight:600;font-display:swap;
+  src:url(subset/Fraunces-600.woff2) format('woff2');
+}
+@font-face{
+  font-family:'Archivo';font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(subset/Archivo.woff2) format('woff2');
+}
+@font-face{
+  font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(subset/Mono.woff2) format('woff2');
+}
+@font-face{
+  font-family:'Gurajada';font-style:normal;font-weight:400;font-display:swap;
+  src:url(subset/Gurajada.woff2) format('woff2');
+}

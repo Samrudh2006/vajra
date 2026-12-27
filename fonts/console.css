@@ -7,18 +7,18 @@
    every face is subset to the characters this page can show: printable ASCII,
    Latin-1, and general punctuation for the quotes and dashes in the copy.
 
-   Served from fonts/console/ so index.html keeps the shared file untouched.
+   Served from fonts/subset/, shared with the landing page, so the shared fonts.css is untouched.
    font-display is swap here, not block: the page is readable while a face loads. */
 
 @font-face{
   font-family:'Fraunces';font-style:normal;font-weight:600;font-display:swap;
-  src:url(console/Fraunces-600.woff2) format('woff2');
+  src:url(subset/Fraunces-600.woff2) format('woff2');
 }
 @font-face{
   font-family:'Archivo';font-style:normal;font-weight:400 700;font-display:swap;
-  src:url(console/Archivo.woff2) format('woff2');
+  src:url(subset/Archivo.woff2) format('woff2');
 }
 @font-face{
   font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;
-  src:url(console/Mono.woff2) format('woff2');
+  src:url(subset/Mono.woff2) format('woff2');
 }
