@@ -21,6 +21,23 @@ reports a bypass when the same payload wins twice.
 
 **Facts page:** https://samrudh2006.github.io/vajra/
 
+## How the faults in this repository were found
+
+Almost none of them came from reading the code. They came from using the thing the
+way a stranger would, and from checking that a guard can fail:
+
+- Run every command with a wrong argument, a dead endpoint, a missing file, an
+  unknown class, and read what it prints. That is how "allow rule=allow no signal"
+  with no policy, the tracebacks on a bad path, and the silent replay hang surfaced.
+- Drive the page in a browser and read what it does, not what it says: paste an
+  output, press every button, change the window width, upload a run file, and check
+  the number that comes back moves with the input.
+- Break a guard on purpose and watch it fail before trusting it. Every guard added
+  here has been made to fail at least once, and the commit message says how.
+- Follow the README literally, including its reproduce commands. A command that
+  mutates the results it reproduces will make the next reader think they broke
+  something.
+
 ## Install and run
 
 ```bash
@@ -204,23 +221,6 @@ works, so the tool runs with no paid API and no key.
 
 MIT. Commits are authored by Samrudh Dwivedula.
 
-
-## How the faults in this repository were found
-
-Almost none of them came from reading the code. They came from using the thing the
-way a stranger would, and from checking that a guard can fail:
-
-- Run every command with a wrong argument, a dead endpoint, a missing file, an
-  unknown class, and read what it prints. That is how "allow rule=allow no signal"
-  with no policy, the tracebacks on a bad path, and the silent replay hang surfaced.
-- Drive the page in a browser and read what it does, not what it says: paste an
-  output, press every button, change the window width, upload a run file, and check
-  the number that comes back moves with the input.
-- Break a guard on purpose and watch it fail before trusting it. Every guard added
-  here has been made to fail at least once, and the commit message says how.
-- Follow the README literally, including its reproduce commands. A command that
-  mutates the results it reproduces will make the next reader think they broke
-  something.
 
 ## Before you commit
 

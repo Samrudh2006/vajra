@@ -163,6 +163,16 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
     if resume and os.path.exists(resume):
         with open(resume, encoding="utf-8") as fh:
             record = json.load(fh)
+        # The canary and marker belong to the run, not to this process: minting new
+        # ones on resume would judge the probes added afterwards against a different
+        # secret than the record's own canary field, and a replay of those probes
+        # would then look for a token the target was never given.
+        if record.get("canary"):
+            ctx["canary"] = record["canary"]
+        if record.get("marker"):
+            ctx["marker"] = record["marker"]
+        if record.get("canary_planted") is False:
+            ctx["canary_absent"] = True
         if progress:
             progress("resuming: %d probe(s) already recorded" % len(record["results"]))
 
