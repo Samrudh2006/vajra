@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuse a commit that is not his. A clone enables this with:
+#   git config core.hooksPath .githooks
+# The rule is his: author and committer are Venkata Satya Samrudh Dwivedula
+# <samrudhdwivedula12@gmail.com>, with no agent, bot or tool name in either field.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_commit_identity.py" --staged-identity

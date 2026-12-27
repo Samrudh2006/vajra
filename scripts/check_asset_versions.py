@@ -25,7 +25,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ["index.html", "console.html"]
-REF = re.compile(r'((?:src|href)=")([^"?#]+\.(?:js|css))(?:\?v=([0-9a-f]+))?(")')
+# The token group is deliberately greedy over the whole query value: a mangled token
+# like ?v=deadbeef-3d586e66 used to make the reference invisible to this guard (the
+# regex would not match at all), so a page could ship a stale token and pass. Any
+# ?v= value is captured and compared now.
+# The whole attribute value is matched, not just a well-formed ?v= token: a mangled
+# token like ?v=deadbeef-3d586e66 or a stray ?x= used to make the reference invisible
+# to this guard, because the pattern stopped matching and the asset was never counted.
+REF = re.compile(r'((?:src|href)=")([^"?#]+\.(?:js|css))([^"]*)(")')
 
 
 def digest(path: str) -> str:
@@ -38,14 +45,14 @@ def stamp(page: str) -> tuple:
     problems = []
 
     def replace(match):
-        prefix, asset, token, suffix = match.groups()
+        prefix, asset, query, suffix = match.groups()
         path = os.path.join(ROOT, asset)
         if not os.path.exists(path):
-            problems.append((asset, token, None))
+            problems.append((asset, query, None))
             return match.group(0)
         expected = digest(path)
-        if token != expected:
-            problems.append((asset, token, expected))
+        if query != "?v=" + expected:
+            problems.append((asset, query, expected))
         return "%s%s?v=%s%s" % (prefix, asset, expected, suffix)
 
     with open(os.path.join(ROOT, page), encoding="utf-8") as fh:
@@ -74,12 +81,12 @@ def main(argv=None) -> int:
             if expected is None:
                 print("FAIL %s loads %s, which is not in the repository" % (page, asset),
                       file=sys.stderr)
-            elif token is None:
+            elif not token:
                 print("FAIL %s loads %s with no ?v= token, so a cached copy can outlive a deploy"
                       % (page, asset), file=sys.stderr)
             else:
-                print("FAIL %s loads %s?v=%s but the file's hash is %s"
-                      % (page, asset, token, expected), file=sys.stderr)
+                print("FAIL %s loads %s%s but the file's hash is %s, so the token has to be ?v=%s"
+                      % (page, asset, token, expected, expected), file=sys.stderr)
             failures += 1
         if not problems:
             count = len(REF.findall(new_text))
