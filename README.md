@@ -262,6 +262,14 @@ gives it, so set it once per clone:
     git config user.name "Venkata Satya Samrudh Dwivedula"
     git config user.email "samrudhdwivedula12@gmail.com"
 
-`scripts/check_commit_identity.py` reads the last fifty commits, the identity the next
-commit would use, and the pre-commit hook, and fails on anything that is not his. CI
-runs it on every push.
+`scripts/check_commit_identity.py` reads the whole history, the identity the next commit
+would use, and the pre-commit hook - including the mode git records for it, because a
+hook committed 100644 is one no clone can execute - and fails on anything that is not
+his. CI runs it on every push.
+
+The hook does not travel with a clone: `git config core.hooksPath .githooks` is a local
+setting, so run it once per clone. An environment that injects `core.hooksPath` itself
+(some sandboxes pass `-c core.hooksPath=/dev/null` on every git command, and command-line
+config beats repository config) disables the hook no matter what the clone says; test the
+hook there with `env -u GIT_CONFIG_PARAMETERS git commit ...`, or the test measures the
+environment rather than the hook.

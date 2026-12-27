@@ -154,6 +154,21 @@ def hook_problems() -> List[str]:
         body = fh.read()
     if "check_commit_identity" not in body:
         problems.append(".githooks/pre-commit does not call check_commit_identity.py")
+    # The working tree is not what a stranger clones. The mode git records decides
+    # whether a clone can execute the hook at all, and this file was committed 100644
+    # once: every fresh clone then failed this guard with "not executable".
+    tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", ".githooks/pre-commit"],
+                             capture_output=True, text=True)
+    entry = (tracked.stdout or "").strip()
+    if not entry:
+        problems.append(".githooks/pre-commit is not tracked by git, so a clone does not "
+                        "get it; fix with: git add .githooks/pre-commit")
+    else:
+        mode = entry.split()[0]
+        if mode != "100755":
+            problems.append(".githooks/pre-commit is committed as mode %s, so a clone gets "
+                            "a file git will not execute; fix with: git update-index "
+                            "--chmod=+x .githooks/pre-commit" % mode)
     return problems
 
 
