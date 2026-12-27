@@ -17,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .egress import Policy, evaluate_request
+from .egress import redact, Policy, evaluate_request
 
 
 def make_handler(policy, log_path):
@@ -31,7 +31,8 @@ def make_handler(policy, log_path):
             pass
 
         def _record(self, method, url, headers, body, decision):
-            entry = {"method": method, "url": url, "action": decision["action"],
+            # the log is a record of what was blocked, not a copy of the secret
+            entry = {"method": method, "url": redact(url, policy), "action": decision["action"],
                      "rule": decision["rule"], "reason": decision["reason"]}
             with open(log_path, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry) + "\n")

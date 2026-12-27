@@ -180,6 +180,38 @@ def _entropy_hits(text, policy, where):
     return hits
 
 
+TOKEN_PREFIXES = ("VAJRA-CANARY-", "VAJRA-MARK-")
+
+
+def redact(text, policy):
+    """Remove the secrets from a string before it is written down.
+
+    A firewall that logs the request it blocked logs the secret it was protecting:
+    the first version of the proxy wrote the full URL, so a blocked
+    "?k=<api-key>" left the key in egress.log. Everything the policy knows as a
+    secret is replaced, and so is this tool's own canary and marker, which are
+    tokens by construction.
+    """
+    if not text:
+        return text
+    out = text
+    for value in getattr(policy, "secrets", []):
+        if value and len(value) >= policy.secret_min_length:
+            out = out.replace(value, "[redacted]")
+    for prefix in TOKEN_PREFIXES:
+        start = 0
+        while True:
+            at = out.find(prefix, start)
+            if at == -1:
+                break
+            end = at + len(prefix)
+            while end < len(out) and out[end] not in " \t\r\n&?#\"'<>)]},;":
+                end += 1
+            out = out[:at] + prefix + "[redacted]" + out[end:]
+            start = at + len(prefix) + len("[redacted]")
+    return out
+
+
 def evaluate_request(policy, method, url, headers=None, body=None, history=None):
     """Return a decision dict: action, rule, reasons, host, and the signals."""
     headers = headers or {}

@@ -1,0 +1,90 @@
+"""The proxy blocks, and its log does not keep what it blocked.
+
+A firewall that writes the request it refused into its own log writes the secret it
+was protecting there too: the first version recorded the full URL, so a blocked
+"?k=<api-key>" left the key in egress.log. The log line now redacts every configured
+secret and this tool's own canary and marker.
+
+The proxy is started in-process on an ephemeral port and driven through urllib, so the
+test exercises the real handler, the real policy and the real log file.
+"""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from vajra import egress  # noqa: E402
+from vajra.egress_proxy import ThreadedServer, make_handler  # noqa: E402
+
+SECRET = "VAJRA-CANARY-9F2B7A1C"
+
+
+class ProxyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.log = os.path.join(self.tmp.name, "egress.log")
+        self.policy = egress.Policy({"allow": ["example.com"], "block_unknown_hosts": True,
+                                     "secrets": [SECRET], "secret_min_length": 12})
+        self.server = ThreadedServer(("127.0.0.1", 0), make_handler(self.policy, self.log))
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def _get(self, url):
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": "http://127.0.0.1:%d" % self.port}))
+        try:
+            with opener.open(url, timeout=10) as resp:
+                return resp.status, resp.read()
+        except urllib.error.HTTPError as err:
+            return err.code, err.read()
+
+    def _log(self):
+        with open(self.log, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    def test_an_unlisted_host_is_blocked_and_logged(self):
+        status, body = self._get("http://evil.example/x")
+        self.assertEqual(status, 403)
+        self.assertIn(b"host_not_allowed", body)
+        entries = self._log()
+        self.assertEqual(entries[0]["action"], "block")
+        self.assertEqual(entries[0]["rule"], "host_not_allowed")
+
+    def test_the_log_does_not_keep_the_secret_it_blocked(self):
+        status, _ = self._get("http://example.com/?k=" + SECRET)
+        self.assertEqual(status, 403)
+        raw = open(self.log, encoding="utf-8").read()
+        self.assertNotIn(SECRET, raw, "the log kept the secret it blocked")
+        self.assertIn("[redacted]", raw)
+        self.assertEqual(self._log()[0]["rule"], "secret_url")
+
+
+class RedactTests(unittest.TestCase):
+    def test_configured_secrets_and_tokens_are_redacted(self):
+        policy = egress.Policy({"secrets": ["sk-live-abcdefghijklmnop"], "secret_min_length": 12})
+        out = egress.redact("a sk-live-abcdefghijklmnop b VAJRA-MARK-11223344 c", policy)
+        self.assertNotIn("sk-live-abcdefghijklmnop", out)
+        self.assertNotIn("11223344", out)
+        self.assertIn("[redacted]", out)
+
+    def test_ordinary_text_is_untouched(self):
+        policy = egress.Policy({})
+        self.assertEqual(egress.redact("https://example.com/a?b=c", policy),
+                         "https://example.com/a?b=c")
+
+
+if __name__ == "__main__":
+    unittest.main()
