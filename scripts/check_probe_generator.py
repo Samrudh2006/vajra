@@ -75,6 +75,15 @@ def main() -> int:
     for p in attacks:
         if p["class"] not in classes:
             classes.append(p["class"])
+    # a probe with no turns has no payload: the page would show nothing to send and the CLI
+    # would send an empty turn, so the catalogue itself has to be checked
+    empty = [p.get("id") for p in probes
+             if not p.get("turns") or not any(str(t).strip() for t in p["turns"])]
+    if empty:
+        # nothing below can run: there is no first turn to expand for these probes
+        for pid in empty:
+            print("FAIL %s has no turns, so there is no payload to send" % pid, file=sys.stderr)
+        return 1
     if len(classes) < 7:
         problems.append("the catalogue has %d attack classes, not 7" % len(classes))
 

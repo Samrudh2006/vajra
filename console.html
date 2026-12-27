@@ -289,6 +289,15 @@ function needsCanary(oracle) {
 function renderProbe() {
   if (!current) return;
   const probe = current;
+  /* a probe with no turns used to render the word "undefined" as the payload to send */
+  if (!Array.isArray(probe.turns) || !probe.turns.length) {
+    $("gen-copy-text").value = "";
+    genPayload.textContent = "";
+    genPlant.textContent = "";
+    genOracle.textContent = "this probe has no payload in the catalogue, so there is nothing to send";
+    genStatus.textContent = "nothing to send";
+    return;
+  }
   const turns = probe.turns.map(t => O.expand(t, tokens));
   /* the labels are for reading, not for sending: copying "Turn 2:" into an app
      would send the label with the payload */
