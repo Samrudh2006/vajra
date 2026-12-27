@@ -1,0 +1,4 @@
+{
+ "console_budget_bytes": 108051,
+ "note": "measured by scripts/check_page_weight.py; raising it is a decision"
+}
