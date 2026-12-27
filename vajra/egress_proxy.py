@@ -57,8 +57,15 @@ def make_handler(policy, log_path):
             # the log is a record of what was blocked, not a copy of the secret
             entry = {"method": method, "url": redact(url, policy), "action": decision["action"],
                      "rule": decision["rule"], "reason": decision["reason"]}
-            with open(log_path, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry) + "\n")
+            try:
+                with open(log_path, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(entry) + "\n")
+            except OSError as exc:
+                # a request that cannot be logged still gets its decision, but the operator
+                # is told on every one: a firewall silently running without its record is
+                # worse than one that says it cannot keep it
+                print("WARNING: could not write the egress log at %s: %s"
+                      % (log_path, exc.strerror or exc), file=sys.stderr, flush=True)
 
         def _deny(self, decision):
             payload = json.dumps({"blocked": True, "rule": decision["rule"],
@@ -177,6 +184,17 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def serve(policy_path, port=8899, log_path=None):
     policy = Policy.load(policy_path)
     log_path = log_path or os.path.join(os.getcwd(), "egress.log")
+    # The log is the record of what this firewall blocked. Starting without one used to
+    # succeed, print the path it would use, and then fail every request with an empty
+    # reply: the client got nothing at all and the operator was told nothing.
+    try:
+        with open(log_path, "a", encoding="utf-8"):
+            pass
+    except OSError as exc:
+        print("cannot write the egress log at %s: %s - refusing to start, because the log "
+              "is the record of what was blocked" % (log_path, exc.strerror or exc),
+              file=sys.stderr)
+        return 2
     server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path))
     # the bound port, not the one that was asked for: with --port 0 the OS picks one, and
     # a message naming 0 leaves the caller with no address to connect to

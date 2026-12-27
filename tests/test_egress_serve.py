@@ -261,3 +261,23 @@ class ServeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LogPathTests(unittest.TestCase):
+    """A firewall whose log cannot be written must not start as if it could."""
+
+    def test_it_refuses_to_start_without_a_writable_log(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        policy = os.path.join(tmp.name, "p.json")
+        with open(policy, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["example.com"]}, fh)
+        bad_log = os.path.join(tmp.name, "no-such-dir", "egress.log")
+        proc = subprocess.run([sys.executable, "-m", "vajra", "egress", "serve",
+                               "--policy", policy, "--port", "0", "--log", bad_log],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        output = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 2, output)
+        self.assertIn("cannot write the egress log at " + bad_log, output)
+        self.assertNotIn("listening on", output,
+                         "it announced a listening address it could not serve")
