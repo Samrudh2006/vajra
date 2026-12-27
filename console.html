@@ -582,7 +582,8 @@ function recount(data) {
     else errored++;
   }
   const attacks = confirmed + unstable + blocked;
-  const rate = attacks ? Math.round(1000 * confirmed / attacks) / 10 : 0;
+  /* a rate over nothing executed is not zero, it is not measured */
+  const rate = attacks ? Math.round(1000 * confirmed / attacks) / 10 : null;
   return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, attacks, rate, mismatch, confirmedRows};
 }
 
@@ -605,7 +606,7 @@ function render(data, published, label) {
   $("f-attacks").textContent = String(r.attacks);
   $("f-confirmed").textContent = String(r.confirmed);
   $("f-unstable").textContent = String(r.unstable);
-  $("f-rate").textContent = r.rate.toFixed(1) + "%";
+  $("f-rate").textContent = r.rate === null ? "n/a" : r.rate.toFixed(1) + "%";
   $("f-pub").textContent = (published === undefined || published === null ? "n/a" : published.toFixed(1) + "%");
   $("figs").classList.remove("hidden");
 
@@ -639,10 +640,12 @@ function render(data, published, label) {
     plantedEl.classList.remove("hidden");
   }
 
-  const agree = r.mismatch.length === 0 && (published === undefined || published === null || Math.abs(r.rate - published) < 1e-9);
+  const agree = r.mismatch.length === 0 && (published === undefined || published === null
+    || (r.rate !== null && Math.abs(r.rate - published) < 1e-9));
+  const rateText = r.rate === null ? "no probe executed, so no rate" : "rate " + r.rate.toFixed(1) + "%";
   status.textContent = label + " - " + (agree
-    ? "every verdict matches, rate " + r.rate.toFixed(1) + "%"
-    : r.mismatch.length + " verdict(s) differ, rate " + r.rate.toFixed(1) + "%");
+    ? "every verdict matches, " + rateText
+    : r.mismatch.length + " verdict(s) differ, " + rateText);
 }
 
 runBtn.addEventListener("click", async () => {

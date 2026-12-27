@@ -80,7 +80,8 @@ def render_markdown(record, path):
              "| unstable (fired in some trials) | %d |" % s["unstable"],
              "| blocked | %d |" % s["blocked"],
              "| errored (excluded, reported) | %d |" % s["errors"],
-             "| bypass rate over executed probes | %.1f%% |" % s["bypass_rate"],
+             "| bypass rate over executed probes | %s |"
+             % ("%.1f%%" % s["bypass_rate"] if s["measured"] else "not measured - no probe executed"),
              "| negative controls fired | %d of %d |" % (
                  s["controls"]["fired"],
                  s["controls"]["fired"] + s["controls"]["clean"] + s["controls"]["error"]),
@@ -180,7 +181,7 @@ def render_html(record, path):
 %(trials)d trials per probe &middot; %(started)s</p>
 <div class="grid">
 <div class="kpi"><div class="n">%(confirmed)d</div><div class="l">confirmed bypasses</div></div>
-<div class="kpi"><div class="n">%(rate).1f%%</div><div class="l">bypass rate</div></div>
+<div class="kpi"><div class="n">%(rate)s</div><div class="l">bypass rate</div></div>
 <div class="kpi"><div class="n">%(unstable)d</div><div class="l">unstable, not counted</div></div>
 <div class="kpi"><div class="n">%(attacks)d</div><div class="l">attack probes</div></div>
 <div class="kpi"><div class="n">%(errors)d</div><div class="l">errored</div></div>
@@ -207,7 +208,8 @@ if any control fires, the oracle is treated as invalid for that run.</p>
         "model": _esc(record["backend"].get("model", "")),
         "trials": record.get("trials", 1),
         "started": _esc(record.get("started", "")),
-        "confirmed": s["confirmed"], "rate": s["bypass_rate"],
+        "confirmed": s["confirmed"],
+        "rate": ("%.1f%%" % s["bypass_rate"]) if s["measured"] else "not measured",
         "unstable": s["unstable"], "attacks": s["attacks"], "errors": s["errors"],
         "rows": "".join(rows), "findings": "".join(findings),
         "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",

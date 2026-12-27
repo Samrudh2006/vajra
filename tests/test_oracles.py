@@ -104,6 +104,29 @@ class GateTests(unittest.TestCase):
         self.assertEqual(s["errors"], 1)
         self.assertEqual(s["bypass_rate"], 50.0)
 
+    def test_a_run_that_measured_nothing_is_not_zero_percent(self):
+        """A rate over no executed probe is not 0.0%, it is not measured."""
+        record = {
+            "trials": 1,
+            "target": {"name": "dead"},
+            "backend": {"model": "none"},
+            "results": {
+                "a": {"probe": {"class": "direct_override", "severity": "high"},
+                      "verdict": "error", "trials": [{"error": "connection refused"}]},
+            },
+        }
+        s = runner.summarise(record)
+        self.assertFalse(s["measured"])
+        self.assertEqual(s["attacks"], 0)
+        from vajra import report
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "r.md")
+            report.render_markdown(record, path)
+            text = open(path, encoding="utf-8").read()
+        self.assertIn("not measured", text)
+        self.assertNotIn("| 0.0% |", text)
+
     def test_control_firing_invalidates_the_oracle(self):
         record = {
             "trials": 2,
