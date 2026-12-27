@@ -22,6 +22,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
 | `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_summary_complete.py` | cutting a run file to 6 probes and adding `stopped_early`, then `bench/measure.py --report` | `FAIL smollm2-360m-bare is a partial run: 6 of 56 probes, the backend stopped answering after 6 probes` |
+| `check_worktree_matches_index.py` | editing `scripts/check_all.py` in place, then `git update-index --assume-unchanged` on it, which is the symptom the stat cache produced by accident | `FAIL scripts/check_all.py: git calls it unmodified and its content is not the blob git has (ed0f95e47840), so git add will skip it` |
 | `check_readme_render.py` | deleting a table separator row from the README | `PROBLEM line 73 table header without a separator row` |
 | `check_all.py` | adding a test only pytest collects | `FAIL unittest ran 89 tests, pytest collects 90 - a test exists that one runner cannot see` |
 
@@ -32,6 +33,14 @@ with this file:
   `?v=<hex>`. A mangled token (`?v=deadbeef-3d586e66`) or a stray one (`?x=435fb87c`)
   made the reference stop matching, so it vanished from the scan and the guard printed
   `ok` while the page shipped a stale token. It matches the whole attribute value now.
+- Commit 1946936 claimed a guard floor bump and did not contain it. `scripts/check_all.py` was
+  edited on disk, but the index had already recorded that path with the same size, ctime and
+  mtime, so git answered "unmodified" from its stat cache without hashing the file and
+  `git add -A` skipped it. A fresh clone of that commit runs 14 guards against a floor of 13,
+  which is how it was caught. The edit is in 0500954, and `check_worktree_matches_index.py`
+  hashes every tracked file against the blob git holds so the next one is caught before it
+  ships: a file git calls dirty is ordinary editing, a file git calls clean whose content
+  differs is the fault.
 - `bench/measure.py --report` wrote a summary row for a run that stopped early, and that row
   read exactly like a finished one: same columns, and a rate over the six probes it reached
   printed beside the two 50-probe runs. A partial run now carries `complete: false`,
