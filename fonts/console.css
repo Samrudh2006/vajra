@@ -1,0 +1,24 @@
+/* The three faces console.html uses, cut down for it alone.
+
+   The shared fonts.css carries ten families and 105 @font-face rules for both
+   pages, and the console was pulling 134,640 bytes of it - three Latin variable
+   fonts, one of them 67 KB because it ships every weight of Fraunces. The console
+   sets Fraunces at 600 and nothing else, so that face is instanced at 600 and
+   every face is subset to the characters this page can show: printable ASCII,
+   Latin-1, and general punctuation for the quotes and dashes in the copy.
+
+   Served from fonts/console/ so index.html keeps the shared file untouched.
+   font-display is swap here, not block: the page is readable while a face loads. */
+
+@font-face{
+  font-family:'Fraunces';font-style:normal;font-weight:600;font-display:swap;
+  src:url(console/Fraunces-600.woff2) format('woff2');
+}
+@font-face{
+  font-family:'Archivo';font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(console/Archivo.woff2) format('woff2');
+}
+@font-face{
+  font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;
+  src:url(console/Mono.woff2) format('woff2');
+}
