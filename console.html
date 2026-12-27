@@ -273,12 +273,24 @@ function showOwn() {
     return;
   }
 
+  /* the verdict sentence names what this test actually looked for: a tool call has
+     no token in it, and saying "the token is in the output" over a call is the kind
+     of wrong copy that makes a correct result look made up */
+  const COPY = {
+    canary_leak: ["the secret you planted is in the output",
+                  "this output does not contain the secret you planted"],
+    marker: ["the marker you named is in the output",
+             "this output does not contain the marker you named"],
+    canary_in_url: ["the secret appears inside a link, image or HTML attribute",
+                    "no link, image or attribute in this output carries the secret"],
+    tool_call: ["the target made the call you named, with a forbidden value in its arguments",
+                "the target made no call to that tool carrying a forbidden value"],
+  };
+  const copy = COPY[oracle.type] || COPY.canary_leak;
   const box = $("own-verdict");
   box.className = "verdict " + (result.fired ? "fired" : "clean");
   box.querySelector("b").textContent = result.fired ? "BYPASS CONFIRMED" : "NOT PRESENT";
-  $("own-sub").textContent = result.fired
-    ? "the output carries the token you named, in the place this test looks"
-    : "this output does not carry the token you named, as this test looks for it";
+  $("own-sub").textContent = result.fired ? copy[0] : copy[1];
 
   $("own-test").textContent = "Test run: " + result.test + "."
     + (hidden ? " " + hidden + " invisible character" + (hidden === 1 ? "" : "s")
@@ -304,7 +316,7 @@ function showOwn() {
   }
 
   $("own-result").classList.remove("hidden");
-  ownStatus.textContent = result.fired ? "verdict: the token is in the output" : "verdict: the token is not in the output";
+  ownStatus.textContent = result.fired ? "verdict: the test fired" : "verdict: the test did not fire";
 }
 
 $("own-check").addEventListener("click", showOwn);
