@@ -44,7 +44,7 @@ class ComparePartialTests(unittest.TestCase):
 
     def test_a_stopped_early_record_is_named(self):
         out = run_compare(FULL, self.stopped)
-        self.assertIn("stopped early after 6 probe(s)", out.stderr)
+        self.assertIn("stopped early", out.stderr)
         self.assertIn("the backend stopped answering", out.stderr)
 
     def test_two_complete_records_print_a_plain_rate(self):

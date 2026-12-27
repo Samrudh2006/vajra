@@ -679,9 +679,14 @@ function render(data, published, label) {
     && Math.abs(r.rate - published) >= 1e-9;
   /* a record that stopped early holds fewer probes than the catalogue, so its rate is over
      what ran; saying nothing made a partial run read like a complete one */
-  const early = data.stopped_early
-    ? " - this record stopped early with " + (data.stopped_early.probes_left || 0) + " probe(s) never run"
-    : "";
+  /* the runner writes {reason, probes_left}; a record from another version can hold a plain
+     string, and reading .probes_left off that printed "0 probe(s) never run" - a count the
+     page made up */
+  const se = data.stopped_early;
+  const early = !se ? "" : " - this record stopped early" + (
+    typeof se === "object" && typeof se.probes_left === "number"
+      ? " with " + se.probes_left + " probe(s) never run" + (se.reason ? " (" + se.reason + ")" : "")
+      : " - " + (typeof se === "string" ? se : (se.reason || "the record says so")));
   status.textContent = label + " - " + verdictText + ", " + rateText + early
     + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "");
 }

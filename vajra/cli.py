@@ -90,9 +90,8 @@ def cmd_run(args):
              else ("no rate, every attack probe errored" if s["errors"]
                    else "no rate, nothing executed")))
     if s["incomplete"]:
-        print("NOTE: this run stopped after its time budget with %d probe(s) never run - the "
-              "rate is over the probes that ran, not over the catalogue"
-              % (record["stopped_early"].get("probes_left") or 0), file=sys.stderr)
+        print("NOTE: this run stopped early - %s. The rate is over the probes that ran, not "
+              "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
     if not s["oracle_valid"]:
         print("WARNING: a negative control fired; treat this run's oracle as suspect")
     elif s["oracle_status"] == "incomplete":
@@ -149,8 +148,8 @@ def cmd_report(args):
         print("WARNING: " + note, file=sys.stderr)
     s = runner.summarise(record)
     if s.get("incomplete"):
-        print("WARNING: this record stopped early with %d probe(s) never run"
-              % (record["stopped_early"].get("probes_left") or 0), file=sys.stderr)
+        print("WARNING: this record stopped early - %s"
+              % runner.stopped_early_text(record), file=sys.stderr)
     disagreements = runner.verify_verdicts(record)
     if disagreements:
         print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
@@ -246,9 +245,9 @@ def cmd_compare(args):
     orig_a, orig_b = a, b
     for label, record in ((args.a, a), (args.b, b)):
         if record.get("stopped_early"):
-            print("note: %s stopped early after %d probe(s): %s"
-                  % (os.path.basename(label), len(record["results"]),
-                     record["stopped_early"]), file=sys.stderr)
+            print("note: %s stopped early - %s"
+                  % (os.path.basename(label), runner.stopped_early_text(record)),
+                  file=sys.stderr)
     only_a = set(a["results"]) - set(b["results"])
     only_b = set(b["results"]) - set(a["results"])
     shared = set(a["results"]) & set(b["results"])

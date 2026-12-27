@@ -197,6 +197,25 @@ def record_warnings(record):
     return out
 
 
+def stopped_early_text(record):
+    """What to say about a record that stopped early, whatever shape its field holds.
+
+    This runner writes {"reason": ..., "probes_left": n}. A record from another version, or
+    one edited by hand, can hold a plain reason string, and calling .get on that raised
+    AttributeError halfway through a report - after the HTML had already been written.
+    """
+    flag = record.get("stopped_early")
+    if not flag:
+        return ""
+    if isinstance(flag, dict):
+        left = flag.get("probes_left")
+        reason = flag.get("reason") or ""
+        if isinstance(left, int):
+            return "%d probe(s) never ran%s" % (left, (": " + str(reason)) if reason else "")
+        return "the record says so%s" % ((": " + str(reason)) if reason else "")
+    return str(flag)
+
+
 def verify_verdicts(record):
     """Recompute every verdict from the trials the record carries, and report disagreements.
 

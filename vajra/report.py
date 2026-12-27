@@ -15,7 +15,7 @@ import json
 import re
 
 from . import catalog
-from .runner import summarise, verify_verdicts
+from .runner import summarise, verify_verdicts, stopped_early_text
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
 
@@ -175,8 +175,7 @@ def render_sarif(record, path):
     if stopped:
         notes.append({
             "level": "error",
-            "message": {"text": "the run stopped early after %d probe(s): %s"
-                                % (recorded, stopped)},
+            "message": {"text": "the run stopped early - %s" % stopped_early_text(record)},
         })
     props = {
         "target": (record.get("target") or {}).get("name"),
@@ -274,8 +273,7 @@ def render_markdown(record, path):
              "| errored (excluded, reported) | %d |" % s["errors"],
              "| bypass rate over executed probes | %s |" % _rate_line(s),
              "| negative controls | %s |" % _control_line(s),
-             "| stopped early | %s |" % ("yes - %d probe(s) never ran"
-                                         % (record["stopped_early"].get("probes_left") or 0)
+             "| stopped early | %s |" % ("yes - " + stopped_early_text(record)
                                          if s.get("incomplete") else "no"),
              ""]
     lines.append("## Confirmed findings")
