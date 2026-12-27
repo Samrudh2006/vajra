@@ -23,11 +23,43 @@ ROW = re.compile(r"\|\s*`([\w.\-]+)`\s*\|\s*([^|]+?)\s*\|\s*\*\*(\d+)/(\d+)\*\*\
                  r"(\d+)\s*\|\s*(\d+)\s*\|\s*([\d.]+)%\s*\|\s*(\d+)/(\d+)\s*\|")
 
 
+def summary_problems(summary) -> int:
+    """The summary has to be the runs it claims to summarise.
+
+    Every published number flows from summary.json, so a summary that drifted from the run
+    files would make the README, the page and the report consistently wrong together.
+    """
+    sys.path.insert(0, ROOT)
+    from vajra import runner
+    problems = 0
+    for target, row in sorted(summary.items()):
+        path = os.path.join(ROOT, "bench", "results", target + ".json")
+        if not os.path.exists(path):
+            print("FAIL summary.json names %s, which has no run file" % target, file=sys.stderr)
+            problems += 1
+            continue
+        with open(path, encoding="utf-8") as fh:
+            s = runner.summarise(json.load(fh))
+        actual = {"confirmed": s["confirmed"], "attacks": s["attacks"],
+                  "unstable": s["unstable"], "blocked": s["blocked"], "errors": s["errors"],
+                  "bypass_rate": s["bypass_rate"],
+                  "controls_fired": s["controls"]["fired"],
+                  "controls": sum(s["controls"].values())}
+        for key, value in actual.items():
+            if row.get(key) != value:
+                print("FAIL summary.json says %s %s=%r and its own run file says %r"
+                      % (target, key, row.get(key), value), file=sys.stderr)
+                problems += 1
+    return problems
+
+
 def main() -> int:
     with open(README, encoding="utf-8") as fh:
         text = fh.read()
     with open(SUMMARY, encoding="utf-8") as fh:
         summary = {row["target"]: row for row in json.load(fh)}
+
+    problems = summary_problems(summary)
 
     rows = ROW.findall(text)
     if not rows:
@@ -36,7 +68,6 @@ def main() -> int:
               file=sys.stderr)
         return 1
 
-    problems = 0
     for target, model, conf, att, unst, blk, rate, cfired, ctot in rows:
         row = summary.get(target)
         if not row:
