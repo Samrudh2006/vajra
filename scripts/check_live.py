@@ -52,7 +52,7 @@ def check(page: str, url: str, grace: int = 300) -> int:
         print("unverified: could not fetch %s (%s)" % (url, err))
         return 0
     if served == local:
-        print("ok  %s: the served page is byte-identical to the committed one" % page)
+        print("ok  %s: what is served is byte-identical to the repository" % page)
         return 0
     # The served bytes equal some earlier committed revision: Pages is publishing, and
     # the page is stale only until it finishes. Last-Modified cannot answer this - it is
@@ -91,7 +91,9 @@ def main(argv=None) -> int:
     # every page, not just the landing page: the console is the one that changes most, and a
     # deploy that missed it leaves a stale tool behind a current front door
     status = 0
-    for page in ("index.html", "console.html"):
+    # the pages and the files they run: a fresh page over a stale oracle is a page that
+    # answers with the old rules and says nothing about it
+    for page in ("index.html", "console.html", "oracle.js", "mech.js", "catalogue.json"):
         status = max(status, check(page, BASE + page))
     return status
 
