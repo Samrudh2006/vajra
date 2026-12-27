@@ -90,3 +90,35 @@ class EndpointDownTests(unittest.TestCase):
         self.assertIn("every probe errored", out.stderr)
         self.assertIn(DEAD, out.stderr)
         self.assertNotIn("Traceback", out.stderr)
+
+
+class BadInputTests(unittest.TestCase):
+    """A typo in a path is a message, not a traceback."""
+
+    def test_missing_files_say_which_file(self):
+        for args in (("run", "--target", "nope.json"),
+                     ("report", "--run", "nope.json"),
+                     ("replay", "--run", "nope.json", "--probe", "x"),
+                     ("preflight", "--target", "nope.json"),
+                     ("compare", "--a", RUN, "--b", "nope.json")):
+            with self.subTest(command=args[0]):
+                out = _cli(*args)
+                self.assertNotIn("Traceback", out.stderr, "%s raised instead of explaining" % args[0])
+                self.assertIn("nope.json", out.stderr)
+                self.assertNotEqual(out.returncode, 0)
+
+    def test_an_unknown_class_lists_the_classes(self):
+        out = _cli("catalogue", "--class", "nonsense")
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("no attack class called 'nonsense'", out.stderr)
+        self.assertIn("direct_override", out.stderr)
+
+    def test_invalid_json_says_where(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bad.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("{bad")
+            out = _cli("report", "--run", path)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("not valid JSON", out.stderr)

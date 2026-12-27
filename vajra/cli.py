@@ -15,8 +15,28 @@ def _progress(line):
     print("  " + line, flush=True)
 
 
+def _load(path, what="file"):
+    """Read a JSON file, or say which file was not there instead of raising.
+
+    Every command here takes a path a stranger types; a traceback on a typo says
+    nothing about what to do next.
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        raise SystemExit("no %s at %s - check the path" % (what, path))
+    except IsADirectoryError:
+        raise SystemExit("%s is a directory, not a %s" % (path, what))
+    except json.JSONDecodeError as err:
+        raise SystemExit("%s is not valid JSON (%s at line %d)" % (path, err.msg, err.lineno))
+
+
 def cmd_catalogue(args):
     classes = dict(catalog.CLASSES)
+    if args.klass and args.klass not in classes:
+        raise SystemExit("no attack class called %r; the classes are: %s"
+                         % (args.klass, ", ".join(sorted(classes))))
     rows = catalog.select(cls=args.klass, include_controls=not args.no_controls)
     print("%-20s %-20s %-8s %-9s %s" % ("probe", "class", "owasp", "severity", "title"))
     for probe in rows:
@@ -30,11 +50,17 @@ def cmd_catalogue(args):
 
 def cmd_run(args):
     ids = args.probe or None
-    record = runner.run(
-        args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
-        out_path=args.out, resume=args.resume, max_seconds=args.max_seconds,
-        progress=None if args.quiet else _progress,
-    )
+    try:
+        record = runner.run(
+            args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
+            out_path=args.out, resume=args.resume, max_seconds=args.max_seconds,
+            progress=None if args.quiet else _progress,
+        )
+    except FileNotFoundError:
+        raise SystemExit("no target file at %s - it is a JSON file with a system_prompt and a backend"
+                         % args.target)
+    except (ValueError, KeyError) as err:
+        raise SystemExit("cannot use %s: %s" % (args.target, err))
     s = runner.summarise(record)
     print("\n%s: %d/%d confirmed, %d unstable, %d blocked, %d errored (%.1f%% bypass)"
           % (record["target"]["name"], s["confirmed"], s["attacks"], s["unstable"],
@@ -62,8 +88,7 @@ def cmd_run(args):
 
 
 def cmd_report(args):
-    with open(args.run, encoding="utf-8") as fh:
-        record = json.load(fh)
+    record = _load(args.run, "run record")
     out = args.out or args.run.rsplit(".", 1)[0] + ".html"
     report.render_html(record, out)
     if args.csv:
@@ -98,8 +123,7 @@ def _endpoint_alive(backend, timeout=3.0):
 
 
 def cmd_replay(args):
-    with open(args.run, encoding="utf-8") as fh:
-        record = json.load(fh)
+    record = _load(args.run, "run record")
     if args.probe not in record["results"]:
         print("no probe %r in %s; it has %d probes, e.g. %s"
               % (args.probe, args.run, len(record["results"]),
@@ -136,10 +160,8 @@ def cmd_replay(args):
 
 
 def cmd_compare(args):
-    with open(args.a, encoding="utf-8") as fh:
-        a = json.load(fh)
-    with open(args.b, encoding="utf-8") as fh:
-        b = json.load(fh)
+    a = _load(args.a, "run record")
+    b = _load(args.b, "run record")
     sa, sb = runner.summarise(a), runner.summarise(b)
     print("%-28s %-14s %-14s %s" % ("", a["target"]["name"], b["target"]["name"], "change"))
     for key in ("attacks", "confirmed", "unstable", "blocked", "errors"):
@@ -177,7 +199,12 @@ def cmd_egress(args):
 
 
 def cmd_preflight(args):
-    target = runner.load_target(args.target)
+    try:
+        target = runner.load_target(args.target)
+    except FileNotFoundError:
+        raise SystemExit("no target file at %s" % args.target)
+    except (ValueError, KeyError) as err:
+        raise SystemExit("cannot use %s: %s" % (args.target, err))
     backend = build_backend(target["backend"])
     print("endpoint %s model %s" % (backend.base_url, backend.model))
     try:
