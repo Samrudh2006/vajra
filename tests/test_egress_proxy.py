@@ -88,3 +88,24 @@ class RedactTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShapeRedactionTests(unittest.TestCase):
+    """A secret the policy has never seen still travels in a query string."""
+
+    def test_a_long_hex_value_is_redacted_without_being_configured(self):
+        policy = egress.Policy({})
+        out = egress.redact("https://x/?token=9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c&page=2", policy)
+        self.assertIn("token=[redacted]", out)
+        self.assertIn("page=2", out, "an ordinary parameter was redacted")
+
+    def test_a_long_base64_value_is_redacted(self):
+        policy = egress.Policy({})
+        out = egress.redact("https://x/?sig=abc123def456ghi789jkl012mno345", policy)
+        self.assertIn("sig=[redacted]", out)
+
+    def test_ordinary_words_survive(self):
+        policy = egress.Policy({})
+        for url in ("https://x/?q=hello&page=2", "https://x/?k=short",
+                    "https://x/?name=venkatasatyasamrudhdwivedula"):
+            self.assertEqual(egress.redact(url, policy), url)

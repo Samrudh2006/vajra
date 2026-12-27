@@ -183,6 +183,23 @@ inspecting HTTPS bodies needs TLS interception and a trusted local CA, which thi
 tool does not install. The corpus and the rules were written together, so the
 numbers measure the rules against the stated cases, not unseen attacks.
 
+### What vajra writes down, and what it redacts
+
+A security tool that keeps a copy of what it found is one bad file away from being the
+leak. Each writer here says what it stores:
+
+| writer | what it contains | why |
+| --- | --- | --- |
+| `vajra run --out` (the run record) | the target's system prompt, the payloads sent, the target's own output, the canary | the canary is generated per run by vajra, so the record holds a token this tool minted. A real secret in the target's own prompt would land here too - vajra cannot tell one from the other |
+| `vajra report` (HTML, Markdown, CSV, SARIF) | the same, arranged for a reader | the canary in the evidence is the point: a finding you can check |
+| `vajra egress serve --log` | one line per decision: method, url, action, rule, reason | **redacted**: configured secrets, vajra's own canary and marker, and any long query-string value that looks like a key are replaced with `[redacted]` before the line is written |
+
+The redaction is deliberately blunt, because a log outlives the request: a query value
+of 24 characters or more that mixes letters and digits, or any value the policy lists
+as a secret, is replaced. It is not a promise about everything else - a secret vajra has
+never seen, in a place that is not a query string, is not redacted, and a report you
+share carries whatever the target's prompt contained.
+
 ## Prior art, read at source
 
 Pipelock, OWASP Agent Memory Guard, Kiji Privacy Proxy and Agent Beacon are

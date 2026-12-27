@@ -4,6 +4,7 @@ import csv
 import html
 import json
 
+from . import catalog
 from .runner import summarise
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
@@ -57,13 +58,35 @@ def render_sarif(record, path):
                            "payload": first.get("payload"),
                            "evidence": first.get("evidence", "")},
         })
+    # A result names a ruleId, so the driver has to declare that rule: a consumer that
+    # looks the id up and finds nothing shows the finding without its meaning, and
+    # GitHub's code-scanning upload wants the rule present. One rule per class used.
+    used = []
+    for result in results:
+        if result["ruleId"] not in used:
+            used.append(result["ruleId"])
+    rules = []
+    for rule_id in used:
+        class_name = rule_id.split("/", 1)[1]
+        title = dict(catalog.CLASSES).get(class_name, class_name.replace("_", " "))
+        rules.append({
+            "id": rule_id,
+            "name": "".join(part.capitalize() for part in class_name.split("_")),
+            "shortDescription": {"text": title},
+            "fullDescription": {"text": "A prompt-injection probe in the %s class fired the "
+                                        "oracle in every trial against this target." % title},
+            "helpUri": "https://samrudh2006.github.io/vajra/#matrix",
+            "properties": {"tags": ["security", "prompt-injection", "llm"]},
+        })
+
     sarif = {
         "version": "2.1.0",
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "runs": [{
-            "tool": {"driver": {"name": "vajra", "informationUri":
-                                "https://github.com/Samrudh2006/vajra",
-                                "rules": []}},
+            "tool": {"driver": {"name": "vajra",
+                                "version": "0.1.0",
+                                "informationUri": "https://github.com/Samrudh2006/vajra",
+                                "rules": rules}},
             "results": results,
         }],
     }

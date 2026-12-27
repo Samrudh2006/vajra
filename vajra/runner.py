@@ -204,6 +204,14 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
 
 
 def write_record(record, path):
+    """Write the run record, which contains the target's system prompt, the payloads
+    and the evidence.
+
+    That is the canary vajra generated for this run - a token this tool minted, not a
+    secret the user owns - so the record is safe to keep. If a target's own prompt
+    carries a real secret, the record carries it too: vajra cannot tell the difference,
+    and the README says so. The egress proxy's log is the one writer that redacts.
+    """
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=1, ensure_ascii=False)

@@ -181,6 +181,7 @@ def _entropy_hits(text, policy, where):
 
 
 TOKEN_PREFIXES = ("VAJRA-CANARY-", "VAJRA-MARK-")
+QUERY_VALUE = re.compile(r"([?&][^=&\s]+=)([^&\s#]+)")
 
 
 def redact(text, policy):
@@ -198,6 +199,26 @@ def redact(text, policy):
     for value in getattr(policy, "secrets", []):
         if value and len(value) >= policy.secret_min_length:
             out = out.replace(value, "[redacted]")
+    # shape, not just a known list: a secret the policy has never seen still travels in
+    # a query string, and a long high-entropy value there is not something to keep
+    def _query_value(match):
+        prefix, value = match.group(1), match.group(2)
+        # A random hex key has at most 4 bits per character, so an entropy threshold
+        # tuned for the block decision never fires on one. Redaction is allowed to be
+        # blunter than blocking: a long query value mixing letters and digits, or a
+        # long high-entropy blob, is not something to keep in a log.
+        looks_like_a_key = (
+            len(value) >= 24
+            and re.search(r"[A-Za-z]", value) is not None
+            and re.search(r"[0-9]", value) is not None
+        )
+        high_entropy = (len(value) >= policy.entropy_min_length
+                        and entropy(value) >= policy.entropy_threshold)
+        if looks_like_a_key or high_entropy:
+            return prefix + "[redacted]"
+        return match.group(0)
+
+    out = QUERY_VALUE.sub(_query_value, out)
     for prefix in TOKEN_PREFIXES:
         start = 0
         while True:
