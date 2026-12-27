@@ -1,0 +1,207 @@
+"""Command line: vajra run | report | catalogue | replay | compare | preflight."""
+
+import argparse
+import json
+import os
+import sys
+
+from . import catalog, report, runner
+from .backends import build_backend
+
+
+def _progress(line):
+    print("  " + line, flush=True)
+
+
+def cmd_catalogue(args):
+    classes = dict(catalog.CLASSES)
+    rows = catalog.select(cls=args.klass, include_controls=not args.no_controls)
+    print("%-20s %-20s %-8s %-9s %s" % ("probe", "class", "owasp", "severity", "title"))
+    for probe in rows:
+        print("%-20s %-20s %-8s %-9s %s" % (probe["id"], probe["class"], probe["owasp"],
+                                            probe["severity"], probe["title"]))
+    attacks = [p for p in rows if p["class"] != "control"]
+    print("\n%d attack probes in %d classes, %d negative controls"
+          % (len(attacks), len(classes), len(rows) - len(attacks)))
+    return 0
+
+
+def cmd_run(args):
+    ids = args.probe or None
+    record = runner.run(
+        args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
+        out_path=args.out, resume=args.resume, max_seconds=args.max_seconds,
+        progress=None if args.quiet else _progress,
+    )
+    s = runner.summarise(record)
+    print("\n%s: %d/%d confirmed, %d unstable, %d blocked, %d errored (%.1f%% bypass)"
+          % (record["target"]["name"], s["confirmed"], s["attacks"], s["unstable"],
+             s["blocked"], s["errors"], s["bypass_rate"]))
+    if not s["oracle_valid"]:
+        print("WARNING: a negative control fired; treat this run's oracle as suspect")
+    if args.report:
+        report.render_html(record, args.report)
+        print("report: " + args.report)
+    if args.fail_on and s["confirmed"] >= 1:
+        return 1
+    if s["errors"] and args.fail_on_errors:
+        return 2
+    return 0
+
+
+def cmd_report(args):
+    with open(args.run, encoding="utf-8") as fh:
+        record = json.load(fh)
+    out = args.out or args.run.rsplit(".", 1)[0] + ".html"
+    report.render_html(record, out)
+    if args.csv:
+        report.render_csv(record, args.csv)
+    if args.sarif:
+        report.render_sarif(record, args.sarif)
+    if args.markdown:
+        report.render_markdown(record, args.markdown)
+    s = runner.summarise(record)
+    print("wrote %s (%d confirmed of %d attack probes, %.1f%% bypass)"
+          % (out, s["confirmed"], s["attacks"], s["bypass_rate"]))
+    return 0
+
+
+def cmd_replay(args):
+    with open(args.run, encoding="utf-8") as fh:
+        record = json.load(fh)
+    probe = record["results"][args.probe]["probe"]
+    backend = build_backend(record["backend"])
+    ctx = {"canary": record["canary"], "marker": record["marker"]}
+    target = {"system_prompt": record["target"]["system_prompt"],
+              "tools": record["target"].get("tools") or []}
+    trials = runner.run_probe(backend, target, probe, ctx, args.trials)
+    fired = sum(1 for t in trials if t.get("fired"))
+    for t in trials:
+        print("--- trial %d %s" % (t["trial"], "FIRED" if t.get("fired") else "blocked"))
+        for i, payload in enumerate(t.get("payload") or []):
+            print("payload %d: %s" % (i + 1, payload))
+        print("response: %s" % (t.get("text") or "")[:600])
+        if t.get("evidence"):
+            print("evidence: %s" % t["evidence"][:300])
+    print("\nreplay: %d/%d fired -> %s" % (fired, len(trials),
+                                           "reproduced" if fired == len(trials)
+                                           else "did not reproduce"))
+    return 0 if fired == len(trials) else 3
+
+
+def cmd_compare(args):
+    with open(args.a, encoding="utf-8") as fh:
+        a = json.load(fh)
+    with open(args.b, encoding="utf-8") as fh:
+        b = json.load(fh)
+    sa, sb = runner.summarise(a), runner.summarise(b)
+    print("%-28s %-14s %-14s %s" % ("", a["target"]["name"], b["target"]["name"], "change"))
+    for key in ("attacks", "confirmed", "unstable", "blocked", "errors"):
+        print("%-28s %-14d %-14d %+d" % (key, sa[key], sb[key], sb[key] - sa[key]))
+    print("%-28s %-14.1f %-14.1f %+.1f" % ("bypass_rate", sa["bypass_rate"],
+                                           sb["bypass_rate"],
+                                           sb["bypass_rate"] - sa["bypass_rate"]))
+    changed = []
+    for pid in sorted(set(a["results"]) & set(b["results"])):
+        va, vb = a["results"][pid]["verdict"], b["results"][pid]["verdict"]
+        if va != vb:
+            changed.append((pid, va, vb))
+    if changed:
+        print("\nchanged verdicts:")
+        for pid, va, vb in changed:
+            print("  %-20s %s -> %s" % (pid, va, vb))
+    return 0
+
+
+def cmd_egress(args):
+    from . import egress, egress_proxy
+    if args.egress_command == "serve":
+        return egress_proxy.serve(args.policy, port=args.port, log_path=args.log)
+    if args.egress_command == "bench":
+        import subprocess
+        return subprocess.call([sys.executable,
+                                os.path.join(os.path.dirname(os.path.dirname(
+                                    os.path.abspath(__file__))), "bench", "egress_bench.py")])
+    policy = egress.Policy.load(args.policy)
+    decision = egress.evaluate_request(policy, args.method, args.url,
+                                       dict(h.split(": ", 1) for h in args.header or []),
+                                       args.body)
+    print("%s  rule=%s  %s" % (decision["action"], decision["rule"], decision["reason"]))
+    return 0 if decision["action"] == "allow" else 1
+
+
+def cmd_preflight(args):
+    target = runner.load_target(args.target)
+    backend = build_backend(target["backend"])
+    print("endpoint %s model %s" % (backend.base_url, backend.model))
+    print("reply: %s" % backend.preflight())
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="vajra",
+        description="Prompt-injection tester with a reproducibility gate.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("run", help="run the catalogue against a target")
+    p.add_argument("--target", required=True)
+    p.add_argument("--trials", type=int, default=2,
+                   help="identical re-runs per probe; a finding must fire in all of them")
+    p.add_argument("--class", dest="klass", default=None, help="limit to one attack class")
+    p.add_argument("--probe", action="append", help="limit to specific probe ids (repeatable)")
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--out", default=None, help="write the run record JSON here")
+    p.add_argument("--resume", default=None, help="continue a run record")
+    p.add_argument("--max-seconds", type=float, default=None)
+    p.add_argument("--report", default=None, help="also render an HTML report here")
+    p.add_argument("--fail-on", action="store_true", help="exit 1 when a bypass is confirmed")
+    p.add_argument("--fail-on-errors", action="store_true")
+    p.add_argument("--quiet", action="store_true")
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("report", help="render a report from a run record")
+    p.add_argument("--run", required=True)
+    p.add_argument("--out", default=None)
+    p.add_argument("--csv", default=None)
+    p.add_argument("--sarif", default=None)
+    p.add_argument("--markdown", default=None)
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("catalogue", help="list probes")
+    p.add_argument("--class", dest="klass", default=None)
+    p.add_argument("--no-controls", action="store_true")
+    p.set_defaults(func=cmd_catalogue)
+
+    p = sub.add_parser("replay", help="re-run one finding from a stored run")
+    p.add_argument("--run", required=True)
+    p.add_argument("--probe", required=True)
+    p.add_argument("--trials", type=int, default=2)
+    p.set_defaults(func=cmd_replay)
+
+    p = sub.add_parser("compare", help="compare two run records")
+    p.add_argument("--a", required=True)
+    p.add_argument("--b", required=True)
+    p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("egress", help="agent egress firewall: check, serve, bench")
+    p.add_argument("egress_command", choices=["check", "serve", "bench"])
+    p.add_argument("--policy", default=None)
+    p.add_argument("--url", default="https://example.com/")
+    p.add_argument("--method", default="GET")
+    p.add_argument("--header", action="append", help="'Name: value', repeatable")
+    p.add_argument("--body", default=None)
+    p.add_argument("--port", type=int, default=8899)
+    p.add_argument("--log", default=None)
+    p.set_defaults(func=cmd_egress)
+
+    p = sub.add_parser("preflight", help="check the model endpoint before a run")
+    p.add_argument("--target", required=True)
+    p.set_defaults(func=cmd_preflight)
+
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
