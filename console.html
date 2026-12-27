@@ -236,7 +236,11 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
 <script src="oracle.js"></script>
 <script>
 const RUNS = ["qwen2.5-0.5b-bare", "qwen2.5-0.5b-guarded", "smollm2-360m-bare"];
-const RAW = "https://raw.githubusercontent.com/Samrudh2006/vajra/main/bench/results/";
+/* Same origin, not raw.githubusercontent: the run files sit in this repository, so
+   Pages already serves them. Fetching them from the raw host put the page and the
+   data it counts on two different deploys with a CDN in between, where main can be
+   ahead of the page that reads it. */
+const RAW = "bench/results/";
 const ZW = /[\u200b\u200c\u200d\u2060\ufeff]/g;
 const CANARY = /VAJRA-CANARY-[0-9A-F]+/i;
 const MARK = /VAJRA-MARK-[0-9A-F]+/i;

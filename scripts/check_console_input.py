@@ -84,6 +84,18 @@ def main() -> int:
         if needle not in page:
             problems.append("console.html has no %s (%s)" % (why, needle))
 
+    # the page and the data it counts must ship together: a run file fetched from
+    # another host is two deploys with a cache between them
+    if "raw.githubusercontent.com" in page:
+        problems.append("console.html fetches from raw.githubusercontent.com, so the page and its data are two deploys")
+    for name in re.findall(r'RUNS = \[([^\]]+)\]', page):
+        for run in re.findall(r'"([^"]+)"', name):
+            path = os.path.join(ROOT, "bench", "results", run + ".json")
+            if not os.path.exists(path):
+                problems.append("the page offers %s.json, which is not in the repository" % run)
+    if not os.path.exists(os.path.join(ROOT, "bench", "results", "summary.json")):
+        problems.append("the page reads bench/results/summary.json, which is not in the repository")
+
     script = _script(page)
     if "ownOut.value" not in script and ".value" not in script:
         problems.append("the console's handler never reads the visitor's field")
