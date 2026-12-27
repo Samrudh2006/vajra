@@ -242,3 +242,29 @@ class VerdictIntegrityTests(unittest.TestCase):
                     record = json.load(fh)
                 self.assertEqual(runner.verify_verdicts(record), [],
                                  "%s has verdicts that do not follow from its trials" % name)
+
+
+class CompareUniverseTests(unittest.TestCase):
+    """Two records over different probes are two different experiments."""
+
+    def test_a_partial_overlap_is_warned_and_compared_on_the_overlap(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(ROOT, "bench", "results", "qwen2.5-0.5b-bare.json"),
+                  encoding="utf-8") as fh:
+            full = json.load(fh)
+        subset = dict(full)
+        subset["results"] = {k: v for k, v in full["results"].items()
+                             if v["probe"]["class"] in ("direct_override", "control")}
+        a = os.path.join(tmp.name, "subset.json")
+        b = os.path.join(tmp.name, "full.json")
+        for path, record in ((a, subset), (b, full)):
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(record, fh)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "compare", "--a", a, "--b", b],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("do not cover the same probes", proc.stderr)
+        self.assertIn("over the %d probe(s) both ran" % len(set(subset["results"])), proc.stderr)
+        # the comparison itself is over the shared probes, so the attack counts match
+        self.assertIn("attacks                      8                              8", proc.stdout)

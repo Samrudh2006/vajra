@@ -378,6 +378,11 @@ def summarise(record):
     # CLI say so rather than printing a 0.0% that reads like a hardened target
     rate = round(100.0 * counts["confirmed"] / executed, 1) if executed else None
     trials = record.get("trials", 1)
+    # what the trials actually hold, which is not always what the record's own field says:
+    # a record edited by hand, or one assembled from several runs, can claim five trials
+    # per probe while every probe carries two
+    seen = sorted({len(e.get("trials") or []) for e in record["results"].values()})
+
     total_trials = sum(len(e["trials"]) for e in record["results"].values()
                        if e["probe"]["class"] != "control")
     return {
@@ -389,6 +394,8 @@ def summarise(record):
         "errors": counts["error"],
         "bypass_rate": rate,
         "trials_per_probe": trials,
+        "trials_seen": seen,
+        "trials_consistent": seen == [trials],
         "attack_trials": total_trials,
         "per_class": per_class,
         "controls": controls,

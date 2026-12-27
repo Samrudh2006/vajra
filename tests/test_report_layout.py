@@ -86,3 +86,30 @@ class SamplingLineTests(unittest.TestCase):
     def test_a_complete_backend_block_reads_as_before(self):
         html = self.render({"temperature": 0.0, "seed": 7})
         self.assertIn("at temperature 0.0 and fixed seed 7", html)
+
+
+class TrialsPhraseTests(unittest.TestCase):
+    """The trial count in the report comes from the evidence, not from the record's field."""
+
+    def render(self, record):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        md = os.path.join(tmp.name, "r.md")
+        report.render_markdown(record, md)
+        with open(md, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_a_lying_trial_count_is_flagged(self):
+        with open(RUN, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["trials"] = 5
+        md = self.render(record)
+        self.assertIn("all 2 trials", md)
+        self.assertIn("the record's own field says 5 per probe", md)
+
+    def test_a_consistent_record_reads_plainly(self):
+        with open(RUN, encoding="utf-8") as fh:
+            record = json.load(fh)
+        md = self.render(record)
+        self.assertIn("all 2 trials", md)
+        self.assertNotIn("own field", md)

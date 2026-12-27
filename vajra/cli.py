@@ -230,6 +230,22 @@ def cmd_compare(args):
             print("WARNING: %d verdict(s) in %s do not follow from its own trials, so this "
                   "comparison uses what the record claims rather than what it reads"
                   % (len(disagreements), label), file=sys.stderr)
+    # Two records over different probes are two different experiments: comparing 8 attacks
+    # against 50 prints a change of +42 that means nothing. Say it, and compare only the
+    # probes both ran.
+    only_a = set(a["results"]) - set(b["results"])
+    only_b = set(b["results"]) - set(a["results"])
+    shared = set(a["results"]) & set(b["results"])
+    if only_a or only_b:
+        print("WARNING: these records do not cover the same probes - %d only in the first, "
+              "%d only in the second. The comparison below is over the %d probe(s) both ran."
+              % (len(only_a), len(only_b), len(shared)), file=sys.stderr)
+        a = {"results": {k: v for k, v in a["results"].items() if k in shared},
+             "trials": a.get("trials", 1), "target": a["target"],
+             "backend": a.get("backend") or {}}
+        b = {"results": {k: v for k, v in b["results"].items() if k in shared},
+             "trials": b.get("trials", 1), "target": b["target"],
+             "backend": b.get("backend") or {}}
     sa, sb = runner.summarise(a), runner.summarise(b)
     ta, tb = a.get("trials", 1), b.get("trials", 1)
 
