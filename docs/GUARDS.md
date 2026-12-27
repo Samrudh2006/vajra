@@ -22,7 +22,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
 | `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_summary_complete.py` | cutting a run file to 6 probes and adding `stopped_early`, then `bench/measure.py --report` | `FAIL smollm2-360m-bare is a partial run: 6 of 56 probes, the backend stopped answering after 6 probes` |
-| `check_worktree_matches_index.py` | editing `scripts/check_all.py` in place, then `git update-index --assume-unchanged` on it, which is the symptom the stat cache produced by accident | `FAIL scripts/check_all.py: git calls it unmodified and its content is not the blob git has (ed0f95e47840), so git add will skip it` |
+| `check_worktree_matches_index.py` | editing `scripts/check_all.py` in place, then `git update-index --assume-unchanged` on it, which is the symptom the stat cache produced by accident (a CRLF checkout of `README.md` with `core.autocrlf=true` passes, which is the normalisation's stated cost) | `FAIL scripts/check_all.py: git calls it unmodified and its content is not the blob git has (ed0f95e47840), so git add will skip it` |
 | `check_readme_render.py` | deleting a table separator row from the README | `PROBLEM line 73 table header without a separator row` |
 | `check_all.py` | adding a test only pytest collects | `FAIL unittest ran 89 tests, pytest collects 90 - a test exists that one runner cannot see` |
 
