@@ -78,3 +78,33 @@ python3 bench/egress_bench.py
 python3 bench/measure.py --budget 600
 ```
 
+
+## Page weight
+
+What the two pages transfer on a first load, measured in a browser on the live
+GitHub Pages URLs on 2026-12-27, before and after the font cuts. The method is the
+browser's own accounting: `performance.getEntriesByType("resource")` summed with the
+navigation entry's `transferSize`, so these are bytes on the wire after the host's
+compression, not file sizes.
+
+| page | before | after | fonts before | fonts after |
+| --- | --- | --- | --- | --- |
+| console.html | 157,115 B | 110,308 B | 134,640 B | 91,636 B |
+| index.html | 255,125 B | 121,704 B | 225,948 B | 96,048 B |
+
+The cuts: the console was loading the shared stylesheet's three Latin faces at full
+size, one of them a 67,380-byte Fraunces carrying every weight of the family for a
+page that sets it at 600. The landing page additionally pulled a 91,308-byte Gurajada
+carrying 592 glyphs for a five-character Telugu wordmark; that word needs 13 glyphs
+and 4,156 bytes. Fraunces is instanced at 600 on both pages, and the remaining faces
+are subset to printable ASCII, Latin-1, general punctuation, arrows and geometric
+shapes.
+
+Two guards keep this: `scripts/check_page_weight.py` sums the console's own assets
+from the repository with gzip -9 and fails over a recorded budget (108,256 bytes
+today), and `scripts/check_font_coverage.py` reads each page's text and fails if a
+character it shows is missing from the faces that page loads.
+
+The load and DOMContentLoaded times are not recorded here: they were taken through a
+shared browser session and moved by seconds between runs on unchanged pages, so they
+are not a measurement of this change.
