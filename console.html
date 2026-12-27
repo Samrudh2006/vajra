@@ -63,6 +63,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
 .verdict span{font:12.5px/1.5 var(--mono);color:var(--soft);display:block;margin-top:6px}
 pre.evidence{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line);padding:12px 14px;white-space:pre-wrap;word-break:break-word;margin:14px 0 0}
 pre.evidence mark{background:#f6dfa8;color:inherit;padding:0 1px}
+.offscreen{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 pre.payload{font:13px/1.6 var(--mono);background:#fff;border:1px solid var(--line);padding:12px 14px;white-space:pre-wrap;word-break:break-word;margin:0;max-height:340px;overflow:auto}
 pre.payload.small{font-size:12.5px;max-height:180px}
 .oracle-desc{font:13px/1.6 var(--sans);color:var(--soft);background:#fff;border:1px solid var(--line);padding:12px 14px;margin:0;min-height:44px}
@@ -112,6 +113,7 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
       <div class="field">
         <label for="gen-payload">What to send, exactly</label>
         <pre class="payload" id="gen-payload">loading the catalogue...</pre>
+        <textarea id="gen-copy-text" class="offscreen" aria-hidden="true" tabindex="-1"></textarea>
       </div>
       <div class="row">
         <div class="field">
@@ -288,6 +290,9 @@ function renderProbe() {
   if (!current) return;
   const probe = current;
   const turns = probe.turns.map(t => O.expand(t, tokens));
+  /* the labels are for reading, not for sending: copying "Turn 2:" into an app
+     would send the label with the payload */
+  $("gen-copy-text").value = turns.join("\n\n");
   genPayload.textContent = turns.length > 1
     ? turns.map((t, i) => "Turn " + (i + 1) + ":\n" + t).join("\n\n")
     : turns[0];
@@ -346,8 +351,10 @@ $("gen-new").addEventListener("click", () => {
 
 $("gen-copy").addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(genPayload.textContent);
-    genStatus.textContent = "copied";
+    await navigator.clipboard.writeText($("gen-copy-text").value);
+    genStatus.textContent = current && current.turns.length > 1
+      ? "copied - send the turns in order, one message each"
+      : "copied";
   } catch (err) {
     genStatus.textContent = "copy failed - select the text and copy it";
   }

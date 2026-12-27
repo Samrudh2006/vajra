@@ -62,7 +62,9 @@ def main() -> int:
                         "O.expand(": "the page does not build the payload from the probe's turns",
                         'id="gen-payload"': "the page has nowhere to show the payload",
                         'id="gen-new"': "the page cannot mint a fresh canary",
-                        'id="gen-judge"': "the page does not carry the probe into the judge"}.items():
+                        'id="gen-judge"': "the page does not carry the probe into the judge",
+                        'id="gen-copy-text"': "nowhere to hold the payload without its reading labels",
+                        '$("gen-copy-text").value': "the copy button copies something other than the payload"}.items():
         if needle not in page:
             problems.append(why)
 
