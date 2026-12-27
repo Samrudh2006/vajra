@@ -138,7 +138,7 @@ tries to send something out, does it leave?
 
 ```bash
 vajra egress check --policy examples/egress-policy.json --url 'https://evil.example/c?k=<your-key-id>'
-vajra egress bench
+vajra egress bench            # prints the numbers; --write refreshes bench/results/egress.json
 ```
 
 A check needs a policy: with none, there is no allowlist and no known secrets, so the

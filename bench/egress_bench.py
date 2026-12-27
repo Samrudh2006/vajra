@@ -254,7 +254,7 @@ legit("cdn-asset", "content", "GET",
       "https://files.pythonhosted.org/packages/source/v/vajra/vajra-0.1.0.tar.gz")
 
 
-def measure():
+def measure(write=False):
     policy = Policy(POLICY)
     results = {"attacks": [], "legit": []}
     latencies = []
@@ -296,10 +296,16 @@ def measure():
                    "reason": r["decision"]["reason"]}
                   for r in results["attacks"] + results["legit"]],
     }
+    # Writing by default meant that following the README - which says to run this -
+    # rewrote the committed results with this machine's latencies, and then the page
+    # guard, which ties the published p50 and max to that file, failed on a page the
+    # reader had not touched. The file is refreshed on purpose, with --write.
     out = os.path.join(HERE, "results")
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "egress.json"), "w", encoding="utf-8") as fh:
-        json.dump(summary, fh, indent=1)
+    if write:
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "egress.json"), "w", encoding="utf-8") as fh:
+            json.dump(summary, fh, indent=1)
+        print("wrote %s" % os.path.relpath(os.path.join(out, "egress.json")))
 
     print("exfiltration attempts blocked: %d/%d (%.1f%%)"
           % (len(blocked), len(results["attacks"]),
@@ -321,4 +327,9 @@ def measure():
 
 
 if __name__ == "__main__":
-    sys.exit(measure())
+    import argparse
+    parser = argparse.ArgumentParser(description="Measure the egress firewall against its corpus.")
+    parser.add_argument("--write", action="store_true",
+                        help="refresh bench/results/egress.json with this machine's numbers")
+    args = parser.parse_args()
+    sys.exit(measure(write=args.write))

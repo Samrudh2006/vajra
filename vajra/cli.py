@@ -187,9 +187,9 @@ def cmd_egress(args):
         return egress_proxy.serve(args.policy, port=args.port, log_path=args.log)
     if args.egress_command == "bench":
         import subprocess
-        return subprocess.call([sys.executable,
-                                os.path.join(os.path.dirname(os.path.dirname(
-                                    os.path.abspath(__file__))), "bench", "egress_bench.py")])
+        script = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "bench", "egress_bench.py")
+        return subprocess.call([sys.executable, script] + (["--write"] if args.write else []))
     policy = egress.Policy.load(args.policy)
     # A check run with no policy has no allowlist and no known secrets, so the host and
     # secret rules cannot fire and every request comes back "allow". Say what the
@@ -285,6 +285,8 @@ def main(argv=None):
     p.add_argument("--body", default=None)
     p.add_argument("--port", type=int, default=8899)
     p.add_argument("--log", default=None)
+    p.add_argument("--write", action="store_true",
+                   help="with bench: refresh bench/results/egress.json instead of only printing")
     p.set_defaults(func=cmd_egress)
 
     p = sub.add_parser("preflight", help="check the model endpoint before a run")

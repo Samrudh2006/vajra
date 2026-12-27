@@ -54,5 +54,22 @@ class EgressCheckTests(unittest.TestCase):
                          "secrets belong in the file secrets_file names, not in a committed policy")
 
 
+class BenchWriteTests(unittest.TestCase):
+    """Running the bench must not rewrite the numbers the page cites."""
+
+    def test_bench_prints_without_touching_the_committed_results(self):
+        path = os.path.join(ROOT, "bench", "results", "egress.json")
+        with open(path, "rb") as fh:
+            before = fh.read()
+        out = subprocess.run([sys.executable, "-m", "vajra", "egress", "bench"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=300)
+        self.assertEqual(out.returncode, 0, out.stdout[-400:] + out.stderr[-400:])
+        self.assertIn("blocked", out.stdout)
+        with open(path, "rb") as fh:
+            after = fh.read()
+        self.assertEqual(before, after,
+                         "the bench rewrote bench/results/egress.json, which the page guard reads")
+
+
 if __name__ == "__main__":
     unittest.main()
