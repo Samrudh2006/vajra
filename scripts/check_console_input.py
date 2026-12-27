@@ -40,6 +40,8 @@ REQUIRED = {
     'id="own-oracle"': "a choice of which test to run",
     'id="own-check"': "a button that runs the test",
     'id="own-run"': "a way to bring your own run JSON",
+    "canary_planted": "the note that a run with no planted canary cannot report a leak",
+    "oracleError": "counting an oracle this page cannot run as an error, not as a blocked probe",
     '<script src="oracle.js">': "the oracle the page loads",
 }
 
