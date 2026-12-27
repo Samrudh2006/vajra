@@ -207,6 +207,11 @@ def verify_verdicts(record):
 
 def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
         resume=None, max_seconds=None, progress=None):
+    if trials < 1:
+        # zero trials runs nothing, and the gate then reads "no trial fired" as an error,
+        # so the run ends up blaming the endpoint for a number the caller chose
+        raise RunFileError("--trials %d asks for no trial, so nothing would be measured; "
+                           "give at least 1" % trials)
     target = load_target(target_path)
     backend = build_backend(target["backend"])
     ctx = make_ctx(target, seed)

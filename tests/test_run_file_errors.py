@@ -286,3 +286,21 @@ class ProbeIdTests(unittest.TestCase):
         self.assertIn("no probe called 'nope'", output)
         self.assertFalse(os.path.exists(os.path.join(tmp.name, "r.json")),
                          "a run that tested nothing still wrote a record")
+
+
+class TrialCountTests(unittest.TestCase):
+    """Zero trials runs nothing, and the gate then blames the endpoint for it."""
+
+    def test_zero_trials_is_refused(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "run", "--target",
+                               os.path.join(ROOT, "targets", "qwen2.5-0.5b-bare.json"),
+                               "--trials", "0", "--probe", "do-plain",
+                               "--out", os.path.join(tmp.name, "r.json")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        output = proc.stdout + proc.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(proc.returncode, 1, output)
+        self.assertIn("--trials 0 asks for no trial", output)
+        self.assertNotIn("preflight", output, "it blamed the endpoint for the caller's number")
