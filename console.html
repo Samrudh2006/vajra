@@ -668,7 +668,12 @@ function render(data, published, label) {
   /* a rate that disagrees with the published number is its own finding, not a verdict count */
   const pubDiff = published !== undefined && published !== null && r.rate !== null
     && Math.abs(r.rate - published) >= 1e-9;
-  status.textContent = label + " - " + verdictText + ", " + rateText
+  /* a record that stopped early holds fewer probes than the catalogue, so its rate is over
+     what ran; saying nothing made a partial run read like a complete one */
+  const early = data.stopped_early
+    ? " - this record stopped early with " + (data.stopped_early.probes_left || 0) + " probe(s) never run"
+    : "";
+  status.textContent = label + " - " + verdictText + ", " + rateText + early
     + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "");
 }
 
