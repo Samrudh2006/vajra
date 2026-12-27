@@ -555,7 +555,9 @@ function recount(data) {
   const trials = data.trials || 1;
   let confirmed = 0, unstable = 0, blocked = 0, errored = 0, ctlClean = 0, ctlFired = 0;
   const mismatch = [], confirmedRows = [];
+  let compared = 0;
   for (const [pid, entry] of Object.entries(data.results)) {
+    compared++;
     const ctx = probeContext(entry, data);
     const list = entry.trials || [];
     /* an oracle this page cannot run is not a blocked probe: swallowing the error
@@ -584,7 +586,7 @@ function recount(data) {
   const attacks = confirmed + unstable + blocked;
   /* a rate over nothing executed is not zero, it is not measured */
   const rate = attacks ? Math.round(1000 * confirmed / attacks) / 10 : null;
-  return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, attacks, rate, mismatch, confirmedRows};
+  return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, attacks, rate, mismatch, confirmedRows, compared};
 }
 
 function row(cells) {
@@ -640,12 +642,18 @@ function render(data, published, label) {
     plantedEl.classList.remove("hidden");
   }
 
-  const agree = r.mismatch.length === 0 && (published === undefined || published === null
-    || (r.rate !== null && Math.abs(r.rate - published) < 1e-9));
-  const rateText = r.rate === null ? "no probe executed, so no rate" : "rate " + r.rate.toFixed(1) + "%";
-  status.textContent = label + " - " + (agree
-    ? "every verdict matches, " + rateText
-    : r.mismatch.length + " verdict(s) differ, " + rateText);
+  /* "every verdict matches" over no verdict is a claim the page did not earn */
+  const verdictText = r.compared === 0 ? "no probe in that file to compare"
+    : r.mismatch.length ? r.mismatch.length + " verdict(s) differ"
+    : "every verdict matches";
+  const rateText = r.rate !== null ? "rate " + r.rate.toFixed(1) + "%"
+    : r.compared === 0 ? "no rate, because nothing in it ran"
+    : "no rate, because every attack in it errored";
+  /* a rate that disagrees with the published number is its own finding, not a verdict count */
+  const pubDiff = published !== undefined && published !== null && r.rate !== null
+    && Math.abs(r.rate - published) >= 1e-9;
+  status.textContent = label + " - " + verdictText + ", " + rateText
+    + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "");
 }
 
 runBtn.addEventListener("click", async () => {
@@ -676,12 +684,16 @@ $("own-run").addEventListener("change", async (ev) => {
   status.textContent = "reading " + file.name;
   try {
     const data = JSON.parse(await file.text());
-    const missing = [];
-    if (!data || typeof data !== "object") missing.push("a JSON object");
-    else {
-      if (!data.results || typeof data.results !== "object") missing.push("results");
-      if (!data.trials) missing.push("trials");
+    if (data === null || typeof data !== "object") {
+      throw new Error("this file holds " + (data === null ? "null" : "a " + typeof data)
+        + ", not a vajra run - a run is a JSON object with trials and results per probe");
     }
+    if (Array.isArray(data)) {
+      throw new Error("this file holds a list, not a vajra run - a run is a JSON object with trials and results per probe");
+    }
+    const missing = [];
+    if (!data.results || typeof data.results !== "object") missing.push("results");
+    if (!data.trials) missing.push("trials");
     if (missing.length) {
       throw new Error("this file has no " + missing.join(" and ") + " - a vajra run records trials and results per probe");
     }
