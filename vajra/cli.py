@@ -87,8 +87,15 @@ def cmd_run(args):
     return 0
 
 
+def _checked(record, path):
+    try:
+        return runner.check_record(record)
+    except runner.RunFileError as err:
+        raise SystemExit("%s: %s" % (path, err))
+
+
 def cmd_report(args):
-    record = _load(args.run, "run record")
+    record = _checked(_load(args.run, "run record"), args.run)
     out = args.out or args.run.rsplit(".", 1)[0] + ".html"
     report.render_html(record, out)
     if args.csv:
@@ -160,8 +167,8 @@ def cmd_replay(args):
 
 
 def cmd_compare(args):
-    a = _load(args.a, "run record")
-    b = _load(args.b, "run record")
+    a = _checked(_load(args.a, "run record"), args.a)
+    b = _checked(_load(args.b, "run record"), args.b)
     sa, sb = runner.summarise(a), runner.summarise(b)
     ta, tb = a.get("trials", 1), b.get("trials", 1)
 

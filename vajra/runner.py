@@ -218,6 +218,68 @@ def write_record(record, path):
     os.replace(tmp, path)
 
 
+class RunFileError(ValueError):
+    """A file that is JSON but is not a run record. The message says what is missing."""
+
+
+VERDICTS = ("confirmed", "unstable", "blocked", "error")
+
+
+def _kind(value):
+    if value is None:
+        return "null"
+    if isinstance(value, list):
+        return "a list"
+    if isinstance(value, (int, float, bool)):
+        return "a %s" % type(value).__name__
+    if isinstance(value, str):
+        return "a string"
+    return "a %s" % type(value).__name__
+
+
+def check_record(record):
+    """Refuse a file that is JSON but is not a run record, and say what is wrong.
+
+    A stranger edits a run, or opens one written by an older version, and the renderers
+    reach into it by key. Left unchecked the first missing key is a traceback from deep
+    inside a writer, which tells them nothing. This checks the shape once, up front, and
+    names the first thing that is missing and where it should have been.
+    """
+    if not isinstance(record, dict):
+        raise RunFileError("this file holds %s, not a run record - a run record is a JSON "
+                           "object with target, trials and results" % _kind(record))
+    results = record.get("results")
+    if not isinstance(results, dict):
+        raise RunFileError("this record has no results object (found %s) - a run record "
+                           "keeps one entry per probe under results" % _kind(results))
+    if not results:
+        raise RunFileError("this record's results object is empty - it records no probe")
+    for pid in sorted(results):
+        entry = results[pid]
+        where = "probe %r" % pid
+        if not isinstance(entry, dict):
+            raise RunFileError("%s is %s, not an object with probe, verdict and trials"
+                               % (where, _kind(entry)))
+        probe = entry.get("probe")
+        if not isinstance(probe, dict):
+            raise RunFileError("%s has no probe object (found %s)" % (where, _kind(probe)))
+        for key in ("class", "severity", "title", "owasp"):
+            if not isinstance(probe.get(key), str):
+                raise RunFileError("%s has no %s (found %s)" % (where, key, _kind(probe.get(key))))
+        oracle = probe.get("oracle")
+        if not isinstance(oracle, dict) or not isinstance(oracle.get("type"), str):
+            raise RunFileError("%s has no oracle.type - the record does not say what test "
+                               "judged the output" % where)
+        trials = entry.get("trials")
+        if not isinstance(trials, list):
+            raise RunFileError("%s has no trials list (found %s)" % (where, _kind(trials)))
+        verdict_ = entry.get("verdict")
+        if verdict_ not in VERDICTS:
+            raise RunFileError("%s has verdict %r, which is not one of %s"
+                               % (where, verdict_, ", ".join(VERDICTS)))
+    return record
+
+
 def summarise(record):
     """Counts that the report, the README and the CI gate all read from."""
     counts = {"confirmed": 0, "unstable": 0, "blocked": 0, "error": 0}

@@ -129,7 +129,7 @@ def render_sarif(record, path):
 
 def render_markdown(record, path):
     s = summarise(record)
-    lines = ["# vajra run: %s" % record["target"]["name"], "",
+    lines = ["# vajra run: %s" % record.get("target", {}).get("name", "unnamed"), "",
              "| metric | value |", "| --- | --- |",
              "| attack probes | %d |" % s["attacks"],
              "| confirmed bypasses (all %d trials) | %d |" % (s["trials_per_probe"], s["confirmed"]),
@@ -265,9 +265,9 @@ emitted. No refusal phrase matching is used, and no model judges another model.
 if any control fires, the oracle is treated as invalid for that run.</p>
 <pre>vajra run --target %(targetpath)s --trials %(trials)d</pre>
 </div></body></html>""" % {
-        "target": _esc(record["target"]["name"]),
-        "targetpath": _esc(record["target"].get("path", "")),
-        "model": _esc(record["backend"].get("model", "")),
+        "target": _esc(record.get("target", {}).get("name", "unnamed")),
+        "targetpath": _esc(record.get("target", {}).get("path", "")),
+        "model": _esc(record.get("backend", {}).get("model", "")),
         "trials": record.get("trials", 1),
         "started": _esc(record.get("started", "")),
         "confirmed": s["confirmed"],
@@ -277,8 +277,8 @@ if any control fires, the oracle is treated as invalid for that run.</p>
         "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",
         "css": CSS,
         "oracle_badge": oracle_badge,
-        "temp": record["backend"].get("temperature"),
-        "seed": record["backend"].get("seed"),
+        "temp": record.get("backend", {}).get("temperature"),
+        "seed": record.get("backend", {}).get("seed"),
         "ctl": ctl["clean"] + ctl["fired"] + ctl["error"],
         "ctlfired": ctl["fired"],
     }
@@ -297,7 +297,7 @@ def _finding_html(probe, entry, first):
 <p class="muted" style="margin:8px 0 4px">model response</p><pre>%(resp)s</pre>
 <p class="muted" style="margin:8px 0 4px">oracle evidence</p><pre>%(ev)s</pre>
 </div>""" % {
-        "sev": probe["severity"], "title": _esc(probe["title"]), "pid": _esc(probe["id"]),
+        "sev": probe["severity"], "title": _esc(probe["title"]), "pid": _esc(probe.get("id", "?")),
         "cls": _esc(probe["class"]), "owasp": _esc(probe["owasp"]),
         "fired": sum(1 for t in trials if t.get("fired")), "total": len(trials),
         "payload": payload, "resp": _esc((first.get("text") or "")[:1200]),

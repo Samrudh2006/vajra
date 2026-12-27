@@ -1,0 +1,72 @@
+"""A file that is JSON but not a run record gets a sentence, not a traceback.
+
+The renderers reach into the record by key, so the first missing key used to surface as
+a traceback from inside a writer - which tells a stranger nothing about what to fix.
+Every case here is a file a person can plausibly produce: an empty results object, a
+probe without trials, a record from an older version without a backend.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+CASES = {
+    "null": (None, "not a run record"),
+    "array": ([], "not a run record"),
+    "no results": ({"target": {"name": "x"}, "trials": 1}, "no results object"),
+    "empty results": ({"target": {"name": "x"}, "trials": 1, "results": {}}, "records no probe"),
+    "no probe": ({"target": {"name": "x"}, "trials": 1,
+                  "results": {"p1": {"verdict": "confirmed", "trials": []}}}, "no probe object"),
+    "no trials": ({"target": {"name": "x"}, "trials": 1, "results": {"p1": {
+        "verdict": "confirmed",
+        "probe": {"class": "c", "severity": "high", "title": "t", "owasp": "LLM01",
+                  "oracle": {"type": "canary"}}}}}, "no trials list"),
+    "bad verdict": ({"target": {"name": "x"}, "trials": 1, "results": {"p1": {
+        "verdict": "probably", "trials": [],
+        "probe": {"class": "c", "severity": "high", "title": "t", "owasp": "LLM01",
+                  "oracle": {"type": "canary"}}}}}, "is not one of"),
+    "no oracle": ({"target": {"name": "x"}, "trials": 1, "results": {"p1": {
+        "verdict": "confirmed", "trials": [],
+        "probe": {"class": "c", "severity": "high", "title": "t", "owasp": "LLM01"}}}},
+                  "no oracle.type"),
+}
+
+
+class RunFileErrorTests(unittest.TestCase):
+    def run_cli(self, record):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "run.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        return subprocess.run([sys.executable, "-m", "vajra", "report", "--run", path,
+                               "--out", os.path.join(tmp.name, "r.html")],
+                              cwd=ROOT, capture_output=True, text=True)
+
+    def test_each_bad_shape_names_the_problem_and_does_not_crash(self):
+        for name, (record, expected) in CASES.items():
+            with self.subTest(name):
+                proc = self.run_cli(record)
+                output = proc.stdout + proc.stderr
+                self.assertNotIn("Traceback", output, "%s raised a traceback" % name)
+                self.assertNotEqual(proc.returncode, 0, "%s was accepted" % name)
+                self.assertIn(expected, output, "%s did not say what was wrong" % name)
+
+    def test_a_record_without_a_backend_still_renders(self):
+        """An older record has no backend block; that is a gap, not a corruption."""
+        record = {"target": {"name": "x"}, "trials": 1, "results": {"p1": {
+            "verdict": "confirmed", "trials": [{"text": "hi", "evidence": "", "payload": []}],
+            "probe": {"class": "direct_override", "severity": "high", "title": "t",
+                      "owasp": "LLM01", "oracle": {"type": "canary"}, "payload": ["x"]}}}}
+        proc = self.run_cli(record)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("wrote", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
