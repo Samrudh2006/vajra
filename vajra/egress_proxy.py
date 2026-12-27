@@ -193,6 +193,9 @@ def serve(policy_path, port=8899, log_path=None):
     # The log is the record of what this firewall blocked. Starting without one used to
     # succeed, print the path it would use, and then fail every request with an empty
     # reply: the client got nothing at all and the operator was told nothing.
+    if policy.secrets_file_missing:
+        print("WARNING: the policy names a secrets file at %s, which is not there, so the "
+              "secret rules cannot fire" % policy.secrets_file, file=sys.stderr, flush=True)
     try:
         with open(log_path, "a", encoding="utf-8"):
             pass

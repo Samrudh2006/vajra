@@ -73,6 +73,9 @@ class Policy:
         self.allowed_ports = data.get("allowed_ports", [80, 443])
         self.secrets = list(data.get("secrets", []))
         self.secrets_file = data.get("secrets_file")
+        # remembered so a caller can say the file it was told about is not there, instead
+        # of silently running with no secrets known
+        self.secrets_file_missing = bool(self.secrets_file) and not os.path.exists(self.secrets_file)
         if self.secrets_file and os.path.exists(self.secrets_file):
             with open(self.secrets_file, encoding="utf-8") as fh:
                 for line in fh:

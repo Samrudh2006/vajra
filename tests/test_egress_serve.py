@@ -303,3 +303,22 @@ class PolicyPathTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, output)
         self.assertIn("cannot read the policy at /nope.json", output)
         self.assertNotIn("allow  rule=allow", output)
+
+
+class SecretsFileTests(unittest.TestCase):
+    """A secrets file the policy names and that is not there must not pass silently."""
+
+    def test_a_missing_secrets_file_is_said_out_loud(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        policy = os.path.join(tmp.name, "p.json")
+        missing = os.path.join(tmp.name, "secrets.txt")
+        with open(policy, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["example.com"], "secrets_file": missing}, fh)
+        proc = subprocess.run([sys.executable, "-m", "vajra", "egress", "check",
+                               "--policy", policy, "--url",
+                               "http://example.com/?k=sk-live-abcdefghijklmnop"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("names a secrets file at " + missing, proc.stderr)
+        self.assertIn("cannot fire", proc.stderr)
