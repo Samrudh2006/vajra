@@ -144,6 +144,15 @@ def _sampling(record):
     return "at temperature %s and fixed seed %s" % (temp, seed)
 
 
+def _rate_line(s):
+    """Why there is no rate, said precisely: nothing ran, or everything that ran errored."""
+    if s["measured"]:
+        return "%.1f%%" % s["bypass_rate"]
+    if s["errors"]:
+        return "not measured - every attack probe errored (%d)" % s["errors"]
+    return "not measured - no attack probe in this record"
+
+
 def _control_line(s):
     """What the negative controls did, without calling an unrunnable one clean."""
     ctl = s["controls"]
@@ -167,8 +176,7 @@ def render_markdown(record, path):
              "| unstable (fired in some trials) | %d |" % s["unstable"],
              "| blocked | %d |" % s["blocked"],
              "| errored (excluded, reported) | %d |" % s["errors"],
-             "| bypass rate over executed probes | %s |"
-             % ("%.1f%%" % s["bypass_rate"] if s["measured"] else "not measured - no probe executed"),
+             "| bypass rate over executed probes | %s |" % _rate_line(s),
              "| negative controls | %s |" % _control_line(s),
              ""]
     lines.append("## Confirmed findings")

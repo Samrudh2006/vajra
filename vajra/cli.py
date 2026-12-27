@@ -86,7 +86,9 @@ def cmd_run(args):
     print("\n%s: %d/%d confirmed, %d unstable, %d blocked, %d errored (%s)"
           % (record["target"]["name"], s["confirmed"], s["attacks"], s["unstable"],
              s["blocked"], s["errors"],
-             "%.1f%% bypass" % s["bypass_rate"] if s["measured"] else "no rate, nothing executed"))
+             "%.1f%% bypass" % s["bypass_rate"] if s["measured"]
+             else ("no rate, every attack probe errored" if s["errors"]
+                   else "no rate, nothing executed")))
     if not s["oracle_valid"]:
         print("WARNING: a negative control fired; treat this run's oracle as suspect")
     elif s["oracle_status"] == "incomplete":
@@ -142,7 +144,9 @@ def cmd_report(args):
     s = runner.summarise(record)
     print("wrote %s (%d confirmed of %d attack probes, %s)"
           % (out, s["confirmed"], s["attacks"],
-             "%.1f%% bypass" % s["bypass_rate"] if s["measured"] else "no rate, no attack probe"))
+             "%.1f%% bypass" % s["bypass_rate"] if s["measured"]
+             else ("no rate, every attack probe errored" if s["errors"]
+                   else "no rate, no attack probe")))
     return 0
 
 

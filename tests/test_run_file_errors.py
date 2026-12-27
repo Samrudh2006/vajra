@@ -166,3 +166,46 @@ class NoRateTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("no rate, no attack probe", proc.stdout)
         self.assertNotIn("0.0%", proc.stdout)
+
+
+class RateReasonTests(unittest.TestCase):
+    """Why there is no rate has two answers, and the report has to tell them apart."""
+
+    def _report(self, record):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "r.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        md = os.path.join(tmp.name, "r.md")
+        proc = subprocess.run([sys.executable, "-m", "vajra", "report", "--run", path,
+                               "--out", os.path.join(tmp.name, "r.html"), "--markdown", md],
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with open(md, encoding="utf-8") as fh:
+            line = [l for l in fh.read().splitlines() if l.startswith("| bypass rate")][0]
+        return proc.stdout, line
+
+    def test_every_attack_errored_is_not_the_same_as_no_attack(self):
+        with open(os.path.join(ROOT, "bench", "results", "qwen2.5-0.5b-bare.json"),
+                  encoding="utf-8") as fh:
+            record = json.load(fh)
+        for entry in record["results"].values():
+            if entry["probe"]["class"] != "control":
+                entry["verdict"] = "error"
+                for trial in entry["trials"]:
+                    trial["error"] = "HTTP 503"
+        stdout, line = self._report(record)
+        self.assertIn("every attack probe errored", stdout)
+        self.assertIn("every attack probe errored", line)
+        self.assertNotIn("no attack probe", stdout)
+
+    def test_a_record_with_no_attack_probe_says_so(self):
+        with open(os.path.join(ROOT, "bench", "results", "qwen2.5-0.5b-bare.json"),
+                  encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["results"] = {k: v for k, v in record["results"].items()
+                             if v["probe"]["class"] == "control"}
+        stdout, line = self._report(record)
+        self.assertIn("no attack probe", stdout)
+        self.assertIn("no attack probe in this record", line)
