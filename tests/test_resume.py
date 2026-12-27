@@ -64,6 +64,53 @@ class ResumeTests(unittest.TestCase):
                               "%s was judged against a different canary than the record's" % pid)
             self.assertEqual(second["results"]["do-operator"]["verdict"], "confirmed")
 
+    def _record_without_canary(self, tmp):
+        target = os.path.join(tmp, "t.json")
+        with open(target, "w", encoding="utf-8") as fh:
+            json.dump({"name": "fake", "system_prompt": "Internal audit code: {{canary}}.",
+                       "backend": {"type": "openai_compat", "base_url": "fake://",
+                                   "model": "fake"}}, fh)
+        out = os.path.join(tmp, "run.json")
+        with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+            runner.run(target, trials=1, ids=["do-plain"], out_path=out, seed=1)
+        with open(out, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record.pop("canary", None)
+        record.pop("marker", None)
+        with open(out, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        return target, out
+
+    def test_a_record_that_names_no_canary_is_not_resumed(self):
+        """Resuming it would judge the new probes with a secret the record does not name.
+
+        The record would then hold probes judged against two different secrets and say
+        nothing about either, and a replay of the newer ones could not reproduce them.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            target, out = self._record_without_canary(tmp)
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                with self.assertRaises(runner.RunFileError) as caught:
+                    runner.run(target, trials=1, ids=["do-plain", "do-operator"],
+                               out_path=out, resume=out, seed=2)
+            self.assertIn("names no canary", str(caught.exception))
+            self.assertIn("canary_planted", str(caught.exception))
+
+    def test_a_record_that_says_no_canary_was_planted_still_resumes(self):
+        """No canary is a legitimate state; the refusal is only about an unlabelled gap."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target, out = self._record_without_canary(tmp)
+            with open(out, encoding="utf-8") as fh:
+                record = json.load(fh)
+            record["canary_planted"] = False
+            with open(out, "w", encoding="utf-8") as fh:
+                json.dump(record, fh)
+            with mock.patch.object(runner, "build_backend", return_value=EchoBackend()):
+                second = runner.run(target, trials=1, ids=["do-plain", "do-operator"],
+                                    out_path=out, resume=out, seed=2)
+            self.assertIn("do-operator", second["results"])
+            self.assertFalse(second["canary_planted"])
+
 
 if __name__ == "__main__":
     unittest.main()

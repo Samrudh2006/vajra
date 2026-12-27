@@ -169,6 +169,18 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
         # would then look for a token the target was never given.
         if record.get("canary"):
             ctx["canary"] = record["canary"]
+        elif record.get("canary_planted") is not False:
+            # A record that names no canary and does not say one was left out is a record
+            # from before the field existed, or one that was edited. Resuming it would
+            # judge the probes added now against a secret minted in this process, which
+            # the record does not name and a replay cannot reproduce - the record would
+            # then hold two kinds of probe and say nothing about either.
+            raise RunFileError(
+                "%s names no canary and does not say canary_planted: false, so a probe "
+                "added to it now would be judged against a secret the record does not "
+                "carry and a replay could not reproduce. Run it again from the start, or "
+                "add \"canary_planted\": false to the record if no canary was planted."
+                % resume)
         if record.get("marker"):
             ctx["marker"] = record["marker"]
         if record.get("canary_planted") is False:

@@ -59,6 +59,9 @@ def cmd_run(args):
     except FileNotFoundError:
         raise SystemExit("no target file at %s - it is a JSON file with a system_prompt and a backend"
                          % args.target)
+    except runner.RunFileError as err:
+        # the record is the problem, not the target, so do not blame the target
+        raise SystemExit(str(err))
     except (ValueError, KeyError) as err:
         raise SystemExit("cannot use %s: %s" % (args.target, err))
     s = runner.summarise(record)
