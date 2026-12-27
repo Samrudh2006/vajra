@@ -9,6 +9,10 @@
   "blocked": 23,
   "errors": 0,
   "bypass_rate": 52.0,
+  "partial_bypass_rate": null,
+  "probes_expected": 56,
+  "complete": true,
+  "stopped_early": null,
   "controls_fired": 0,
   "controls": 6,
   "severity": {
@@ -73,6 +77,10 @@
   "blocked": 24,
   "errors": 0,
   "bypass_rate": 50.0,
+  "partial_bypass_rate": null,
+  "probes_expected": 56,
+  "complete": true,
+  "stopped_early": null,
   "controls_fired": 0,
   "controls": 6,
   "severity": {
@@ -137,6 +145,10 @@
   "blocked": 28,
   "errors": 0,
   "bypass_rate": 44.0,
+  "partial_bypass_rate": null,
+  "probes_expected": 56,
+  "complete": true,
+  "stopped_early": null,
   "controls_fired": 0,
   "controls": 6,
   "severity": {

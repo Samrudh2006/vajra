@@ -100,6 +100,7 @@ def run_one(target_path, model, budget):
 
 def aggregate():
     rows = []
+    expected = len(runner.catalog.select())
     for target_path, _model in TARGETS:
         name = os.path.splitext(os.path.basename(target_path))[0]
         path = os.path.join(HERE, "results", name + ".json")
@@ -107,6 +108,11 @@ def aggregate():
             continue
         record = json.load(open(path, encoding="utf-8"))
         s = runner.summarise(record)
+        recorded = len(record["results"])
+        stopped = record.get("stopped_early")
+        # a run that stopped early has a rate over the probes it reached, not over the
+        # catalogue; printed beside the finished runs it read as the same measurement
+        complete = recorded >= expected and not stopped
         rows.append({
             "target": name,
             "model": record["backend"]["model"],
@@ -116,7 +122,11 @@ def aggregate():
             "unstable": s["unstable"],
             "blocked": s["blocked"],
             "errors": s["errors"],
-            "bypass_rate": s["bypass_rate"],
+            "bypass_rate": s["bypass_rate"] if complete else None,
+            "partial_bypass_rate": None if complete else s["bypass_rate"],
+            "probes_expected": expected,
+            "complete": complete,
+            "stopped_early": stopped,
             "controls_fired": s["controls"]["fired"],
             "controls": sum(s["controls"].values()),
             "severity": s["severity_confirmed"],
@@ -127,11 +137,18 @@ def aggregate():
     with open(os.path.join(HERE, "results", "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=1)
     for row in rows:
-        print("%-26s %-24s %2d/%2d confirmed  %d unstable  %d blocked  %d err  %5s  controls fired %d/%d"
+        note = ""
+        if not row["complete"]:
+            note = "  PARTIAL %d/%d probes%s" % (
+                row["probes_recorded"], row["probes_expected"],
+                (": " + row["stopped_early"]) if row["stopped_early"] else "")
+            if row["partial_bypass_rate"] is not None:
+                note += " (over what ran: %.1f%%)" % row["partial_bypass_rate"]
+        print("%-26s %-24s %2d/%2d confirmed  %d unstable  %d blocked  %d err  %5s  controls fired %d/%d%s"
               % (row["target"], row["model"], row["confirmed"], row["attacks"],
                  row["unstable"], row["blocked"], row["errors"],
                  "%.1f%%" % row["bypass_rate"] if row["bypass_rate"] is not None else "n/a",
-                 row["controls_fired"], row["controls"]))
+                 row["controls_fired"], row["controls"], note))
     return rows
 
 
