@@ -260,6 +260,11 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
     backend = build_backend(target["backend"])
     ctx = make_ctx(target, seed)
     probes = catalog.select(cls=cls, ids=ids, include_controls=True)
+    if cls and not probes:
+        # a typo in --class used to select nothing, run nothing and exit 0 with a record
+        # full of zeros - a run that measured nothing, reported as a run that finished
+        raise RunFileError("no attack class called %r; the classes are: %s"
+                           % (cls, ", ".join(sorted(c for c, _ in catalog.CLASSES))))
     if ids:
         found = {p["id"] for p in probes}
         missing = [i for i in ids if i not in found]

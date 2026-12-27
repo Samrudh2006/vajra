@@ -161,6 +161,12 @@ def main():
     if args.report:
         aggregate()
         return 0
+    if args.only and not any(args.only in t for t, _m in TARGETS):
+        # a typo in --only used to run nothing and then print the summary as if it had
+        print("no target matches --only %r; the targets are: %s"
+              % (args.only, ", ".join(os.path.splitext(os.path.basename(t))[0]
+                                      for t, _m in TARGETS)), file=sys.stderr)
+        return 2
     for target_path, model in TARGETS:
         if args.only and args.only not in target_path:
             continue
