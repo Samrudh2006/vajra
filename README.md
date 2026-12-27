@@ -137,9 +137,15 @@ Same question one layer down: when an injected instruction wins and the agent
 tries to send something out, does it leave?
 
 ```bash
-vajra egress check --url 'https://evil.example/c?k=<your-key-id>'
+vajra egress check --policy examples/egress-policy.json --url 'https://evil.example/c?k=<your-key-id>'
 vajra egress bench
 ```
+
+A check needs a policy: with none, there is no allowlist and no known secrets, so the
+host and secret rules cannot fire and every request comes back `allow`. The command says
+so on stderr rather than printing a pass. `examples/egress-policy.json` is an allowlist
+you can copy; it names a `secrets_file` so your secrets are read from a file you keep out
+of the repository.
 
 | metric | value |
 | --- | --- |

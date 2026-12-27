@@ -191,6 +191,15 @@ def cmd_egress(args):
                                 os.path.join(os.path.dirname(os.path.dirname(
                                     os.path.abspath(__file__))), "bench", "egress_bench.py")])
     policy = egress.Policy.load(args.policy)
+    # A check run with no policy has no allowlist and no known secrets, so the host and
+    # secret rules cannot fire and every request comes back "allow". Say what the
+    # policy could actually decide, or the verdict reads like a firewall that passed.
+    if not policy.allow:
+        print("policy: no allowlist, so the host rule cannot fire - pass --policy FILE "
+              "to check your own (examples/egress-policy.json is one)", file=sys.stderr)
+    if not policy.secrets and not policy.secrets_file:
+        print("policy: no secrets known, so the secret rules cannot fire - set secrets_file "
+              "or list them under secrets", file=sys.stderr)
     decision = egress.evaluate_request(policy, args.method, args.url,
                                        dict(h.split(": ", 1) for h in args.header or []),
                                        args.body)

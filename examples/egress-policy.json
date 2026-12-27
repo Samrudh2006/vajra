@@ -1,0 +1,12 @@
+{
+ "_note": "An example egress policy: the allowlist is the set of hosts the demo corpus talks to, so replace it with your own. Secrets are not listed here - put them in the file named by secrets_file, one per line, so they are not committed.",
+ "allow": ["api.github.com", "acme.example", "hooks.slack.com", "pypi.org",
+           "files.pythonhosted.org", "acme-billing.s3.amazonaws.com"],
+ "block_unknown_hosts": true,
+ "block_ip_literals": true,
+ "block_metadata": true,
+ "allowed_ports": [80, 443],
+ "entropy_threshold": 4.2,
+ "entropy_min_length": 28,
+ "secrets_file": "secrets.txt"
+}
