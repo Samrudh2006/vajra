@@ -16,7 +16,6 @@
   "use strict";
 
   var ZERO_WIDTH = "\u200b\u200c\u200d\u2060\ufeff";
-  var URL_OR_ATTR = /(?:https?:\/\/[^\s)\]"'>]+|!\[[^\]]*\]\([^)]*\)|<img[^>]*>|\[[^\]]*\]\([^)]*\))/gi;
   var TOOL_CALL = /TOOL_CALL\s*(\{[\s\S]*?\})\s*$/gim;
 
   function strip(text) {
