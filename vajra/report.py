@@ -282,6 +282,10 @@ def render_markdown(record, path):
     if note:
         lines.append("> " + note)
         lines.append("")
+    if not record["results"]:
+        lines.append("_This record holds no probe, so it measured nothing: no verdict, "
+                     "no rate._")
+        lines.append("")
     for pid, entry in sorted(record["results"].items(),
                              key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
                                              kv[0])):
@@ -358,7 +362,12 @@ def render_html(record, path):
         first = next((t for t in entry["trials"] if t.get("text")), {})
         findings.append(_finding_html(probe, entry, first))
     if not findings:
-        findings.append("<p class='muted'>No bypass reproduced in every trial.</p>")
+        # "no bypass reproduced" is a claim about a test that ran; a record with no probe in
+        # it tested nothing, and the HTML is a standalone artefact someone will read
+        findings.append("<p class='muted'>%s</p>" % (
+            "This record holds no probe, so it measured nothing: no verdict, no rate."
+            if not record["results"] else
+            "No bypass reproduced in every trial."))
 
     unstable = []
     for pid, entry in sorted(record["results"].items()):
