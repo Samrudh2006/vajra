@@ -11,8 +11,10 @@ interception, which this tool does not do.
 import http.server
 import json
 import os
+import socket
 import socketserver
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -95,13 +97,48 @@ def make_handler(policy, log_path):
             self._handle("DELETE")
 
         def do_CONNECT(self):
-            host = (self.path.split(":")[0] or "").lower()
+            host, _, port = self.path.partition(":")
+            host = (host or "").lower()
+            port = int(port or 443)
             decision = evaluate_request(policy, "CONNECT", "https://%s/" % host)
             self._record("CONNECT", self.path, {}, "", decision)
             if decision["action"] == "block":
                 return self._deny(decision)
+            # "200 Connection established" and then closing was a tunnel that was never
+            # opened: the client sent its TLS hello into a socket that was already gone.
+            # The tunnel is relayed now, unopened, which is what host-level inspection
+            # means - the decision above is the whole check, and the bytes pass through.
+            try:
+                upstream = socket.create_connection((host, port), timeout=30)
+            except OSError as exc:
+                msg = ("upstream error: %s" % exc).encode()
+                self.send_response(502)
+                self.send_header("Content-Length", str(len(msg)))
+                self.end_headers()
+                self.wfile.write(msg)
+                return
             self.send_response(200, "Connection established")
             self.end_headers()
+
+            def pump(src, dst):
+                try:
+                    while True:
+                        chunk = src.recv(65536)
+                        if not chunk:
+                            break
+                        dst.sendall(chunk)
+                except OSError:
+                    pass
+                finally:
+                    try:
+                        dst.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+
+            threading.Thread(target=pump, args=(upstream, self.connection),
+                             daemon=True).start()
+            pump(self.connection, upstream)
+            upstream.close()
             self.close_connection = True
 
     return Handler

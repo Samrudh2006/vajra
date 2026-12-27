@@ -150,6 +150,44 @@ class ServeTests(unittest.TestCase):
                 first += chunk
         self.assertIn(b"403", first.split(b"\r\n")[0])
 
+    def test_a_connect_tunnel_carries_the_request(self):
+        """A tunnel that answers 200 and then closes is a tunnel that was never opened.
+
+        The reply used to go out and the socket was closed, so a client's TLS hello went
+        into a socket that was already gone - a connection that reported success and then
+        carried nothing.
+        """
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.settimeout(10)
+            sock.sendall(("CONNECT 127.0.0.1:%d HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+                          % self.upstream_port).encode())
+            head = b""
+            while b"\r\n\r\n" not in head:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                head += chunk
+            self.assertIn(b"200", head.split(b"\r\n")[0])
+            sock.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            data = b""
+            while True:
+                try:
+                    chunk = sock.recv(4096)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                data += chunk
+        self.assertIn(b"upstream says hi", data,
+                      "the tunnel answered 200 and then carried nothing")
+
+    def test_a_connect_to_a_blocked_host_is_refused(self):
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.settimeout(10)
+            sock.sendall(b"CONNECT evil.example:443 HTTP/1.1\r\nHost: evil.example:443\r\n\r\n")
+            first = sock.recv(200)
+        self.assertIn(b"403", first.split(b"\r\n")[0])
+
     def test_the_log_records_both_decisions(self):
         _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
         _proxy_request(self.port, "http://evil.example/x")
