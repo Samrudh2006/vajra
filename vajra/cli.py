@@ -273,7 +273,7 @@ def cmd_preflight(args):
     backend = build_backend(target["backend"])
     print("endpoint %s model %s" % (backend.base_url, backend.model))
     try:
-        print("reply: %s" % backend.preflight())
+        reply = backend.preflight()
     except BackendError as err:
         # a stranger running preflight to find out whether the endpoint is up should
         # get the answer, not a traceback
@@ -281,6 +281,13 @@ def cmd_preflight(args):
         print("start that model server, or point the target's base_url at one that is running",
               file=sys.stderr)
         return 2
+    # A 200 with an empty message is reachable and useless: saying "reply:" and exiting 0
+    # told a stranger the endpoint was ready when a run against it would produce nothing.
+    if not (reply or "").strip():
+        print("no reply: the endpoint answered with an empty message, so it is reachable "
+              "but not answering prompts", file=sys.stderr)
+        return 2
+    print("reply: %s" % reply)
     return 0
 
 
