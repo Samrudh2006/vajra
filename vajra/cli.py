@@ -192,6 +192,11 @@ def cmd_replay(args):
               % (args.probe, args.run, len(record["results"]),
                  ", ".join(sorted(record["results"])[:3])), file=sys.stderr)
         return 2
+    if args.trials < 1:
+        # zero trials runs nothing, and "0/0 fired" then reads as "reproduced" with exit 0
+        print("--trials %d asks for no trial, so nothing would be replayed; give at least 1"
+              % args.trials, file=sys.stderr)
+        return 2
     probe = record["results"][args.probe]["probe"]
     backend = build_backend(record["backend"])
     if getattr(args, "base_url", None):
