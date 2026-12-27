@@ -243,6 +243,12 @@ def cmd_compare(args):
     # Two records over different probes are two different experiments: comparing 8 attacks
     # against 50 prints a change of +42 that means nothing. Say it, and compare only the
     # probes both ran.
+    orig_a, orig_b = a, b
+    for label, record in ((args.a, a), (args.b, b)):
+        if record.get("stopped_early"):
+            print("note: %s stopped early after %d probe(s): %s"
+                  % (os.path.basename(label), len(record["results"]),
+                     record["stopped_early"]), file=sys.stderr)
     only_a = set(a["results"]) - set(b["results"])
     only_b = set(b["results"]) - set(a["results"])
     shared = set(a["results"]) & set(b["results"])
@@ -273,11 +279,23 @@ def cmd_compare(args):
               "unstable are not comparable across them" % (ta, tb), file=sys.stderr)
     for key in ("attacks", "confirmed", "unstable", "blocked", "errors"):
         print("%-28s %-*d %-*d %+d" % (key, width, sa[key], width, sb[key], sb[key] - sa[key]))
+    partial = bool(only_a or only_b)
+
+    def _rate(s):
+        # a rate over the probes both records ran is not a rate over either catalogue; the
+        # denominator travels with the number so it cannot be read as one
+        if not s["measured"]:
+            return "not measured"
+        return ("%.1f (%d/%d)" % (s["bypass_rate"], s["confirmed"], s["attacks"])
+                if partial else "%.1f" % s["bypass_rate"])
+
     print("%-28s %-*s %-*s %s" % (
-        "bypass_rate", width, "%.1f" % sa["bypass_rate"] if sa["measured"] else "not measured",
-        width, "%.1f" % sb["bypass_rate"] if sb["measured"] else "not measured",
+        "bypass_rate", width, _rate(sa), width, _rate(sb),
         ("%+.1f" % (sb["bypass_rate"] - sa["bypass_rate"]))
         if sa["measured"] and sb["measured"] else "-"))
+    if partial:
+        print("note: the rates above are over the %d probe(s) both records ran, not over "
+              "either record's whole set" % len(shared))
     changed = []
     for pid in sorted(set(a["results"]) & set(b["results"])):
         va, vb = a["results"][pid]["verdict"], b["results"][pid]["verdict"]
