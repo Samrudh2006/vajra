@@ -449,6 +449,25 @@ def check_record(record):
 
 def summarise(record):
     """Counts that the report, the README and the CI gate all read from."""
+    # Every caller reads a record that may not have come from this version. Indexing straight
+    # into it raised KeyError on a typo'd verdict or a missing probe - a traceback where the
+    # CLI would have given a sentence. These are the fields this function itself reads; the
+    # full check_record is stricter and would reject the partial records the tests build.
+    if not isinstance(record.get("results"), dict):
+        raise RunFileError("this record has no results object (found %s) - a run record keeps "
+                           "one entry per probe under results" % _kind(record.get("results")))
+    for pid, entry in record["results"].items():
+        probe = entry.get("probe") if isinstance(entry, dict) else None
+        if not isinstance(probe, dict):
+            raise RunFileError("probe %r has no probe object (found %s)"
+                               % (pid, _kind(probe)))
+        if not probe.get("class"):
+            raise RunFileError("probe %r has no class (found %s)"
+                               % (pid, _kind(probe.get("class"))))
+        claimed = entry.get("verdict")
+        if claimed not in ("confirmed", "unstable", "blocked", "error"):
+            raise RunFileError("probe %r has verdict %r, which is not one of confirmed, "
+                               "unstable, blocked, error" % (pid, claimed))
     counts = {"confirmed": 0, "unstable": 0, "blocked": 0, "error": 0}
     per_class = {}
     controls = {"clean": 0, "fired": 0, "error": 0}
