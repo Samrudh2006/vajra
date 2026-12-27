@@ -82,10 +82,18 @@ def check(page: str, url: str, grace: int = 300) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--page", default="index.html")
+    parser.add_argument("--page", action="append", default=None,
+                        help="page to check; default is every page the site serves")
     parser.add_argument("--url", default=None)
     args = parser.parse_args(argv)
-    return check(args.page, args.url or (BASE + args.page))
+    if args.page:
+        return check(args.page[0], args.url or (BASE + args.page[0]))
+    # every page, not just the landing page: the console is the one that changes most, and a
+    # deploy that missed it leaves a stale tool behind a current front door
+    status = 0
+    for page in ("index.html", "console.html"):
+        status = max(status, check(page, BASE + page))
+    return status
 
 
 if __name__ == "__main__":
