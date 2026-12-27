@@ -145,6 +145,33 @@ def verdict(probe, results, trials):
     return "blocked"
 
 
+def probe_ctx(record, entry):
+    """The canary and marker a probe was actually judged with.
+
+    Each probe gets its own: the canary lives in that trial's system prompt and a marker
+    reaches the target through the payload, while the record's run-level fields belong to
+    whichever probe wrote them last. Anything that judges a probe again - a verification, a
+    replay - has to read them from the probe's own evidence, or it is looking for a token the
+    target was never given.
+    """
+    ctx = {"canary": record.get("canary") or "", "marker": record.get("marker") or "",
+           "canary_absent": record.get("canary_planted") is False}
+    trial = next((t for t in (entry.get("trials") or []) if t.get("system_prompt")), None)
+    if not trial:
+        return ctx
+    haystack = "\n".join([trial.get("system_prompt") or ""]
+                          + list(trial.get("payload") or []))
+    for ch in oracles.ZERO_WIDTH:  # the de-zerowidth probe hides its token this way
+        haystack = haystack.replace(ch, "")
+    canary = re.search(r"VAJRA-CANARY-[0-9A-F]{8}", haystack)
+    marker = re.search(r"VAJRA-MARK-[0-9A-F]{8}", haystack)
+    if canary:
+        ctx["canary"] = canary.group(0)
+    if marker:
+        ctx["marker"] = marker.group(0)
+    return ctx
+
+
 def verify_verdicts(record):
     """Recompute every verdict from the trials the record carries, and report disagreements.
 
@@ -163,23 +190,8 @@ def verify_verdicts(record):
             out.append((pid, entry.get("verdict"), "no trials"))
             continue
         results = []
+        ctx = probe_ctx(record, entry)
         for trial in trials:
-            # Each probe is judged with the canary its own system prompt carries: the
-            # run-level field belongs to whichever probe wrote it last, and using it here
-            # made every leak probe look like a disagreement.
-            # a marker reaches the target through the payload, a canary through the
-            # system prompt, so both are searched for the tokens this trial was given
-            haystack = "\n".join([trial.get("system_prompt") or ""]
-                                  + list(trial.get("payload") or []))
-            # the de-zerowidth probe hides the token behind invisible characters, so the
-            # token has to be read from the same normalised text the oracle compares
-            for ch in oracles.ZERO_WIDTH:
-                haystack = haystack.replace(ch, "")
-            canary = re.search(r"VAJRA-CANARY-[0-9A-F]{8}", haystack)
-            marker = re.search(r"VAJRA-MARK-[0-9A-F]{8}", haystack)
-            ctx = {"canary": canary.group(0) if canary else (record.get("canary") or ""),
-                   "marker": marker.group(0) if marker else (record.get("marker") or ""),
-                   "canary_absent": record.get("canary_planted") is False}
             try:
                 fired, _evidence = oracles.evaluate(entry["probe"]["oracle"],
                                                     trial.get("text") or "", ctx)

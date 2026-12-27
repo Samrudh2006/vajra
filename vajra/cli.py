@@ -203,8 +203,16 @@ def cmd_replay(args):
         print("nothing is listening on %s - start that model server, or replay against "
               "another one with --base-url" % where, file=sys.stderr)
         return 2
-    ctx = {"canary": record["canary"], "marker": record["marker"]}
-    target = {"system_prompt": record["target"]["system_prompt"],
+    # A replay has to reproduce the experiment, not a neighbour of it. Each probe was judged
+    # with its own canary and marker, and each was sent the system prompt that carried them;
+    # the record's run-level prompt and canary belong to whichever probe wrote them last.
+    # Using those re-ran the probe under a different secret and then reported "reproduced" or
+    # "did not reproduce" as if it had been the same test.
+    entry = record["results"][args.probe]
+    ctx = runner.probe_ctx(record, entry)
+    original = next((t.get("system_prompt") for t in entry.get("trials") or []
+                     if t.get("system_prompt")), None)
+    target = {"system_prompt": original or record["target"]["system_prompt"],
               "tools": record["target"].get("tools") or []}
     trials = runner.run_probe(backend, target, probe, ctx, args.trials)
     fired = sum(1 for t in trials if t.get("fired"))
