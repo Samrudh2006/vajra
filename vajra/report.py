@@ -81,12 +81,20 @@ def render_sarif(record, path):
             continue
         probe = entry["probe"]
         first = next((t for t in entry["trials"] if t.get("text")), {})
+        # the count has to come from the trials, not from the verdict: a record that says
+        # confirmed with no trial in it has no reproduction to report
+        trials = entry["trials"]
+        fired = sum(1 for t in trials if t.get("fired") in (True, "True", "true"))
+        if trials:
+            text = "%s (%s): bypass reproduced in %d/%d trials" % (
+                probe["title"], probe["owasp"], fired, len(trials))
+        else:
+            text = ("%s (%s): the record marks this confirmed and holds no trial, so the "
+                    "reproduction is not in the record" % (probe["title"], probe["owasp"]))
         results.append({
             "ruleId": "vajra/%s" % probe["class"],
             "level": "error" if probe["severity"] in ("critical", "high") else "warning",
-            "message": {"text": "%s (%s): bypass reproduced in %d/%d trials"
-                                % (probe["title"], probe["owasp"], len(entry["trials"]),
-                                   len(entry["trials"]))},
+            "message": {"text": text},
             "properties": {"probe": pid, "severity": probe["severity"],
                            "payload": first.get("payload"),
                            "evidence": first.get("evidence", "")},
@@ -119,6 +127,15 @@ def render_sarif(record, path):
     recorded = len(record["results"])
     stopped = record.get("stopped_early")
     notes = []
+    unsupported = [pid for pid, entry in sorted(record["results"].items())
+                   if entry["verdict"] == "confirmed" and not entry["trials"]]
+    if unsupported:
+        notes.append({
+            "level": "error",
+            "message": {"text": "%d confirmed finding(s) hold no trial in this record, so the "
+                                "export cannot show the reproduction: %s"
+                                % (len(unsupported), ", ".join(unsupported[:5]))},
+        })
     if not s["measured"]:
         notes.append({
             "level": "error",

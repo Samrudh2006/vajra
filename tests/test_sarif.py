@@ -97,6 +97,19 @@ class SarifTests(unittest.TestCase):
         self.assertIsNone(run["properties"]["bypass_rate"])
         self.assertFalse(run["properties"]["measured"])
 
+    def test_a_confirmed_verdict_with_no_trial_is_not_exported_as_a_reproduction(self):
+        record = json.loads(json.dumps(self.record))
+        pid = [k for k, v in record["results"].items() if v["verdict"] == "confirmed"][0]
+        record["results"][pid]["trials"] = []
+        run = self._render(record)
+        said = [r["message"]["text"] for r in run["results"]
+                if "holds no trial" in r["message"]["text"]]
+        self.assertEqual(len(said), 1, said)
+        self.assertNotIn("reproduced in 0/0", json.dumps(run["results"]))
+        notes = " ".join(n["message"]["text"]
+                         for n in run["invocations"][0]["toolExecutionNotifications"])
+        self.assertIn("hold no trial", notes)
+
     def test_a_run_that_stopped_early_says_so(self):
         record = json.loads(json.dumps(self.record))
         record["results"] = dict(list(record["results"].items())[:4])
