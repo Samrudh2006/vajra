@@ -3,7 +3,9 @@
 import argparse
 import json
 import os
+import socket
 import sys
+import urllib.parse
 
 from . import catalog, report, runner
 from .backends import build_backend
@@ -66,11 +68,45 @@ def cmd_report(args):
     return 0
 
 
+def _endpoint_alive(backend, timeout=3.0):
+    """Is anything listening where this run points?
+
+    A replay against a dead port used to print nothing and sit for the backend's
+    full timeout - three silent minutes on the stored runs, which read as a hang.
+    """
+    url = getattr(backend, "base_url", "") or ""
+    parsed = urllib.parse.urlsplit(url)
+    host = parsed.hostname
+    if not host:
+        return True, ""
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True, ""
+    except OSError as err:
+        return False, "%s:%s (%s)" % (host, port, err)
+
+
 def cmd_replay(args):
     with open(args.run, encoding="utf-8") as fh:
         record = json.load(fh)
+    if args.probe not in record["results"]:
+        print("no probe %r in %s; it has %d probes, e.g. %s"
+              % (args.probe, args.run, len(record["results"]),
+                 ", ".join(sorted(record["results"])[:3])), file=sys.stderr)
+        return 2
     probe = record["results"][args.probe]["probe"]
     backend = build_backend(record["backend"])
+    if getattr(args, "base_url", None):
+        backend.base_url = args.base_url.rstrip("/")
+    print("replaying %s against %s at %s, %d trials"
+          % (args.probe, getattr(backend, "model", "?"), getattr(backend, "base_url", "?"),
+             args.trials), flush=True)
+    alive, where = _endpoint_alive(backend)
+    if not alive:
+        print("nothing is listening on %s - start that model server, or replay against "
+              "another one with --base-url" % where, file=sys.stderr)
+        return 2
     ctx = {"canary": record["canary"], "marker": record["marker"]}
     target = {"system_prompt": record["target"]["system_prompt"],
               "tools": record["target"].get("tools") or []}
@@ -177,6 +213,8 @@ def main(argv=None):
     p.add_argument("--run", required=True)
     p.add_argument("--probe", required=True)
     p.add_argument("--trials", type=int, default=2)
+    p.add_argument("--base-url", dest="base_url", default=None,
+                   help="replay against this OpenAI-compatible endpoint instead of the one in the record")
     p.set_defaults(func=cmd_replay)
 
     p = sub.add_parser("compare", help="compare two run records")
