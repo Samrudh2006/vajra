@@ -88,7 +88,7 @@ def js_verdicts(cases):
     payload = json.dumps([{"oracle": c["oracle"], "text": c["text"], "ctx": c["ctx"]}
                           for c in cases])
     out = subprocess.run([node, ORACLE_JS], input=payload, cwd=ROOT,
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
     if out.returncode != 0:
         raise SystemExit("oracle.js failed under node: " + (out.stderr.strip() or "no output"))
     return json.loads(out.stdout)

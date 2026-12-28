@@ -120,7 +120,7 @@ class ParityTests(unittest.TestCase):
         payload = json.dumps([{"oracle": c["oracle"], "text": c["text"], "ctx": c["ctx"]}
                               for c in cases])
         out = subprocess.run([self.node, ORACLE_JS], input=payload, cwd=ROOT,
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
@@ -154,7 +154,7 @@ class ParityTests(unittest.TestCase):
                               "process.stdin.on('end',()=>{const cases=JSON.parse(d);"
                               "process.stdout.write(JSON.stringify(cases.map(c=>o.expand(c.text,c.ctx))))})"
                               % json.dumps(ORACLE_JS)],
-                             input=payload, capture_output=True, text=True, timeout=60)
+                             input=payload, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         js = json.loads(out.stdout)
         for text, got in zip(texts, js):
@@ -187,7 +187,7 @@ class ParityTests(unittest.TestCase):
         out = subprocess.run([self.node, "-e",
                               "const o=require(%s);try{o.evaluate({type:'vibes'},'x',{})}"
                               "catch(e){process.stdout.write('refused')}" % json.dumps(ORACLE_JS)],
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(out.stdout, "refused")
 
 

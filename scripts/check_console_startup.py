@@ -73,7 +73,7 @@ def behaviour(page):
         "  console.log(JSON.stringify(out));",
         "})();",
     ])
-    result = subprocess.run([node, "-e", harness], capture_output=True, text=True)
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         return ["the replay helpers could not be run: " + (result.stderr.strip() or "no output")]
     if not result.stdout.strip():

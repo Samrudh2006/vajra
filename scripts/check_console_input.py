@@ -69,7 +69,7 @@ def _node() -> str:
 
 def _evaluate(node: str, cases: list) -> list:
     out = subprocess.run([node, ORACLE_JS], input=json.dumps(cases), cwd=ROOT,
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
     if out.returncode != 0:
         print("FAIL the page's oracle did not run: %s" % out.stderr.strip()[:400], file=sys.stderr)
         sys.exit(1)

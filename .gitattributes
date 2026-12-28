@@ -1,0 +1,7 @@
+# Every file is checked out byte for byte, on every platform.
+#
+# scripts/check_asset_versions.py hashes a file's bytes and compares the hash to the token the
+# page loads it with. A Windows checkout with core.autocrlf on rewrites LF to CRLF, so every
+# asset hash differs from the one recorded on Linux and the guard fails on a checkout nobody
+# edited - which is what the Windows CI job had been doing on every commit.
+* -text

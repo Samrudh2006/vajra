@@ -11,6 +11,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import re
 import sys
 import tempfile
 import threading
@@ -58,7 +59,13 @@ class ConnectTlsTests(unittest.TestCase):
             [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy,
              "--port", "0", "--log", self.log],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.port = int(self.proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+        # The port is in the URL the server prints. Splitting on the last ":" read the wrong
+        # piece on Windows, where the log path in the same line is "C:\\Users\\...", and
+        # reading the end of the line read the path on every platform.
+        line = self.proc.stdout.readline()
+        found = re.search(r"https?://[^\s:]+:(\d+)", line)
+        self.assertIsNotNone(found, "the server did not say which port it is on: %r" % line)
+        self.port = int(found.group(1))
 
     def tearDown(self):
         self.proc.kill()

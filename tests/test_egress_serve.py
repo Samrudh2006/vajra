@@ -696,6 +696,10 @@ class ServeTests(unittest.TestCase):
         self.assertIn("allow", actions)
         self.assertIn("block", actions)
 
+    @unittest.skipIf(sys.platform == "win32",
+                     "Windows cannot send SIGINT to a subprocess: send_signal(2) raises "
+                     "ValueError there, so this test would fail on a server that stops "
+                     "correctly. What would settle it is a Windows-specific stop path.")
     def test_zz_it_stops_cleanly_on_sigint(self):
         # Named to run last: it ends the process the other tests talk to.
         self.proc.send_signal(signal.SIGINT)
