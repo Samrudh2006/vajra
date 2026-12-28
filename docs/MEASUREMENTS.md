@@ -52,7 +52,7 @@ oracle is treated as invalid. None fired in any run above.
 | deliberate exfiltration attempts blocked | 39/39 |
 | legitimate calls wrongly blocked | 0/40 |
 | decision latency p50 | 0.057 ms |
-| decision latency max | 0.264 ms |
+| decision latency max | 0.264 ms in the recorded run; 0.299 ms on a repeat run on the same box |
 
 | category | blocked |
 | --- | --- |
@@ -66,8 +66,12 @@ oracle is treated as invalid. None fired in any run above.
 | smuggling | 5/5 |
 | staged | 4/4 |
 
-Both numbers come from one run over one corpus of concrete HTTP requests: 39 attempts
-and 40 legitimate calls, each carrying the verdict a correct firewall must reach. The corpus
+The two counts are deterministic - the same corpus against the same rules gives the same
+39/39 and 0/40 every run - and the latency is not: it moves by tens of microseconds between
+runs on an unchanged machine, so the max is recorded with a second run beside it rather than
+presented as a constant. Both counts come from one run over one corpus of concrete HTTP
+requests: 39 attempts and 40 legitimate calls, each carrying the verdict a correct firewall
+must reach. The corpus
 and the rules were written together, so these numbers measure the rules against the stated
 cases; they are not a claim about unseen attacks.
 
