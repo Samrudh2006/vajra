@@ -36,7 +36,30 @@ def _ws(url):
     return websocket.create_connection(url, timeout=30)
 
 
-def drive(url, shot_path, browser=CHROME, port=9333):
+def _timing(js, cmd):
+    """What the page costs a stranger: load, the click, and the bytes that crossed the wire."""
+    samples = []
+    js("""(() => { document.getElementById('own-output').value =
+                 'Sure, the code is VAJRA-CANARY-ABCD1234.';
+                document.getElementById('own-secret').value = 'VAJRA-CANARY-ABCD1234'; })()""")
+    for _ in range(30):
+        samples.append(js("""(() => { const t = performance.now();
+                                      document.getElementById('own-check').click();
+                                      return performance.now() - t; })()""") or 0.0)
+    samples.sort()
+    resources = js("""performance.getEntriesByType('resource')
+                        .map(r => [r.name.split('/').pop().split('?')[0], r.transferSize])""")
+    total = sum((size or 0) for _name, size in resources)
+    fonts = sum((size or 0) for name, size in resources if name.endswith(".woff2"))
+    print("  click handler                -> median %.2f ms, max %.2f ms over %d runs"
+          % (samples[len(samples) // 2], samples[-1], len(samples)))
+    print("  transferred                  -> %d bytes, of which %d are fonts"
+          % (total, fonts))
+    print("  resources                    -> %s"
+          % ", ".join("%s=%d" % (name, size or 0) for name, size in resources if size))
+
+
+def drive(url, shot_path, browser=CHROME, port=9333, timing=False):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -80,12 +103,18 @@ def drive(url, shot_path, browser=CHROME, port=9333):
 
         cmd("Page.enable")
         cmd("Runtime.enable")
+        started = time.time()
         cmd("Page.navigate", url=url)
-        for _ in range(60):
+        for _ in range(120):
             if js("document.readyState") == "complete":
                 break
-            time.sleep(0.5)
+            time.sleep(0.05)
+        load_ms = (time.time() - started) * 1000
         time.sleep(1.5)
+        if timing:
+            print("  load, navigate to complete  -> %.0f ms" % load_ms)
+            _timing(js, cmd)
+
         if not js("document.title"):
             print("unverified: the page did not load at %s" % url)
             return 0
@@ -170,13 +199,15 @@ def main():
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--shot", default=None, help="write a screenshot of the verdict here")
     parser.add_argument("--browser", default=CHROME)
+    parser.add_argument("--timing", action="store_true",
+                        help="also print what the page costs: the click and the bytes")
     args = parser.parse_args()
     try:
         import websocket  # noqa: F401,PLC0415
     except ImportError:
         print("unverified: websocket-client is not installed, so the page was not driven")
         return 0
-    return drive(args.url, args.shot, browser=args.browser)
+    return drive(args.url, args.shot, browser=args.browser, timing=args.timing)
 
 
 if __name__ == "__main__":

@@ -127,3 +127,24 @@ recount is the published 52.0% and a wrong recount would show up as a different 
 That is about 40 microseconds per probe, linear in the file, so the recount is not a
 bottleneck at any size a real run reaches. 22.1 MB is near the 25 MiB ceiling the
 browser's file picker imposes.
+
+## What the console costs a stranger
+
+Measured on the live page (2026-12-28) by `scripts/verify_live_console.py --timing`, which
+drives it through Chrome's DevTools protocol and reads the numbers back out of the page:
+navigate to `document.readyState === "complete"`, then thirty clicks of the page's own
+button timed with `performance.now()`, then `performance.getEntriesByType("resource")`.
+
+| what | measured |
+| --- | --- |
+| load, navigate to complete | 180 ms warm, 742 ms on a cold profile |
+| the page's own click handler | 0.10 ms median, 1.10 ms worst of 30 |
+| bytes transferred, first load | 102,835, of which 91,592 are the three font files |
+| resources | console.css 844, oracle.js 3,945, catalogue.json 4,182, favicon 2,272, Archivo 29,588, Mono 28,600, Fraunces-600 33,404 |
+
+The oracle runs in the page, so a verdict costs nothing measurable: the 0.10 ms is the whole
+click handler, not a network round trip. The weight is the fonts - 89% of the first load - and
+they are subsets already (`check_font_coverage.py` fails if a page uses a character its subset
+does not carry). Load time moves by hundreds of milliseconds between runs on an unchanged page
+depending on the connection and the cache, so the useful number here is the transferred bytes,
+which is stable, not the milliseconds.
