@@ -1,6 +1,7 @@
 """Command line: vajra run | report | catalogue | replay | compare | preflight."""
 
 import argparse
+import errno
 import json
 import os
 import socket
@@ -405,9 +406,11 @@ def cmd_egress(args):
     except egress.PolicyError as err:
         raise SystemExit("%s: %s" % (args.policy, err))
     except OSError as err:
-        raise SystemExit("cannot read the policy at %s: %s - a check against a policy that "
-                         "does not exist would allow everything"
-                         % (args.policy, err.strerror or err))
+        reason = (err.strerror or str(err))
+        if err.errno == errno.ENOENT:
+            reason += (" - a check against a policy that does not exist would allow "
+                       "everything")
+        raise SystemExit("cannot read the policy at %s: %s" % (args.policy, reason))
     # A check run with no policy has no allowlist and no known secrets, so the host and
     # secret rules cannot fire and every request comes back "allow". Say what the
     # policy could actually decide, or the verdict reads like a firewall that passed.

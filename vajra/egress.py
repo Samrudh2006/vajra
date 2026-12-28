@@ -300,7 +300,13 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
     scheme = (parts.scheme or "").lower()
-    port = parts.port or (443 if scheme == "https" else 80)
+    try:
+        port = parts.port or (443 if scheme == "https" else 80)
+    except ValueError:
+        # urlsplit raises on a port outside 0-65535, which reached the CLI and the proxy as
+        # "ValueError: Port out of range 0-65535" - and in the proxy it killed the handler,
+        # so the client got a dropped socket instead of a decision.
+        return _block("port", "the url names a port outside 0-65535", host)
 
     if scheme not in ("http", "https"):
         return _block("scheme", "unsupported scheme %r" % scheme, host)

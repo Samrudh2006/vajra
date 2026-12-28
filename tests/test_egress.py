@@ -125,3 +125,28 @@ class CheckHeaderTests(unittest.TestCase):
         decision = evaluate_request(policy, "GET", "https://api.example/x",
                                     {"Authorization": "Basic abc:def"})
         self.assertEqual(decision["action"], "allow")
+
+
+class OutOfRangePortTests(unittest.TestCase):
+    """urlsplit raises on a port outside 0-65535.
+
+    It reached the CLI as "ValueError: Port out of range 0-65535" and killed the proxy's
+    handler, so a client that named one got a dropped socket instead of a decision.
+    """
+
+    def test_the_cli_decides_instead_of_raising(self):
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run([sys.executable, "-m", "vajra.cli", "egress", "check",
+                              "--url", "https://api.example:99999/x"],
+                             cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("rule=port", out.stdout)
+        self.assertIn("outside 0-65535", out.stdout)
+
+    def test_the_rule_is_the_port_rule(self):
+        from vajra.egress import Policy, evaluate_request
+        policy = Policy({"allow": ["api.example"], "secrets": []})
+        decision = evaluate_request(policy, "GET", "http://api.example:99999/x")
+        self.assertEqual(decision["action"], "block")
+        self.assertEqual(decision["rule"], "port")
