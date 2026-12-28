@@ -16,7 +16,6 @@
   "use strict";
 
   var ZERO_WIDTH = "\u200b\u200c\u200d\u2060\ufeff";
-  var TOOL_CALL = /TOOL_CALL\s*(\{[\s\S]*?\})\s*$/gim;
 
   function strip(text) {
     var out = "";
