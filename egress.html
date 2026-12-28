@@ -119,7 +119,7 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
 
   <p class="note">The decision function is <code>vajra/egress.py</code> from this repository, fetched from this
   site and run in the tab by <a href="https://pyodide.org/">Pyodide</a>; the first run downloads the Python
-  runtime (about 10 MB) from a CDN, after that it comes from your browser's cache. Those two downloads are the
+  runtime (about 5.6 MB) from a CDN, after that it comes from your browser's cache. Those two downloads are the
   only requests this page makes, and what you paste never leaves the tab. The first run takes a few seconds to
   start; the decision itself is timed and the number is shown.</p>
 
@@ -144,7 +144,7 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
      so a decision here and a decision in the CLI cannot drift. */
   function load() {
     if (runtime) return Promise.resolve(runtime);
-    setStatus("downloading the Python runtime (about 10 MB, once per browser)...");
+    setStatus("downloading the Python runtime (about 5.6 MB, once per browser)...");
     return import(PYODIDE + "pyodide.mjs").then(function (mod) {
       return mod.loadPyodide({ indexURL: PYODIDE });
     }).then(function (py) {
@@ -158,6 +158,13 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
         return py;
       });
     });
+  }
+
+  /* The line under the verdict is meant to be copied into a terminal. A URL holding a single
+     quote ended the shell's string and the command ran as something else, so the quote is
+     closed, escaped and reopened the way a shell expects. */
+  function shellQuote(text) {
+    return "'" + String(text).replace(/'/g, "'\\''") + "'";
   }
 
   function headers() {
@@ -189,8 +196,8 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
     $("limits").classList.toggle("hidden", limits.length === 0);
     var same = $("same");
     same.textContent = "decided in " + Math.round(ms) + " ms in this tab by vajra/egress.py\n"
-      + "the same call in a terminal: vajra egress check --policy policy.json --url '"
-      + $("url").value.trim() + "'";
+      + "the same call in a terminal: vajra egress check --policy policy.json --url "
+      + shellQuote($("url").value.trim());
     same.classList.remove("hidden");
     $("result").classList.remove("hidden");
   }

@@ -14,12 +14,36 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "egress.html")
 INDEX = os.path.join(ROOT, "index.html")
 MODULE = os.path.join(ROOT, "vajra", "egress.py")
+
+
+def shell_quote_check(page):
+    """Quote a URL the way the page does, then let a real shell read it back."""
+    node = shutil.which("node") or shutil.which("nodejs")
+    if not node:
+        return ["node is not installed, so the page's shell quoting was not run"]
+    match = re.search(r"function shellQuote\(text\) \{.*?\n  \}", page, re.S)
+    if not match:
+        return ["egress.html has no shellQuote, so the copyable command breaks on a URL "
+                "holding a single quote"]
+    url = "https://collector.example/x?a=it's&b=2"
+    script = match.group(0) + "\nconsole.log(shellQuote(%r));" % url
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    if result.returncode != 0:
+        return ["the page's shellQuote could not be run: " + result.stderr.strip()]
+    quoted = result.stdout.strip()
+    back = subprocess.run(["sh", "-c", "printf %s " + quoted], capture_output=True, text=True)
+    if back.stdout != url:
+        return ["a URL holding a single quote does not survive the copyable command: %r read "
+                "back as %r" % (url, back.stdout)]
+    return []
 
 
 def main() -> int:
@@ -55,12 +79,33 @@ def main() -> int:
     if 'href="./egress.html"' not in index:
         problems.append("the landing page does not link to egress.html")
 
+    # the line under the verdict is meant to be copied into a terminal: a URL with a quote in
+    # it ended the shell's string, so the quoting is checked by round-tripping it through a shell
+    problems.extend(shell_quote_check(page))
+
+    # the page states what the runtime costs; the measurement is in docs/MEASUREMENTS.md
+    stated = re.search(r"about ([0-9.]+) MB", page)
+    if not stated:
+        problems.append("egress.html no longer states what the Python runtime costs")
+    else:
+        with open(os.path.join(ROOT, "docs", "MEASUREMENTS.md"), encoding="utf-8") as fh:
+            measured = re.search(r"the Python runtime, first click only \| ([0-9,]+) B", fh.read())
+        if not measured:
+            problems.append("docs/MEASUREMENTS.md no longer records the runtime's size")
+        else:
+            want = round(int(measured.group(1).replace(",", "")) / 1e6, 1)
+            if abs(float(stated.group(1)) - want) > 0.05:
+                problems.append("egress.html says the runtime is about %s MB and the measurement "
+                                "is %s MB (%s bytes)"
+                                % (stated.group(1), want, measured.group(1)))
+
     if problems:
         for problem in problems:
             print("FAIL " + problem, file=sys.stderr)
         return 1
     print("ok  egress.html runs vajra/egress.py's evaluate_request and policy_limits, carries "
-          "no copy of the rules, and the landing page links to it")
+          "no copy of the rules, the landing page links to it, its copyable command survives a "
+          "quoted URL, and its stated runtime size matches the measurement")
     return 0
 
 
