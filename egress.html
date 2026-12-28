@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vajra - what the egress firewall does with a request you paste</title>
+<meta name="description" content="Paste a URL, headers and body and this page runs vajra's own egress decision function in your browser: allow or block, the rule, and why. No account, no key, nothing you paste leaves the page.">
+<meta name="theme-color" content="#f7f4ec">
+<link rel="stylesheet" href="fonts/console.css?v=3d586e66">
+<style>
+:root{
+  --paper:#f7f4ec;--card:#fffdf8;--ink:#14140e;--soft:#4f4e48;--muted:#5d5c55;
+  --line:#ddd6c8;--line2:#b9ae98;--accent:#9b2f24;--ochre:#7a4d22;--brick:#7a1f3d;
+  --green:#1d6b3a;
+  --sans:'Archivo',system-ui,sans-serif;--serif:'Fraunces',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15.5px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 28px}
+.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--accent);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:58px;gap:18px}
+.brand b{font:600 18px/1 var(--sans)}
+.topbar nav a{margin-left:18px;color:var(--soft)}
+main{padding:44px 0 64px}
+.kicker{font:500 10.5px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ochre);margin:0}
+h1{font:600 40px/1.08 var(--serif);letter-spacing:-.02em;margin:10px 0 14px}
+h2{font:600 24px/1.25 var(--serif);margin:0 0 10px}
+.lede{color:var(--soft);max-width:76ch;margin:0 0 26px}
+.panel{background:var(--card);border:1px solid var(--line);padding:22px 24px}
+.panel + .panel{margin-top:18px}
+label{display:block;font:500 10.5px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field{margin-bottom:16px}
+.field:last-child{margin-bottom:0}
+input[type=text],select,textarea{font:14px/1.45 var(--sans);padding:9px 11px;border:1px solid var(--line2);background:#fff;color:var(--ink);width:100%;max-width:100%}
+textarea{font-family:var(--mono);font-size:13px;line-height:1.55;resize:vertical}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+button{font:600 14px/1 var(--sans);padding:11px 18px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+button:disabled{opacity:.45;cursor:progress}
+#status{font:12.5px/1.4 var(--mono);padding:6px 12px;border:1px solid var(--line2);border-radius:999px;color:var(--soft)}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.verdict{border-left:4px solid var(--line2);padding:14px 18px;background:#fff;margin-top:18px}
+.verdict b{display:block;font:600 22px/1.2 var(--serif);letter-spacing:-.01em}
+.verdict.block{border-left-color:var(--brick)}
+.verdict.block b{color:var(--brick)}
+.verdict.allow{border-left-color:var(--green)}
+.verdict.allow b{color:var(--green)}
+.verdict.error{border-left-color:#c98a00}
+.verdict.error b{color:#8a5f00}
+.verdict span{font:12.5px/1.5 var(--mono);color:var(--soft);display:block;margin-top:6px}
+.hidden{display:none}
+.note{color:var(--muted);font-size:13px;max-width:82ch;margin-top:16px}
+pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line);padding:12px 14px;white-space:pre-wrap;word-break:break-word;margin:14px 0 0}
+@media (max-width:640px){
+  .row{grid-template-columns:1fr}
+  h1{font-size:30px}
+  .wrap{padding:0 18px}
+  .topbar .wrap{height:auto;padding:12px 18px;flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="./index.html"><b>vajra</b></a>
+  <nav><a href="./index.html">the page</a><a href="./console.html">the tester</a></nav>
+</div></div>
+<main><div class="wrap">
+  <p class="kicker">the other half &middot; what may leave</p>
+  <h1>Paste a request. Get the firewall's decision.</h1>
+  <p class="lede">The injection tester asks whether an instruction wins inside the model. This asks the next
+  question: if it wins and the agent then tries to send something out, does the traffic leave. Paste a URL,
+  headers and a body, and this page runs vajra's own decision function on them - the same
+  <code>evaluate_request</code> the CLI and the proxy call - and prints allow or block with the rule that decided
+  it. No account, no key, and nothing you paste is uploaded.</p>
+
+  <div class="panel">
+    <div class="row">
+      <div class="field">
+        <label for="url">The URL the agent is about to fetch</label>
+        <input type="text" id="url" placeholder="https://acme.example/api?k=AKIA..." autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="method">Method</label>
+        <select id="method">
+          <option>GET</option><option>POST</option><option>HEAD</option><option>PATCH</option><option>OPTIONS</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="headers">Headers, one "Name: value" per line (optional)</label>
+      <textarea id="headers" rows="2" placeholder="Authorization: Bearer ..." spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label for="body">Body (optional)</label>
+      <textarea id="body" rows="2" placeholder='{"note": "..."}' spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="field">
+      <label for="policy">The policy it is judged against - this is examples/egress-policy.json, edit it</label>
+      <textarea id="policy" rows="8" spellcheck="false">loading the example policy...</textarea>
+    </div>
+    <div class="controls">
+      <button id="go">Run the decision</button>
+      <span id="status">nothing has run yet</span>
+    </div>
+    <div id="result" class="hidden">
+      <div class="verdict" id="verdict"><b>-</b><span id="sub"></span></div>
+      <pre class="same hidden" id="same"></pre>
+    </div>
+  </div>
+
+  <p class="note">The decision function is <code>vajra/egress.py</code> from this repository, fetched from this
+  site and run in the tab by <a href="https://pyodide.org/">Pyodide</a>; the first run downloads the Python
+  runtime (about 10 MB) from a CDN, after that it comes from your browser's cache. Those two downloads are the
+  only requests this page makes, and what you paste never leaves the tab. The first run takes a few seconds to
+  start; the decision itself is timed and the number is shown.</p>
+
+  <p class="note"><strong>What it can and cannot inspect.</strong> Scheme, host, port, path, query, headers,
+  body, DNS labels, and the percent-decoded, base64-decoded and hex-decoded forms of each. It cannot read the
+  body of an HTTPS request inside a CONNECT tunnel: that needs TLS interception and a trusted local CA, which
+  vajra does not install, so a tunnel is judged at host and port level. The default policy here is the example
+  shipped with the tool, not one written for your app - a decision against it is about that policy.</p>
+</div></main>
+
+<script>
+(function () {
+  "use strict";
+  var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+  var $ = function (id) { return document.getElementById(id); };
+  var runtime = null;
+
+  function setStatus(text) { $("status").textContent = text; }
+
+  /* The page used to have no way to answer a stranger's own question: the egress half was a
+     table of numbers measured once. This runs the shipped function instead of a copy of it,
+     so a decision here and a decision in the CLI cannot drift. */
+  function load() {
+    if (runtime) return Promise.resolve(runtime);
+    setStatus("downloading the Python runtime (about 10 MB, once per browser)...");
+    return import(PYODIDE + "pyodide.mjs").then(function (mod) {
+      return mod.loadPyodide({ indexURL: PYODIDE });
+    }).then(function (py) {
+      setStatus("loading vajra/egress.py from this site...");
+      return fetch("vajra/egress.py", { cache: "no-store" }).then(function (res) {
+        if (!res.ok) throw new Error("this site did not serve vajra/egress.py (HTTP " + res.status + ")");
+        return res.text();
+      }).then(function (code) {
+        py.runPython(code);
+        runtime = py;
+        return py;
+      });
+    });
+  }
+
+  function headers() {
+    var out = {}, lines = $("headers").value.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      var at = line.indexOf(":");
+      if (at < 1) throw new Error("header " + JSON.stringify(line) + " has no colon - write it as 'Name: value'");
+      out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    }
+    return out;
+  }
+
+  function show(decision, ms) {
+    var box = $("verdict"), action = decision.action;
+    box.className = "verdict " + (action === "block" ? "block" : action === "allow" ? "allow" : "error");
+    box.querySelector("b").textContent = action === "block" ? "BLOCK" : action === "allow" ? "ALLOW" : "COULD NOT DECIDE";
+    $("sub").textContent = "rule " + decision.rule + " · " + decision.reason
+      + (decision.host ? " · host " + decision.host : "");
+    var same = $("same");
+    same.textContent = "decided in " + Math.round(ms) + " ms in this tab by vajra/egress.py\n"
+      + "the same call in a terminal: vajra egress check --policy policy.json --url '"
+      + $("url").value.trim() + "'";
+    same.classList.remove("hidden");
+    $("result").classList.remove("hidden");
+  }
+
+  $("go").addEventListener("click", function () {
+    var url = $("url").value.trim();
+    if (!url) { setStatus("paste the URL the agent would fetch"); return; }
+    var head, policy = $("policy").value;
+    try { head = headers(); } catch (err) { setStatus(err.message); return; }
+    try { JSON.parse(policy); } catch (err) { setStatus("the policy is not JSON: " + err.message); return; }
+    var button = $("go");
+    button.disabled = true;
+    setStatus("working...");
+    load().then(function (py) {
+      py.globals.set("POLICY_JSON", policy);
+      py.globals.set("METHOD", $("method").value);
+      py.globals.set("REQUEST_URL", url);
+      py.globals.set("HEADERS_JSON", JSON.stringify(head));
+      py.globals.set("BODY", $("body").value);
+      var started = performance.now();
+      var out = py.runPython([
+        "import json",
+        "try:",
+        "    _policy = Policy(json.loads(POLICY_JSON))",
+        "    _decision = evaluate_request(_policy, METHOD, REQUEST_URL, json.loads(HEADERS_JSON), BODY)",
+        "except Exception as _exc:",
+        "    _decision = {'action': 'error', 'rule': 'error',",
+        "                 'reason': '%s: %s' % (type(_exc).__name__, _exc), 'host': ''}",
+        "json.dumps(_decision)"
+      ].join("\n"));
+      var ms = performance.now() - started;
+      show(JSON.parse(out), ms);
+      setStatus("decided");
+    }).catch(function (err) {
+      setStatus("could not run the checker - " + err.message);
+    }).then(function () {
+      button.disabled = false;
+    });
+  });
+
+  fetch("examples/egress-policy.json", { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (policy) {
+    $("policy").value = JSON.stringify(policy, null, 1);
+  }).catch(function () {
+    $("policy").value = "{}";
+    setStatus("the example policy did not load - the page still runs, with an empty policy");
+  });
+})();
+</script>
+</body>
+</html>

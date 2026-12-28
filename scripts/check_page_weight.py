@@ -29,7 +29,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["console.html", "index.html"]
+PAGES = ["console.html", "egress.html", "index.html"]
 CONFIG = os.path.join(ROOT, "scripts", "check_page_weight.json")
 
 
