@@ -78,3 +78,34 @@ expect the field filled; then a leak followed by a refusal, expect the block emp
 The lesson both share, and it is the one worth keeping: a page that is right and silent reads
 as a page that is broken, and a page that is right with the wrong evidence under it is worse
 than one that is wrong, because the reader cannot tell which half to trust.
+
+## 2026-12-28, evening: an audit of the egress proxy, and the classes it turned up
+
+The egress proxy had been written and tested but never driven as a client drives it. The
+pass below asked one question of each surface - what does the client see, what does the
+upstream see, what does the log say - and kept finding the same shapes. None of these was
+a crash in the test suite; every one was found by sending a request by hand.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| the forwarded request announced the proxy | `User-Agent: Python-urllib/3.10` added to every request the agent wrote | 76ec09c |
+| the port in a CONNECT authority was ignored | a tunnel to any port on an allowlisted host | b103fa0 |
+| a non-numeric port in a CONNECT | the handler died, the client got a dropped socket | b103fa0 |
+| a URL with a port outside 0-65535 | same, from the CLI and the proxy | bb64aef |
+| a request with no Host | forwarded with no headers at all; the origin refused it | 9ff1a0c |
+| a dead upstream | the log said "allow" and nothing else | 86ff439 |
+| the origin's Server and Date | replaced by the proxy's own | 17699d5 |
+| HEAD, PATCH, OPTIONS | 501 from the handler: never decided, never logged | b881914 |
+| a chunked request body | dropped entirely; the body scan skipped with it | 1aec86d |
+| a declared body over the limit | buffered in full, on the client's word | b36b7f9 |
+| the policy | read once at startup, never again, silently | 63a7566 |
+| an exception in the handler | the client got an empty reply and the log nothing | f394c46 |
+| the split-secret history | one list for the whole server: one client's request decided another's verdict | ecaff43 |
+
+Two more classes came from the same evening's work elsewhere: a regex over the target's
+own answer that backtracked quadratically (a6d2cb5, 9a075f7), and a report writer that
+handed a spreadsheet a live formula (f3adc4e) or wrote a probe title as raw HTML (0eb5d45).
+
+The lesson is the one already in this file, one layer down: the surfaces that lie are the
+ones nobody drives. A test suite that calls the rules directly never sees the header the
+proxy adds, the line the log omits, or the reply the client does not get.
