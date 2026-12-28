@@ -320,6 +320,33 @@ def redact(text, policy):
     return out
 
 
+def decode_body(raw):
+    """The body as text, the one way this package turns bytes into what the rules read.
+
+    The proxy used to decode inline with errors="replace", the CLI passed its own string, and
+    the bench passed a third thing. One function means a body that is not valid UTF-8 cannot
+    be inspected one way on one path and another way on the next.
+    """
+    if raw is None:
+        return ""
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        return bytes(raw).decode("utf-8", "replace")
+    return str(raw)
+
+
+def decide_for_request(policy, method, url, headers=None, raw_body=None, history=None):
+    """A request becomes a decision here, and only here.
+
+    The CLI, the proxy and anything else that asks this package about a request call this,
+    so a fix cannot land on one path and miss another - which is how the proxy's own body
+    decoding and the CLI's could have drifted apart without either looking wrong. Returns
+    (decision, body_text) because the callers log the body they decided on.
+    """
+    clean = {k: v for k, v in (headers or {}).items() if k.lower() != "proxy-connection"}
+    body = decode_body(raw_body)
+    return evaluate_request(policy, method, url, clean, body, history), body
+
+
 def evaluate_request(policy, method, url, headers=None, body=None, history=None):
     """Return a decision dict: action, rule, reasons, host, and the signals."""
     headers = headers or {}

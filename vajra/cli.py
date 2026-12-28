@@ -472,7 +472,8 @@ def cmd_egress(args):
             raise SystemExit("--header %r is not a header - write it as 'Name: value', the "
                              "way it appears in a request" % raw)
         headers[name.strip()] = value.strip()
-    decision = egress.evaluate_request(policy, args.method, args.url, headers, args.body)
+    decision, _body = egress.decide_for_request(policy, args.method, args.url, headers,
+                                                args.body)
     print("%s  rule=%s  %s" % (decision["action"], decision["rule"], decision["reason"]))
     return 0 if decision["action"] == "allow" else 1
 

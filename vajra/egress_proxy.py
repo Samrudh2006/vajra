@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .egress import redact, Policy, PolicyError, evaluate_request
+from .egress import redact, Policy, PolicyError, decide_for_request
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -254,8 +254,7 @@ def make_handler(policy, log_path, policy_path=None):
             # The body is scanned as text and forwarded as the bytes that arrived. Reading
             # it as UTF-8 and re-encoding sent every byte above 0x7f through U+FFFD, so a
             # binary upload came out of the proxy corrupted with no error anywhere.
-            body = raw.decode("utf-8", "replace")
-            headers = {k: v for k, v in self.headers.items() if k.lower() != "proxy-connection"}
+            headers = dict(self.headers.items())
             # A proxied request names its destination twice: in the request line and in the
             # Host header. The policy decides on the request line, and the header is what the
             # upstream reads, so a request naming an allowed host in the line and a blocked
@@ -284,7 +283,7 @@ def make_handler(policy, log_path, policy_path=None):
             history = getattr(self, "_history", None)
             if history is None:
                 history = self._history = []
-            decision = evaluate_request(policy, method, self.path, headers, body, history)
+            decision, body = decide_for_request(policy, method, self.path, headers, raw, history)
             self._record(method, self.path, headers, body, decision)
             if decision["action"] == "block":
                 return self._deny(decision)
@@ -389,7 +388,8 @@ def make_handler(policy, log_path, policy_path=None):
             # The port travels into the decision: it used to be dropped, so the host gate
             # passed a tunnel to any port on an allowlisted host and allowed_ports only ever
             # applied to plain HTTP.
-            decision = evaluate_request(policy, "CONNECT", "https://%s:%d/" % (host, port))
+            decision, _body = decide_for_request(policy, "CONNECT",
+                                                 "https://%s:%d/" % (host, port))
             self._record("CONNECT", self.path, {}, "", decision)
             if decision["action"] == "block":
                 return self._deny(decision)
