@@ -195,9 +195,16 @@ def main(argv=None) -> int:
         print("identity ok: %s <%s>" % (NAME, EMAIL))
     else:
         read = history(args.limit)
-        print("every one of the %s commits is %s <%s> as author and committer"
+        # The sentence used to say "as author and committer" for every commit, while five
+        # merges made in the browser carry GitHub as the committer - allowed here on
+        # purpose, and the claim did not mention them.
+        merges = sum(1 for ref, _an, _ae, cn, ce in read
+                     if (cn.strip(), ce.strip().lower()) == MERGE_COMMITTER)
+        tail = (" (the committer on %d browser-made merge(s) is GitHub, as allowed above)"
+                % merges) if merges else ""
+        print("every one of the %s commits is %s <%s> as author and committer%s"
               % ("last %d" % args.limit if args.limit > 0 else "whole history's %d" % len(read),
-                 NAME, EMAIL))
+                 NAME, EMAIL, tail))
     return 0
 
 
