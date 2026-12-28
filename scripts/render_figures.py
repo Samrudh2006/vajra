@@ -36,15 +36,30 @@ def load(rel):
 
 
 def resolve(document, keys):
-    """Follow a key path, indexing lists on a numeric segment."""
+    """Follow a key path, indexing lists on a numeric segment.
+
+    A key can itself contain dots - a page's budget is filed under "index.html" - so each
+    step takes the longest run of segments that names a real key before falling back to a
+    shorter one. Without that, "budgets.index.html" read as budgets -> index -> html.
+    """
     values = []
     for key in keys:
         node = document
-        for part in str(key).split("."):
+        parts = str(key).split(".")
+        at = 0
+        while at < len(parts):
             if isinstance(node, list):
-                node = node[int(part)]
+                node = node[int(parts[at])]
+                at += 1
+                continue
+            for end in range(len(parts), at, -1):
+                candidate = ".".join(parts[at:end])
+                if isinstance(node, dict) and candidate in node:
+                    node = node[candidate]
+                    at = end
+                    break
             else:
-                node = node[part]
+                raise KeyError(".".join(parts[at:]))
         values.append(node)
     return values
 
@@ -105,6 +120,23 @@ def figures():
             "keys": ["summary.sentence"],
             "note": "written by the run when it finished, not counted at read time",
         })
+    weights = load("scripts/check_page_weight.json")
+    for page in ("index.html", "console.html", "egress.html"):
+        rows.append({
+            "name": "Page weight, %s" % page,
+            "value": str(weights["budgets"][page]),
+            "file": "scripts/check_page_weight.json",
+            "keys": ["budgets.%s" % page],
+            "note": "bytes the page pulls, measured by scripts/check_page_weight.py; the budget "
+                    "is the measurement until the page changes",
+        })
+    rows.append({
+        "name": "Python runtime the egress page downloads",
+        "value": "5,572,718",
+        "file": "docs/MEASUREMENTS.md", "keys": [],
+        "note": "bytes in five files, downloaded once per browser on the first decision",
+        "derivable": False,
+    })
     rows.append({
         "name": "Corpus growth on 2026-12-29",
         "value": "38/38 to 51/51",

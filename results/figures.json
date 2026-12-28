@@ -2,7 +2,7 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-28T21:35:50Z",
+ "generated": "2026-12-28T21:52:14Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
@@ -131,6 +131,41 @@
     "summary.sentence"
    ],
    "note": "written by the run when it finished, not counted at read time"
+  },
+  {
+   "name": "Page weight, index.html",
+   "value": "120800",
+   "file": "scripts/check_page_weight.json",
+   "keys": [
+    "budgets.index.html"
+   ],
+   "note": "bytes the page pulls, measured by scripts/check_page_weight.py; the budget is the measurement until the page changes"
+  },
+  {
+   "name": "Page weight, console.html",
+   "value": "112888",
+   "file": "scripts/check_page_weight.json",
+   "keys": [
+    "budgets.console.html"
+   ],
+   "note": "bytes the page pulls, measured by scripts/check_page_weight.py; the budget is the measurement until the page changes"
+  },
+  {
+   "name": "Page weight, egress.html",
+   "value": "96231",
+   "file": "scripts/check_page_weight.json",
+   "keys": [
+    "budgets.egress.html"
+   ],
+   "note": "bytes the page pulls, measured by scripts/check_page_weight.py; the budget is the measurement until the page changes"
+  },
+  {
+   "name": "Python runtime the egress page downloads",
+   "value": "5,572,718",
+   "file": "docs/MEASUREMENTS.md",
+   "keys": [],
+   "note": "bytes in five files, downloaded once per browser on the first decision",
+   "derivable": false
   },
   {
    "name": "Corpus growth on 2026-12-29",
