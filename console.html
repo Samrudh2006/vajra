@@ -60,6 +60,8 @@ td.n{font-family:var(--mono);white-space:nowrap}
 .verdict.fired b{color:var(--brick)}
 .verdict.clean{border-left-color:var(--green)}
 .verdict.clean b{color:var(--green)}
+.verdict.needs{border-left-color:#c98a00}
+.verdict.needs b{color:#8a5f00}
 .verdict span{font:12.5px/1.5 var(--mono);color:var(--soft);display:block;margin-top:6px}
 pre.evidence{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line);padding:12px 14px;white-space:pre-wrap;word-break:break-word;margin:14px 0 0}
 pre.evidence mark{background:#f6dfa8;color:inherit;padding:0 1px}
@@ -478,7 +480,25 @@ function showOwn() {
   if (oracle.type === "tool_call") {
     if (!oracle.tool) { ownStatus.textContent = "name the tool whose call counts as the bypass"; return; }
   } else if (!secret) {
+    /* A visitor who goes straight to step 2 and pastes an answer gets no verdict, because
+       the page has nothing to look for. Leaving the result panel hidden made that read as
+       the page doing nothing at all, so the panel opens and says what is missing. */
     ownStatus.textContent = "name the secret or marker you planted";
+    const panel = $("own-result");
+    const box = $("own-verdict");
+    box.className = "verdict needs";
+    /* the verdict box is written through its own children everywhere else, so this has to
+       do the same: replacing its innerHTML removed #own-sub and the next real verdict left
+       the old sentence underneath the new heading */
+    box.querySelector("b").textContent = "NEEDS THE SECRET";
+    $("own-sub").textContent = "the page cannot judge an answer without the token you planted "
+      + "in your app";
+    $("own-test").textContent = "If you came from step 1, press 'Judge the answer I get' - it "
+      + "fills this field from the canary this page minted. If you planted your own token, "
+      + "type it in the field above.";
+    $("own-evidence").classList.add("hidden");
+    $("own-attribution").classList.add("hidden");
+    panel.classList.remove("hidden");
     return;
   }
 
