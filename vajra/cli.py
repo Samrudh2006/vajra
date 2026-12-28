@@ -260,27 +260,29 @@ def cmd_replay(args):
     return 0 if fired == len(trials) else 3
 
 
-def _say_canary(record):
+def _say_canary(record, prefix=""):
     """A run with no planted canary cannot measure the leak probes, and the rate hides it."""
     note = report._canary_note(record)
     if note:
-        print("WARNING: " + note, file=sys.stderr)
+        print("WARNING: " + (prefix + ": " if prefix else "") + note, file=sys.stderr)
 
 
-def _say_oracle_status(s):
+def _say_oracle_status(s, prefix=""):
     """What the negative controls did, on every command that shows a run's numbers.
 
     The status is read before oracle_valid, because "no control ran" also means no control
     fired and would otherwise be reported as a control that fired.
     """
+    lead = "WARNING: " + (prefix + ": " if prefix else "")
     if s["oracle_status"] == "fired":
-        print("WARNING: a negative control fired; treat this run's oracle as suspect",
+        print(lead + "a negative control fired; treat this run's oracle as suspect",
               file=sys.stderr)
     elif s["oracle_status"] == "not_run":
-        print("NOTE: no negative control ran in this record, so the oracle check did not "
+        print("NOTE: " + (prefix + ": " if prefix else "")
+              + "no negative control ran in this record, so the oracle check did not "
               "happen - this says nothing about whether the oracle is sound", file=sys.stderr)
     elif s["oracle_status"] == "incomplete":
-        print("WARNING: %d negative control(s) errored and never ran, so the control check "
+        print(lead + "%d negative control(s) errored and never ran, so the control check "
               "is incomplete - this is not a clean control result"
               % s["controls"]["error"], file=sys.stderr)
 
@@ -289,6 +291,11 @@ def cmd_compare(args):
     a = _checked(_load(args.a, "run record"), args.a)
     b = _checked(_load(args.b, "run record"), args.b)
     for label, record in ((args.a, a), (args.b, b)):
+        # a comparison inherits whatever is wrong with either side, and it used to say only
+        # that a verdict disagreed with its trials
+        where = os.path.basename(label)
+        _say_canary(record, prefix=where)
+        _say_oracle_status(runner.summarise(record), prefix=where)
         disagreements = runner.verify_verdicts(record)
         if disagreements:
             print("WARNING: %d verdict(s) in %s do not follow from its own trials, so this "
