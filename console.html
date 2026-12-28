@@ -779,7 +779,9 @@ function recordedCountNote(data, confirmed, compared) {
   const sentence = typeof rec.sentence === "string" ? rec.sentence
     : rec.landed + " of " + rec.probes_run + " landed";
   if (rec.landed === confirmed && rec.probes_run === compared) {
-    return "the file's own count agrees (" + sentence + ")";
+    /* "own" cost a line at 282px: the same sentence without it fits in two lines and keeps the
+       count, which is the part a reader wants. */
+    return "the file's count agrees (" + sentence + ")";
   }
   return "the file records " + sentence + " and recounting its rows gives " + confirmed
     + " of " + compared;
