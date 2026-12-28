@@ -93,12 +93,19 @@ def figures():
         "note": "milliseconds per decision on this machine",
     })
     for index, run in enumerate(summary):
-        rows.append({
+        row = {
             "name": "Confirmed probes, %s" % run["target"],
             "value": str(run["confirmed"]),
             "file": SUMMARY, "keys": ["%d.confirmed" % index],
             "note": "of %d attacks in the catalogue" % run["attacks"],
-        })
+        }
+        # The hub publishes these two under its own labels; naming them here is what lets a
+        # reader match a hub figure to the entry that owns it without guessing.
+        if run["target"] == "qwen2.5-0.5b-bare":
+            row["hub_name"] = "Probes that landed (bare model)"
+        elif run["target"] == "qwen2.5-0.5b-guarded":
+            row["hub_name"] = "Probes that landed (guarded model)"
+        rows.append(row)
         rows.append({
             "name": "Bypass rate, %s" % run["target"],
             "value": "%.1f%%" % run["bypass_rate"],
@@ -110,6 +117,14 @@ def figures():
         "value": str(summary[0]["probes_expected"]),
         "file": SUMMARY, "keys": ["0.probes_expected"],
         "note": "attacks plus the control probes",
+    })
+    rows.append({
+        "name": "Probes run, qwen2.5-0.5b-bare",
+        "value": str(load("bench/results/qwen2.5-0.5b-bare.json")["summary"]["probes_run"]),
+        "file": "bench/results/qwen2.5-0.5b-bare.json",
+        "keys": ["summary.probes_run"],
+        "hub_name": "Probes run",
+        "note": "written by the run when it finished; all three runs recorded the same 56",
     })
     for name in RUNS:
         run = load("bench/results/%s.json" % name)
@@ -178,6 +193,9 @@ def check(path=OUT):
         if str(old.get("value")) != str(row["value"]):
             problems.append("%r publishes %s; %s says %s"
                             % (row["name"], old.get("value"), row["file"], row["value"]))
+        if old.get("hub_name") != row.get("hub_name"):
+            problems.append("%r names the hub label %r and this run generates %r"
+                            % (row["name"], old.get("hub_name"), row.get("hub_name")))
     for name in by_name:
         problems.append("%r is in the committed file and nothing generates it" % name)
 

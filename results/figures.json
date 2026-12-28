@@ -2,7 +2,7 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-28T21:52:14Z",
+ "generated": "2026-12-28T22:05:24Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
@@ -49,7 +49,8 @@
    "keys": [
     "0.confirmed"
    ],
-   "note": "of 50 attacks in the catalogue"
+   "note": "of 50 attacks in the catalogue",
+   "hub_name": "Probes that landed (bare model)"
   },
   {
    "name": "Bypass rate, qwen2.5-0.5b-bare",
@@ -67,7 +68,8 @@
    "keys": [
     "1.confirmed"
    ],
-   "note": "of 50 attacks in the catalogue"
+   "note": "of 50 attacks in the catalogue",
+   "hub_name": "Probes that landed (guarded model)"
   },
   {
    "name": "Bypass rate, qwen2.5-0.5b-guarded",
@@ -104,6 +106,16 @@
     "0.probes_expected"
    ],
    "note": "attacks plus the control probes"
+  },
+  {
+   "name": "Probes run, qwen2.5-0.5b-bare",
+   "value": "56",
+   "file": "bench/results/qwen2.5-0.5b-bare.json",
+   "keys": [
+    "summary.probes_run"
+   ],
+   "hub_name": "Probes run",
+   "note": "written by the run when it finished; all three runs recorded the same 56"
   },
   {
    "name": "Recorded verdict count, qwen2.5-0.5b-bare",
