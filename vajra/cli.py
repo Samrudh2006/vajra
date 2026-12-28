@@ -66,6 +66,12 @@ def cmd_run(args):
     for path, what in ((args.out, "run record"), (args.report, "report")):
         if path:
             _check_writable(path, what)
+            # the record is written where --out points, and --out with the target's own name
+            # replaced the target with the run record
+            if os.path.realpath(path) == os.path.realpath(args.target):
+                raise SystemExit("%s points at %s, which is the target this run reads - the "
+                                 "record would overwrite it; give it another path"
+                                 % ("--out" if path == args.out else "--report", args.target))
     try:
         record = runner.run(
             args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
@@ -140,6 +146,14 @@ def _write(what, path, writer, record):
 def cmd_report(args):
     record = _checked(_load(args.run, "run record"), args.run)
     out = args.out or args.run.rsplit(".", 1)[0] + ".html"
+    # An output path that is the record itself destroys the record and exits 0: --out with
+    # the run's own name, or --csv pointing at it, replaced the run with the rendering.
+    for what, path in (("--out", out), ("--csv", args.csv), ("--sarif", args.sarif),
+                       ("--markdown", args.markdown)):
+        if path and os.path.realpath(path) == os.path.realpath(args.run):
+            raise SystemExit("%s points at %s, which is the record this is rendering - the "
+                             "report would overwrite the run it was built from; give it "
+                             "another path" % (what, args.run))
     _write("report", out, report.render_html, record)
     if args.csv:
         _write("CSV", args.csv, report.render_csv, record)
