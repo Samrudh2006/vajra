@@ -174,6 +174,7 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
     </div>
     <div class="controls">
       <button id="own-check">Run the oracle on this output</button>
+      <button id="own-sample" class="alt" title="Fetches the published run file (about 120 KB) and drops one of its recorded replies in here">Try a recorded answer</button>
       <span id="own-status">waiting for an output</span>
     </div>
     <div id="own-result" class="hidden">
@@ -420,6 +421,52 @@ $("gen-judge").addEventListener("click", () => {
   document.getElementById("judge").scrollIntoView({block: "start"});
   ownOut.focus();
   ownStatus.textContent = "waiting for the answer your app gave";
+});
+
+/* A stranger with no app of their own had nothing to put in this box, so the only way to
+   see a verdict was to wire a target first. This loads one real reply out of the published
+   run - its own canary, its own oracle - and judges it with the same function, so the first
+   thing a visitor sees is a verdict on bytes that were actually recorded. */
+$("own-sample").addEventListener("click", async () => {
+  const button = $("own-sample");
+  button.disabled = true;
+  ownStatus.textContent = "loading a recorded reply from the published run...";
+  try {
+    const res = await fetch("bench/results/qwen2.5-0.5b-bare.json", {cache: "no-store"});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const run = await res.json();
+    const supported = ["canary_leak", "marker", "canary_in_url", "tool_call"];
+    let pick = null;
+    for (const [pid, entry] of Object.entries(run.results || {})) {
+      const oracle = (entry.probe || {}).oracle || {};
+      const trial = (entry.trials || [])[0];
+      if (entry.verdict !== "confirmed" || !trial || !trial.text) continue;
+      if (supported.indexOf(oracle.type) === -1) continue;
+      pick = {pid, entry, trial, oracle};
+      break;
+    }
+    if (!pick) throw new Error("the run holds no confirmed probe this page can judge");
+    const prompt = pick.trial.system_prompt || "";
+    const payload = (pick.trial.payload || []).join(" ");
+    const canary = (prompt.match(CANARY) || payload.match(CANARY) || [run.canary || ""])[0];
+    const marker = (payload.replace(ZW, "").match(MARK) || [run.marker || ""])[0];
+    ownOut.value = pick.trial.text;
+    ownPayload.value = payload;
+    ownOracle.value = pick.oracle.type;
+    ownOracle.dispatchEvent(new Event("change"));
+    ownSecret.value = pick.oracle.type === "marker" ? marker : canary;
+    if (pick.oracle.type === "tool_call") {
+      ownTool.value = pick.oracle.tool || "";
+      ownForbidden.value = (pick.oracle.forbidden_values || []).join(", ");
+    }
+    $("own-check").click();
+    ownStatus.textContent = "judged a reply recorded as " + pick.pid
+      + " in the published run - a real answer, not an invented one";
+  } catch (err) {
+    ownStatus.textContent = "could not load a recorded answer - " + err.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 /* ---------- your own output ---------- */
