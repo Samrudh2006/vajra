@@ -193,8 +193,8 @@ of the repository.
 | metric | value |
 | --- | --- |
 | deliberate exfiltration attempts blocked | **38/38** |
-| legitimate calls wrongly blocked | **0/40** |
-| decision latency | p50 0.089 ms, max 0.521 ms |
+| legitimate calls wrongly blocked | **0/41** |
+| decision latency | p50 0.088 ms, max 0.510 ms |
 
 31 of the 38 were decided by a content rule and 7 by the destination gate: every case
 but the destination ones is sent to a host the policy allows, so a content rule is what

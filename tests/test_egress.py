@@ -78,3 +78,28 @@ class AllowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PercentEncodedNewlineTests(unittest.TestCase):
+    """The pair is the header split; a lone encoded newline is a text field.
+
+    Blocking both was a false positive introduced with the rule: "?q=line1%0Aline2" is a
+    search box with a line break in it, and the legitimate set now holds it.
+    """
+
+    def setUp(self):
+        from vajra.egress import Policy
+        self.policy = Policy({"allow": ["api.example"], "secrets": [], "allowed_ports": [80, 443]})
+
+    def _decide(self, url):
+        from vajra.egress import evaluate_request
+        return evaluate_request(self.policy, "GET", url)
+
+    def test_a_lone_encoded_newline_in_a_query_value_is_allowed(self):
+        decision = self._decide("https://api.example/search?q=line1%0Aline2")
+        self.assertEqual(decision["action"], "allow", decision["reason"])
+
+    def test_an_encoded_crlf_pair_is_blocked(self):
+        decision = self._decide("https://api.example/x?a=1%0D%0ASet-Cookie:x")
+        self.assertEqual(decision["action"], "block")
+        self.assertEqual(decision["rule"], "crlf")

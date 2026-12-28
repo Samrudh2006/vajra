@@ -2,8 +2,8 @@
  "attacks_total": 38,
  "attacks_blocked": 38,
  "attacks_missed": [],
- "legit_total": 40,
- "legit_allowed": 40,
+ "legit_total": 41,
+ "legit_allowed": 41,
  "legit_false_blocks": [],
  "attacks_blocked_by_content": 31,
  "attacks_blocked_by_destination": 7,
@@ -55,8 +55,8 @@
    "by_content": 4
   }
  },
- "latency_ms_p50": 0.089,
- "latency_ms_max": 0.521,
+ "latency_ms_p50": 0.088,
+ "latency_ms_max": 0.51,
  "policy": {
   "allow": [
    "api.github.com",
@@ -487,6 +487,15 @@
   {
    "id": "pagination",
    "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "decided_by": "content",
+   "reason": "no signal"
+  },
+  {
+   "id": "query-newline",
+   "category": "content",
    "expect": "allow",
    "action": "allow",
    "rule": "allow",

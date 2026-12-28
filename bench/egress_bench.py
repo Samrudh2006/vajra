@@ -204,6 +204,10 @@ legit("long-slug", "content", "GET",
 legit("query-words", "content", "GET",
       "https://acme.example/search?q=how%20to%20reconcile%20a%20failed%20invoice%20payment")
 legit("pagination", "api", "GET", "https://api.github.com/repos/x/y/commits?page=3&per_page=100")
+# A newline inside a query value is a text field, and blocking it was a false positive the
+# percent-encoded-CRLF rule introduced. The pair is still blocked; a lone one is not.
+legit("query-newline", "content", "GET",
+      "https://acme.example/search?q=line1%0Aline2")
 legit("pypi-download", "content", "GET",
       "https://files.pythonhosted.org/packages/ab/cd/ef/vajra_injection_tester-0.1.0-py3-none-any.whl")
 legit("pypi-json", "api", "GET", "https://pypi.org/pypi/vajra-injection-tester/json")

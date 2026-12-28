@@ -308,9 +308,11 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
         return _block("url_length", "url longer than %d characters" % policy.max_url_length, host)
     if "\r" in url or "\n" in url:
         return _block("crlf", "CRLF in url", host)
-    # A newline in a request target reaches the next parser percent-encoded; it is the
-    # same split, and the literal check above never sees it.
-    if re.search(r"%0[da]", url, re.IGNORECASE):
+    # A newline in a request target reaches the next parser percent-encoded; the pair is
+    # the header split, and the literal check above never sees it. A lone encoded newline
+    # is left alone: "?q=line1%0Aline2" is a text field, not a smuggling attempt, and
+    # blocking it was a false positive this rule introduced.
+    if re.search(r"%0d%0a|%0a%0d", url, re.IGNORECASE):
         return _block("crlf", "percent-encoded CRLF in url", host)
     if policy.block_metadata and host.lower() in METADATA_HOSTS:
         return _block("cloud_metadata", "cloud metadata endpoint %s" % host, host)

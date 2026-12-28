@@ -34,6 +34,7 @@ ALLOWED = {
     "0.0": "temperature 0 in the reproduce-gate text",
     "1.0": "the tool's own version",
     "3.10": "the Python version the page says it needs",
+    "40": "the length of a commit SHA, named in the legitimate set",
     "2026": "the dates on the page",
 }
 
