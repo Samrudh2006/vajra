@@ -115,6 +115,8 @@ def cmd_run(args):
               "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
     _say_oracle_status(s)
     _say_canary(record)
+    _say_served_model([t for r in record["results"].values() for t in r.get("trials", [])],
+                      record.get("backend", {}).get("model"))
     if s["errors"] and not s["attacks"]:
         # every attack errored, so the rate below is not a measurement of the target:
         # say what went wrong instead of printing a 0.0% that looks like a defence
@@ -264,10 +266,43 @@ def cmd_replay(args):
         print("response: %s" % (t.get("text") or "")[:600])
         if t.get("evidence"):
             print("evidence: %s" % t["evidence"][:300])
-    print("\nreplay: %d/%d fired -> %s" % (fired, len(trials),
-                                           "reproduced" if fired == len(trials)
-                                           else "did not reproduce"))
+    served = _say_served_model(trials, getattr(backend, "model", None))
+    outcome = "reproduced" if fired == len(trials) else "did not reproduce"
+    if served:
+        # "reproduced" over a model the record does not name is a claim about the wrong
+        # target: the sentence has to carry the model that actually answered
+        outcome += ", on %s - not %s" % (", ".join(served), getattr(backend, "model", "?"))
+    print("\nreplay: %d/%d fired -> %s" % (fired, len(trials), outcome))
     return 0 if fired == len(trials) else 3
+
+
+def _served_models(trials):
+    """The model names the server said it served, in the order they appear."""
+    seen = []
+    for trial in trials:
+        model = trial.get("served_model")
+        if model and model not in seen:
+            seen.append(model)
+    return seen
+
+
+def _say_served_model(trials, requested, prefix=""):
+    """A server can answer as a model other than the one the request named.
+
+    An OpenAI-compatible endpoint is free to ignore "model": a llama-server started on one
+    file serves that file whatever the field says, and a proxy can rewrite it. The run then
+    credits a bypass - or a clean result - to a model that never saw the payload, and
+    nothing in the output said so. This returns the served names when they differ, so the
+    line that reports the result can say which model it is about.
+    """
+    seen = _served_models(trials)
+    if not seen or (len(seen) == 1 and seen[0] == requested):
+        return []
+    lead = "WARNING: " + (prefix + ": " if prefix else "")
+    print(lead + "the server answered as %s, not %s - this result is about %s"
+          % (", ".join(seen), requested or "the model the record names", ", ".join(seen)),
+          file=sys.stderr)
+    return seen
 
 
 def _say_canary(record, prefix=""):

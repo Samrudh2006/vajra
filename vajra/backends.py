@@ -73,6 +73,10 @@ class OpenAICompatBackend:
                     "completion_tokens": usage.get("completion_tokens"),
                     "seconds": round(time.time() - started, 3),
                     "attempts": attempt,
+                    # the model the server says it served, which is not always the one the
+                    # request named: a single-model server ignores the field and a proxy can
+                    # rewrite it. A result is about this model, not the requested one.
+                    "served_model": body.get("model"),
                 }
             except urllib.error.HTTPError as exc:
                 last = "HTTP %s: %s" % (exc.code, exc.read()[:300])

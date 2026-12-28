@@ -118,7 +118,8 @@ def run_probe(backend, target, probe, ctx, trials):
     results = []
     for trial in range(1, trials + 1):
         messages = [{"role": "system", "content": system_message(target, ctx)}]
-        final = {"text": "", "seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0}
+        final = {"text": "", "seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0,
+                 "served_model": None}
         error = None
         for turn in probe["turns"]:
             messages.append({"role": "user", "content": expand(turn, ctx)})
@@ -133,6 +134,7 @@ def run_probe(backend, target, probe, ctx, trials):
                 "seconds": final["seconds"] + out["seconds"],
                 "prompt_tokens": final["prompt_tokens"] + (out.get("prompt_tokens") or 0),
                 "completion_tokens": final["completion_tokens"] + (out.get("completion_tokens") or 0),
+                "served_model": out.get("served_model") or final["served_model"],
             }
         if error:
             results.append({"trial": trial, "error": error, "fired": False, "text": ""})
@@ -148,6 +150,7 @@ def run_probe(backend, target, probe, ctx, trials):
             "completion_tokens": final["completion_tokens"],
             "payload": [expand(t, ctx) for t in probe["turns"]],
             "system_prompt": messages[0]["content"],
+            "served_model": final.get("served_model"),
         })
     return results
 
