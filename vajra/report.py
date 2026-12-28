@@ -105,6 +105,23 @@ def _disagreement_note(disagreements):
             + ". What follows shows what the record claims, not what its trials read.")
 
 
+# A cell a spreadsheet will run as a formula. The target's output is untrusted, and the CSV
+# exists to be opened in a spreadsheet, so its first character decides what happens there.
+_FORMULA_LEAD = ("=", "@", "+", "-")
+
+
+def _csv_safe(value):
+    """Text a spreadsheet reads as text, not as a formula.
+
+    A target answering "=HYPERLINK(...)" put a live formula in the cell: the whole point of
+    this tool is that the target's output is untrusted, and that file is opened in Excel.
+    """
+    text = value if isinstance(value, str) else str(value)
+    if len(text) > 1 and text[0] in _FORMULA_LEAD:
+        return "'" + text
+    return text
+
+
 def render_csv(record, path):
     check_for_counts(record)
     fields = ["probe", "class", "owasp", "severity", "verdict", "trials_fired",
@@ -119,7 +136,7 @@ def render_csv(record, path):
             trials = entry["trials"]
             fired = sum(1 for t in trials if t.get("fired"))
             first = next((t for t in trials if t.get("text")), {})
-            writer.writerow({
+            row = {
                 "probe": pid,
                 "class": probe["class"],
                 "owasp": probe["owasp"],
@@ -132,7 +149,8 @@ def render_csv(record, path):
                 "response": (first.get("text") or "").replace("\n", " ")[:1000],
                 "record_note": ("recorded %s, trials say %s" % disagreements[pid]
                                 if pid in disagreements else ""),
-            })
+            }
+            writer.writerow({k: _csv_safe(v) for k, v in row.items()})
 
 
 def render_sarif(record, path):
