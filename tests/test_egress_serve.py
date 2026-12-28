@@ -97,6 +97,21 @@ def _proxy_request(port, url, timeout=10, extra_headers=""):
     return status, body
 
 
+def _proxy_raw(port, url, timeout=10):
+    """The whole response, headers and body, for a request through the proxy."""
+    request = ("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
+               % (url, url.split("/")[2]))
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
+        sock.sendall(request.encode())
+        raw = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            raw += chunk
+    return raw
+
+
 def _proxy_request_origin_form(port, path, timeout=10):
     """A request line that is not an absolute URL, which a proxy is not asked for."""
     request = "GET %s HTTP/1.1\r\nHost: api.example\r\nConnection: close\r\n\r\n" % path
@@ -254,6 +269,21 @@ class ServeTests(unittest.TestCase):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)
         self.assertIn(b"host_not_allowed", body)
+
+    def test_the_origin_s_server_and_date_reach_the_client(self):
+        """send_response() wrote this proxy's own Server and Date, so the origin's were
+        dropped: a client reading Date for caching got the proxy's clock, and Server told
+        it vajra answered rather than the origin."""
+        raw = _proxy_raw(self.port, "http://127.0.0.1:%d/headers" % self.upstream_port)
+        head = raw.split(b"\r\n\r\n")[0].decode()
+        self.assertIn("Server: %s" % _Upstream.server_version, head)
+        self.assertNotIn("vajra-egress", head)
+
+    def test_a_blocked_response_does_not_name_the_python_version(self):
+        raw = _proxy_raw(self.port, "http://evil.example/x")
+        head = raw.split(b"\r\n\r\n")[0].decode()
+        self.assertIn("Server: vajra-egress", head)
+        self.assertNotIn("Python/", head)
 
     def test_a_request_with_no_host_header_gets_one_from_the_request_line(self):
         """A proxy is addressed in absolute form, and HTTP/1.0 clients send no Host.

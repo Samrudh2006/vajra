@@ -39,9 +39,7 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 # Hop-by-hop headers belong to one connection, and the length is recomputed for the copy.
 _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
-        "proxy-connection",
-        # the server writes its own, and two of each is a broken response
-        "server", "date")
+        "proxy-connection")
 
 
 def make_handler(policy, log_path):
@@ -50,6 +48,11 @@ def make_handler(policy, log_path):
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         server_version = "vajra-egress"
+        # the default appends the interpreter version to every response
+        sys_version = ""
+
+        def version_string(self):
+            return self.server_version
 
         def log_message(self, fmt, *args):
             pass
@@ -154,7 +157,11 @@ def make_handler(policy, log_path):
                     data = resp.read()
                     # a 3xx, 4xx or 5xx is the upstream's answer, not this proxy's failure:
                     # forward its status, its headers and its body as they are
-                    self.send_response(resp.status)
+                    # send_response() would add this proxy's own Server and Date, so the
+                    # origin's were dropped and a client reading Date for caching, or
+                    # Server for what answered it, got the proxy's answer instead. The
+                    # status line goes out bare and the origin's headers travel through.
+                    self.send_response_only(resp.status)
                     for name, value in resp.getheaders():
                         if name.lower() in _HOP:
                             continue
