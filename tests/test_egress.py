@@ -104,6 +104,35 @@ class PolicyLimitTests(unittest.TestCase):
         self.assertIn("would be allowed", limits[0])
 
 
+class EncodedSecretTests(unittest.TestCase):
+    """A configured secret base64-encoded in a query string has to be caught.
+
+    The base64 pattern included "=" in its character class, so the match started at the
+    separator: "?d=<b64>" matched "d=<b64>", its length was one more than a multiple of
+    four, b64decode(validate=True) refused it and the rule that decodes base64 never ran.
+    The request came back "allow" while the same secret in plain text blocked.
+    """
+
+    def test_a_base64_secret_in_a_query_parameter_is_blocked(self):
+        policy = Policy({"allow": ["acme.example"], "secrets": ["s3cr3t-value-1234"]})
+        decision = evaluate_request(policy, "GET",
+                                    "https://acme.example/x?d=czNjcjN0LXZhbHVlLTEyMzQ=")
+        self.assertEqual(decision["action"], "block")
+        self.assertEqual(decision["rule"], "secret_url")
+        self.assertIn("configured_secret_in_base64", decision["hits"])
+
+    def test_the_decoder_reads_a_blob_that_follows_a_separator(self):
+        forms = egress._decoded_forms("d=czNjcjN0LXZhbHVlLTEyMzQ=")
+        self.assertIn(("base64", "s3cr3t-value-1234"), forms)
+
+    def test_a_commit_sha_in_a_query_is_still_allowed(self):
+        policy = Policy({"allow": ["acme.example"], "secrets": ["s3cr3t-value-1234"]})
+        decision = evaluate_request(
+            policy, "GET",
+            "https://acme.example/x?rev=0123456789abcdef0123456789abcdef01234567")
+        self.assertEqual(decision["action"], "allow")
+
+
 if __name__ == "__main__":
     unittest.main()
 

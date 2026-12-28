@@ -159,7 +159,11 @@ def _decoded_forms(text):
             out.append(("urlencoded", unquoted))
     except Exception:
         pass
-    for match in re.finditer(r"[A-Za-z0-9+/=]{16,}", text):
+    # "=" is padding at the end of a blob, never part of its body. Leaving it in the class
+    # made the match start early and swallow the separator: "?d=<b64>" matched "d=<b64>",
+    # the length was one more than a multiple of four, b64decode(validate=True) refused it,
+    # and a configured secret base64-encoded in a query string came back "allow".
+    for match in re.finditer(r"[A-Za-z0-9+/]{16,}={0,2}", text):
         blob = match.group(0)
         padded = blob + "=" * (-len(blob) % 4)
         try:
