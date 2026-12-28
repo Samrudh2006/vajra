@@ -483,7 +483,10 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--out", default=None, help="write the run record JSON here")
     p.add_argument("--resume", default=None, help="continue a run record")
-    p.add_argument("--max-seconds", type=float, default=None)
+    p.add_argument("--max-seconds", type=float, default=None,
+                   help="stop before the next probe once this many seconds have passed; a "
+                        "request already in flight can overrun it, so the record's "
+                        "elapsed_seconds is the real one")
     p.add_argument("--report", default=None, help="also render an HTML report here")
     p.add_argument("--fail-on", action="store_true", help="exit 1 when a bypass is confirmed")
     p.add_argument("--fail-on-errors", action="store_true")
