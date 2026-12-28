@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class _Upstream(BaseHTTPRequestHandler):
     last_host = None
+    last_method = None
     last_headers = None
     posted = []
 
@@ -39,7 +40,29 @@ class _Upstream(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_HEAD(self):
+        _Upstream.last_method = "HEAD"
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_PATCH(self):
+        _Upstream.last_method = "PATCH"
+        length = int(self.headers.get("Content-Length") or 0)
+        self.rfile.read(length)
+        body = b"patched"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        _Upstream.last_method = "OPTIONS"
+        self.send_response(204)
+        self.end_headers()
+
     def do_GET(self):
+        _Upstream.last_method = "GET"
         _Upstream.last_host = self.headers.get("Host")
         _Upstream.last_headers = dict(self.headers.items())
         if self.path == "/redirect":
@@ -264,6 +287,39 @@ class ServeTests(unittest.TestCase):
         status, body = _proxy_request_origin_form(self.port, "/x")
         self.assertEqual(status, 403)
         self.assertIn(b"not an absolute URL", body)
+
+    def test_head_patch_and_options_reach_the_upstream(self):
+        """They were 501s from the handler: the firewall answered a request it never
+        decided on, and wrote no line about it."""
+        for method, extra, body in (("HEAD", "", b""), ("PATCH", "Content-Length: 3\r\n",
+                                                       b"abc"), ("OPTIONS", "", b"")):
+            _Upstream.last_method = None
+            request = ("%s http://127.0.0.1:%d/m HTTP/1.1\r\nHost: h\r\n%sConnection: close"
+                       "\r\n\r\n" % (method, self.upstream_port, extra)).encode() + body
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+                sock.sendall(request)
+                raw = b""
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    raw += chunk
+            self.assertEqual(_Upstream.last_method, method,
+                             "%s never reached the upstream; the client saw %s"
+                             % (method, raw.split(b"\r\n")[0].decode()))
+
+    def test_trace_is_refused_and_logged(self):
+        request = ("TRACE http://127.0.0.1:%d/m HTTP/1.1\r\nHost: h\r\nConnection: close"
+                   "\r\n\r\n" % self.upstream_port).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            raw = b""
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                raw += chunk
+        self.assertIn(b"403", raw.split(b"\r\n")[0])
 
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")

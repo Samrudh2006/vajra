@@ -193,6 +193,23 @@ def make_handler(policy, log_path):
         def do_DELETE(self):
             self._handle("DELETE")
 
+        def do_HEAD(self):
+            self._handle("HEAD")
+
+        def do_PATCH(self):
+            self._handle("PATCH")
+
+        def do_OPTIONS(self):
+            self._handle("OPTIONS")
+
+        def do_TRACE(self):
+            # TRACE echoes the request back, which is the cross-site tracing vector, and
+            # every request this proxy sees has a decision. It gets one, and a log line.
+            decision = {"action": "block", "rule": "method", "host": "",
+                        "reason": "TRACE is refused: it echoes the request back"}
+            self._record("TRACE", self.path, {}, "", decision)
+            return self._deny(decision)
+
         def do_CONNECT(self):
             host, _, port_text = self.path.partition(":")
             host = (host or "").lower()
