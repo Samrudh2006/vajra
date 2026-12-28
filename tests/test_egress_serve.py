@@ -321,6 +321,50 @@ class ServeTests(unittest.TestCase):
                 raw += chunk
         self.assertIn(b"403", raw.split(b"\r\n")[0])
 
+    def test_a_chunked_body_reaches_the_upstream(self):
+        """It used to arrive as no body at all: Content-Length is absent, so the proxy read
+        nothing and forwarded an empty POST while telling the client 200."""
+        _Upstream.posted.clear()
+        body = b"hello chunked world"
+        request = ("POST http://127.0.0.1:%d/up HTTP/1.1\r\nHost: h\r\n"
+                   "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                   % self.upstream_port).encode()
+        request += b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            while sock.recv(4096):
+                pass
+        self.assertEqual(_Upstream.posted, [body],
+                         "the upstream did not receive the chunked body")
+
+    def test_a_secret_in_a_chunked_body_is_blocked(self):
+        """The body scanner never saw a chunked body, so the scan was skipped entirely."""
+        secret = "Zx8Qm2Lp9Rt4Vn7Ws1Yb6Kd3Hf5Jg0Nc"
+        policy_path = os.path.join(self.tmp.name, "chunked.json")
+        with open(policy_path, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["127.0.0.1"], "block_ip_literals": False,
+                       "allowed_ports": [80, 443, self.upstream_port],
+                       "secrets": [secret]}, fh)
+        log_path = os.path.join(self.tmp.name, "chunked.log")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy_path,
+             "--port", "0", "--log", log_path],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            body = ("k=" + secret).encode()
+            request = ("POST http://127.0.0.1:%d/up HTTP/1.1\r\nHost: h\r\n"
+                       "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                       % self.upstream_port).encode()
+            request += b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body)
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(request)
+                first = sock.recv(200)
+            self.assertIn(b"403", first.split(b"\r\n")[0])
+        finally:
+            proc.kill()
+            proc.wait(timeout=10)
+
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)

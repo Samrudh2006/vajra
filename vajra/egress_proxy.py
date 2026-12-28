@@ -38,6 +38,10 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 # Hop-by-hop headers belong to one connection, and the length is recomputed for the copy.
+# A request body larger than this is refused rather than buffered: the proxy reads the
+# whole body to scan it, and a client can send as much as it likes.
+MAX_BODY = 32 * 1024 * 1024
+
 _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
         "proxy-connection")
 
@@ -93,9 +97,52 @@ def make_handler(policy, log_path):
             self.end_headers()
             self.wfile.write(payload)
 
+        def _read_chunked(self):
+            """The body of a chunked request, de-chunked, or None if it is malformed.
+
+            A chunked upload used to arrive as no body at all: Content-Length is absent, so
+            the proxy read nothing, stripped Transfer-Encoding as hop-by-hop and forwarded
+            an empty POST. The client was told 200 and its data reached nobody.
+            """
+            data = bytearray()
+            while True:
+                line = self.rfile.readline(65536)
+                if not line:
+                    return None
+                size_text = line.split(b";", 1)[0].strip()
+                try:
+                    size = int(size_text, 16)
+                except ValueError:
+                    return None
+                if size == 0:
+                    # the trailer section ends with a blank line
+                    while True:
+                        trailer = self.rfile.readline(65536)
+                        if not trailer or trailer in (b"\r\n", b"\n"):
+                            break
+                    return bytes(data)
+                if len(data) + size > MAX_BODY:
+                    return None
+                chunk = self.rfile.read(size)
+                if len(chunk) != size:
+                    return None
+                data += chunk
+                self.rfile.read(2)  # the CRLF after each chunk
+
         def _handle(self, method):
             length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length) if length else b""
+            transfer = (self.headers.get("Transfer-Encoding") or "").lower()
+            if "chunked" in transfer:
+                chunked_body = self._read_chunked()
+                if chunked_body is None:
+                    decision = {"action": "block", "rule": "body",
+                                "host": "", "reason": "the chunked request body could not be "
+                                "read, so it could not be checked"}
+                    self._record(method, self.path, {}, "", decision)
+                    return self._deny(decision)
+                raw = chunked_body
+            else:
+                raw = self.rfile.read(length) if length else b""
             # The body is scanned as text and forwarded as the bytes that arrived. Reading
             # it as UTF-8 and re-encoding sent every byte above 0x7f through U+FFFD, so a
             # binary upload came out of the proxy corrupted with no error anywhere.
