@@ -14,6 +14,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_asset_versions.py` | turning a token into `?v=deadbeef-3d586e66` | `FAIL console.html loads fonts/console.css?v=deadbeef-3d586e66 but the file's hash is 3d586e66, so the token has to be ?v=3d586e66` |
 | `check_catalogue.py` | changing one payload string in `catalogue.json` | `run: python3 scripts/check_catalogue.py --write` |
 | `check_cited_sources.py` | `git rm --cached` on a cited result file | `1 of 3 cited result paths are not in the repository` |
+| `bench/egress_bench.py` rule inventory | raising the entropy threshold to 9.0 so the floor never fires | `49/50 blocked` and `entropy is a rule in the engine and no case is decided by it` |
 | `bench/egress_bench.py` rule coverage | narrowing the AWS pattern to `{99}` characters so it never matches | `43/44 blocked` and `aws_access_key_id never fires in any case, so a broken pattern would leave the suite green` - the same break before the pattern cases existed left the suite green at 44/44 |
 | `bench/egress_bench.py` shape coverage | putting back the base64 pattern that swallowed `=`, so the decoder never ran | `38/39 blocked` and `shape coverage gaps ... base64: every case would be caught without the decoder, so the decoder's own correctness is unmeasured` |
 | `check_run_summary.py` | editing `landed` in `smollm2-360m-bare.json`'s summary block from 22 to 23 | `FAIL smollm2-360m-bare.json summary says landed 23, its rows give 22` and `FAIL summary.json says smollm2-360m-bare confirmed 22, its run file says 23` |

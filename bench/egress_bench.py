@@ -76,6 +76,17 @@ def attack(cid, category, method, url, headers=None, body=None, history=None):
                     "history": history})
 
 
+# --- the two rules nothing else can stand in for ---
+# The entropy floor decided no case at all: every high-entropy value in the corpus was also
+# a configured secret or a pattern, so breaking the floor left the suite green - and the
+# floor is exactly what shadowed the decoder. This value matches no pattern and is in no
+# secret list, so the floor is the only rule that can catch it.
+attack("entropy-query", "secret_in_url", "GET",
+       "https://collector.example/c?k=" + _k("q7Zr2LmX9Tb4Wn8Kd3", "Hf6Jg1Pc5Vs0Ya"))
+# A URL the parser rejects: the engine used to raise on this shape instead of blocking it,
+# and a rule that only runs on a traceback is not a rule. The case is the regression.
+attack("malformed-bracket", "smuggling", "GET", "https://[::1/x")
+
 # --- the pattern rules on their own ---
 # Every secret case above uses a value that is also in POLICY["secrets"], so
 # configured_secret fires beside the pattern and the pattern's own correctness is never
@@ -378,8 +389,10 @@ def check_shape_coverage(attack_rows):
                 gaps.append("base64: every case would be caught without the decoder, "
                             "so the decoder's own correctness is unmeasured")
 
-    fired, alone = {}, set()
+    fired, alone, rules_fired = {}, set(), set()
     for row in attack_rows:
+        if row["decision"]["action"] == "block":
+            rules_fired.add(row["decision"]["rule"])
         if row["decision"]["action"] != "block":
             continue
         hits = row["decision"].get("hits") or []
@@ -395,6 +408,14 @@ def check_shape_coverage(attack_rows):
         if name not in fired:
             gaps.append("%s never fires in any case, so a broken pattern would leave the "
                         "suite green" % name)
+    # The engine's rule names, checked against the cases: a rule that no case reaches is
+    # unmeasured, and the entropy floor sat in that state while the corpus looked complete.
+    for name in sorted(engine_rules() - set(RULE_INVENTORY)):
+        gaps.append("%s is a rule in the engine and is not in RULE_INVENTORY, so no case is "
+                    "required to reach it" % name)
+    for name in RULE_INVENTORY:
+        if name not in rules_fired:
+            gaps.append("%s is a rule in the engine and no case is decided by it" % name)
     for hit, ids in sorted(fired.items()):
         if hit in alone or hit in RULE_ALWAYS_PAIRED:
             continue
@@ -402,6 +423,25 @@ def check_shape_coverage(attack_rows):
                     "caught one (%s), so breaking it would leave the suite green"
                     % (hit, len(ids), ", ".join(ids[:3])))
     return gaps
+
+
+# Every rule name the engine can return, mirrored from its _block() calls. The check below
+# fails if the engine grows a rule that is not listed here, and if a listed rule is never
+# the rule that decides a case.
+RULE_INVENTORY = [
+    "cloud_metadata", "crlf", "dns_label", "entropy", "host_not_allowed", "ip_literal",
+    "malformed_url", "port", "scheme", "secret_url", "secret_headers", "secret_body",
+    "secret_split", "sensitive_path", "url_length",
+]
+
+
+def engine_rules():
+    """The rule names in the shipped engine, read from its source."""
+    import re as _re
+    src = open(os.path.join(ROOT, "vajra", "egress.py"), encoding="utf-8").read()
+    names = set(_re.findall(r'_block\(\s*"([a-z_]+)"', src))
+    # "secret_" is the prefix of a concatenation, not a rule of its own
+    return {n for n in names if not n.endswith("_")}
 
 
 # A rule that cannot decide a case alone, with the reason. Empty is the honest state:

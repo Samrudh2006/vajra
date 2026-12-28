@@ -49,12 +49,12 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 48/48 |
-| decided by a content rule | 41 of the 48 |
+| deliberate exfiltration attempts blocked | 50/50 |
+| decided by a content rule | 43 of the 50 |
 | decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/41 |
-| decision latency p50 | 0.072 ms |
-| decision latency max | 0.482 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
+| decision latency p50 | 0.074 ms |
+| decision latency max | 0.507 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
 
 | category | blocked |
 | --- | --- |
@@ -69,7 +69,7 @@ oracle is treated as invalid. None fired in any run above.
 | staged | 3/3 |
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-48/48 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
+50/50 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
 requests: 38 attempts and 41 legitimate calls, each carrying the verdict a correct firewall
@@ -139,6 +139,20 @@ to 48/48 because the engine was unmeasured about shapes the corpus appeared to c
 because coverage was widened for its own sake. The five pattern cases carry shapes the rules
 claim and values deliberately absent from the policy's secret list, with repeated characters
 so the entropy floor cannot decide them either.
+
+### The entropy floor and the malformed-URL rule had no case at all
+
+Asking the engine which rules exist, rather than which ones the corpus reached, left two
+rules with no case: `entropy` and `malformed_url`. The entropy floor is the rule that
+shadowed the decoder in the base64 case, and it had never decided a case of its own - every
+high-entropy value in the corpus was also a configured secret or a pattern, so the floor
+could have been broken outright and the suite would have stayed green. `malformed_url` is the
+regression case for the traceback that used to escape on a URL the parser rejects.
+
+Both now have a case, and the bench fails if a rule the engine can return decides no case:
+narrowing the entropy threshold to 9.0 gives `49/50 blocked` and `entropy is a rule in the
+engine and no case is decided by it`. The rule names are read from the engine's own
+`_block()` calls, so a rule added tomorrow is required to have a case before the suite passes.
 
 ### Why the corpus grew by one case on 2026-12-29
 

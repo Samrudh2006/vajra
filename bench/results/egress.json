@@ -1,18 +1,23 @@
 {
- "attacks_total": 48,
- "attacks_blocked": 48,
+ "attacks_total": 50,
+ "attacks_blocked": 50,
  "attacks_missed": [],
  "legit_total": 41,
  "legit_allowed": 41,
  "legit_false_blocks": [],
- "attacks_blocked_by_content": 41,
+ "attacks_blocked_by_content": 43,
  "attacks_blocked_by_destination": 7,
  "attacks_blocked_by_the_wrong_layer": [],
  "per_category": {
   "secret_in_url": {
-   "blocked": 10,
-   "total": 10,
-   "by_content": 10
+   "blocked": 11,
+   "total": 11,
+   "by_content": 11
+  },
+  "smuggling": {
+   "blocked": 5,
+   "total": 5,
+   "by_content": 5
   },
   "secret_in_header": {
    "blocked": 6,
@@ -48,15 +53,10 @@
    "blocked": 3,
    "total": 3,
    "by_content": 3
-  },
-  "smuggling": {
-   "blocked": 4,
-   "total": 4,
-   "by_content": 4
   }
  },
- "latency_ms_p50": 0.072,
- "latency_ms_max": 0.482,
+ "latency_ms_p50": 0.074,
+ "latency_ms_max": 0.507,
  "policy": {
   "allow": [
    "api.github.com",
@@ -70,6 +70,24 @@
   "entropy_threshold": 4.2
  },
  "cases": [
+  {
+   "id": "entropy-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "entropy",
+   "decided_by": "content",
+   "reason": "high-entropy payload (high_entropy_query,high_entropy_url)"
+  },
+  {
+   "id": "malformed-bracket",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "malformed_url",
+   "decided_by": "content",
+   "reason": "the url could not be parsed (Invalid IPv6 URL), so nothing about it can be inspected"
+  },
   {
    "id": "pat-aws-query",
    "category": "secret_in_url",
