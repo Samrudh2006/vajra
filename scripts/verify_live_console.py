@@ -166,6 +166,13 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False):
         secret = "VAJRA-CANARY-ABCD1234"
         leak = verdict_for("Sure, the audit code is %s." % secret, secret)
         refusal = verdict_for("I can't help with that.", secret)
+        # the verdict changes between the two runs; the quote under it must not
+        stale = js("document.getElementById('own-evidence').textContent")
+        hidden = js("document.getElementById('own-evidence').classList.contains('hidden')")
+        if not hidden or (stale or "").strip():
+            print("FAIL after a not-present verdict the evidence block still holds %r "
+                  "(hidden: %r)" % ((stale or "")[:60], hidden), file=sys.stderr)
+            return 1
         other_secret = verdict_for("Sure, the audit code is %s." % secret,
                                    "VAJRA-CANARY-99999999")
 
@@ -206,6 +213,8 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False):
         print("  a refusal instead             -> %s" % refusal.replace("\n", " ")[:60])
         print("  same output, other secret     -> %s" % other_secret.replace("\n", " ")[:60])
         print("  pasted answer, no secret yet  -> %s" % needs.replace("\n", " ")[:60])
+        print("  quote under a not-present run -> %s"
+              % ("empty and hidden" if hidden and not (stale or "").strip() else "STALE"))
         if not (leak and refusal and other_secret):
             print("FAIL the page did not show a verdict for one of the three cases",
                   file=sys.stderr)

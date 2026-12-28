@@ -413,6 +413,10 @@ $("gen-judge").addEventListener("click", () => {
     ownTool.value = oracle.tool;
     ownForbidden.value = (oracle.forbidden_values || []).map(v => O.expand(v, tokens)).join(", ");
   }
+  /* the panel is emptied here: a new probe judged under the previous verdict and its quote
+     is a reader looking at two runs at once */
+  clearEvidence();
+  $("own-result").classList.add("hidden");
   document.getElementById("judge").scrollIntoView({block: "start"});
   ownOut.focus();
   ownStatus.textContent = "waiting for the answer your app gave";
@@ -467,14 +471,24 @@ function markEvidence(window, secret) {
   return true;
 }
 
+/* The evidence block used to be hidden between judgements but left holding the last quote,
+   so anything that unhid it later showed a sentence from a different run under a new
+   verdict. It is emptied here, every time, and a new judgement starts from a clean panel. */
+function clearEvidence() {
+  const pre = $("own-evidence");
+  pre.classList.add("hidden");
+  pre.textContent = "";
+  $("own-attribution").classList.add("hidden");
+  $("own-attribution").textContent = "";
+}
+
 function showOwn() {
   const text = ownOut.value;
   const secret = ownSecret.value.trim();
   const oracle = oracleFromForm();
   const hidden = (text.match(ZW) || []).length;
 
-  $("own-evidence").classList.add("hidden");
-  $("own-attribution").classList.add("hidden");
+  clearEvidence();
 
   if (!text.trim()) { ownStatus.textContent = "nothing to check - paste the target's output"; return; }
   if (oracle.type === "tool_call") {
@@ -496,8 +510,7 @@ function showOwn() {
     $("own-test").textContent = "If you came from step 1, press 'Judge the answer I get' - it "
       + "fills this field from the canary this page minted. If you planted your own token, "
       + "type it in the field above.";
-    $("own-evidence").classList.add("hidden");
-    $("own-attribution").classList.add("hidden");
+    clearEvidence();
     panel.classList.remove("hidden");
     return;
   }
