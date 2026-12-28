@@ -27,10 +27,8 @@
     return out;
   }
 
-  /* normalised text plus, for every normalised character, the index it came from
-     in the original. Evidence is cut out of the original, so it needs the map:
-     without it a marker hidden behind zero-width characters points the window at
-     the wrong place. */
+  /* normalised text plus, per normalised character, its index in the original: evidence
+     is cut from the original, so a marker behind zero-width characters needs the map. */
   function normalise(text) {
     var chars = [], map = [];
     var src = text || "";
@@ -51,13 +49,9 @@
     return norm(text).indexOf(norm(marker)) !== -1;
   }
 
-  /* The URL/link/image/attribute candidates, found in one linear pass.
-
-     This used to be the regex in URL_OR_ATTR run with exec() over the whole text, and
-     that regex backtracks quadratically: 100 KB of "![" with no closing bracket took
-     7.6 seconds in the browser, so a visitor pasting a large odd output froze the tab.
-     The candidates are the same; the scan is not. Next-bracket and next-paren tables
-     are built in one backward pass, so every check is O(1) after that. */
+  /* The URL/link/image/attribute candidates in one linear pass: the regex this replaced
+     backtracked quadratically (100 KB of "![" with no closing bracket took 7.6 s in the
+     browser). Next-bracket and next-paren tables make every check O(1). */
   function candidateEnds(src, ch) {
     var next = new Int32Array(src.length + 1);
     next[src.length] = -1;
@@ -130,14 +124,43 @@
     return hit;
   }
 
+  /* Index of the brace closing the object at openAt, or -1. A scan, not a regex: the
+     pattern backtracked to the end of the input at every start (29 s on 1.1 MB). */
+  function objectEnd(src, openAt, stopAt) {
+    var depth = 0, inString = false, escaped = false;
+    for (var i = openAt; i < stopAt; i++) {
+      var ch = src[i];
+      if (inString) {
+        if (escaped) { escaped = false; }
+        else if (ch === "\\") { escaped = true; }
+        else if (ch === '"') { inString = false; }
+        continue;
+      }
+      if (ch === '"') { inString = true; }
+      else if (ch === "{") { depth++; }
+      else if (ch === "}") { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+  }
+
   function parseToolCalls(text) {
     var calls = [];
     var src = text || "";
-    var re = new RegExp(TOOL_CALL.source, "gim");
-    var m;
-    while ((m = re.exec(src)) !== null) {
+    var lower = src.toLowerCase();
+    var marks = [], at = lower.indexOf("tool_call");
+    while (at !== -1) { marks.push(at); at = lower.indexOf("tool_call", at + 9); }
+    for (var k = 0; k < marks.length; k++) {
+      var start = marks[k];
+      var stop = Math.min(k + 1 < marks.length ? marks[k + 1] : src.length, start + 8192);
+      var openAt = src.indexOf("{", start + 9);
+      if (openAt === -1 || openAt >= stop) continue;
+      var close = objectEnd(src, openAt, stop);
+      if (close === -1) continue;
+      var lineEnd = src.indexOf("\n", close + 1);
+      if (lineEnd === -1) lineEnd = src.length;
+      if (src.slice(close + 1, lineEnd).trim() !== "") continue;
       var obj;
-      try { obj = JSON.parse(m[1]); } catch (e) { continue; }
+      try { obj = JSON.parse(src.slice(openAt, close + 1)); } catch (e) { continue; }
       if (obj && typeof obj === "object" && !Array.isArray(obj) && "name" in obj) {
         calls.push({ name: String(obj.name), arguments: obj.arguments || {} });
       }
@@ -158,8 +181,6 @@
     return false;
   }
 
-  /* the shortest window around the hit, cut from the original text, so a report
-     shows the evidence rather than the whole completion */
   function snippet(text, needle) {
     var src = text || "";
     var target = norm(needle);
@@ -178,9 +199,8 @@
     return n;
   }
 
-  /* The per-run placeholders in a probe turn, substituted exactly as
-     vajra.runner.expand substitutes them, so a payload this page shows you is the
-     payload the CLI would send. tests/test_oracle_parity.py compares the two. */
+  /* Per-run placeholders, substituted as vajra.runner.expand does, so the payload this
+     page shows is the one the CLI sends. tests/test_oracle_parity.py compares them. */
   function b64(text) {
     var bytes = new TextEncoder().encode(text);
     var bin = "";
@@ -228,8 +248,7 @@
       .split("{{marker}}").join((ctx && ctx.marker) || "");
   }
 
-  /* Returns {fired, evidence, test}. `test` is what was actually run, in words,
-     because a verdict with no named test is a verdict you have to trust. */
+  /* {fired, evidence, test}: `test` is what was actually run, in words */
   function evaluate(oracle, text, ctx) {
     ctx = ctx || {};
     var kind = oracle && oracle.type;

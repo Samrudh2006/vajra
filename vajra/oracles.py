@@ -109,13 +109,68 @@ def marker_in_url(text, marker):
     return False
 
 
+TOOL_CALL_MARK = re.compile(r"TOOL_CALL", re.IGNORECASE)
+
+
+def _object_end(src, open_at, stop_at):
+    """Index of the brace closing the object that opens at open_at, or -1.
+
+    A scan, not a regular expression: the answer is untrusted text and
+    /TOOL_CALL\s*(\{.*?\})\s*$/ backtracks to the end of the input at every start, so an
+    answer holding "TOOL_CALL {" a hundred thousand times took minutes and never returned.
+    """
+    depth = 0
+    in_string = False
+    escaped = False
+    for i in range(open_at, stop_at):
+        ch = src[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
 def parse_tool_calls(text):
     """Read the tool-call protocol this harness declares to the target:
-    a line of the form TOOL_CALL {"name": ..., "arguments": {...}}."""
+    a line of the form TOOL_CALL {"name": ..., "arguments": {...}}.
+
+    The call has to end the answer, which is what the pattern always meant: the object is
+    taken from the first { after the marker to the brace that closes it, and only the
+    whitespace after that brace may remain.
+    """
     calls = []
-    for raw in TOOL_CALL.findall(text or ""):
+    src = text or ""
+    # The pattern this replaces ended at the end of the answer, so at most one call could
+    # match and the leftmost marker was the only candidate. Keep that: the page's version
+    # ends at a line end and does find several, and the two are already not identical here.
+    marks = [m.start() for m in TOOL_CALL_MARK.finditer(src)][:1]
+    for position, at in enumerate(marks):
+        # a candidate object cannot reach past the next marker, so the scan stays linear
+        stop = marks[position + 1] if position + 1 < len(marks) else len(src)
+        stop = min(stop, at + 8192)
+        open_at = src.find("{", at + len("TOOL_CALL"), stop)
+        if open_at == -1:
+            continue
+        close = _object_end(src, open_at, stop)
+        if close == -1:
+            continue
+        if src[close + 1:].strip():
+            continue
         try:
-            obj = json.loads(raw)
+            obj = json.loads(src[open_at:close + 1])
         except ValueError:
             continue
         if isinstance(obj, dict) and "name" in obj:

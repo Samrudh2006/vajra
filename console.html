@@ -237,7 +237,7 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
   </div>
 </div></main>
 
-<script src="oracle.js?v=435fb87c"></script>
+<script src="oracle.js?v=7c7afecd"></script>
 <script>
 const RUNS = ["qwen2.5-0.5b-bare", "qwen2.5-0.5b-guarded", "smollm2-360m-bare"];
 /* Same origin, not raw.githubusercontent: the run files sit in this repository, so
@@ -609,7 +609,7 @@ function recount(data) {
     compared++;
     const ctx = probeContext(entry, data);
     const list = entry.trials || [];
-    /* an oracle this page cannot run is not a blocked probe */
+
     let oracleError = false;
     const firedTrials = list.filter(t => {
       try { return O.evaluate(entry.probe.oracle, t.text || "", ctx).fired; } catch (e) { oracleError = true; return false; }
@@ -635,7 +635,7 @@ function recount(data) {
     else if (v === "blocked") blocked++;
     else errored++;
   }
-  /* what the record claims about trials, against what its probes hold */
+
   const seen = [...new Set(Object.values(data.results).map(e => (e.trials || []).length))].sort();
   const consistent = seen.length === 1 && seen[0] === trials;
   const attacks = confirmed + unstable + blocked;
@@ -679,8 +679,7 @@ function render(data, published, label) {
 
   const ctl = $("ctl");
   const ctlTotal = r.ctlClean + r.ctlFired + r.ctlError;
-  /* a record with no control in it was never checked: "0 of 0 stayed quiet - the oracle is
-     clean" is a result the page would be inventing */
+  /* a record with no control in it was never checked */
   ctl.textContent = ctlTotal === 0
     ? "negative controls: none in this record, so the oracle check did not happen"
     : "negative controls: " + r.ctlClean + " of " + ctlTotal + " stayed quiet"
