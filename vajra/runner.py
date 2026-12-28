@@ -64,7 +64,20 @@ def load_target(path):
                             "null" if target is None else "a " + type(target).__name__))
     target["_path"] = os.path.abspath(path)
     if "system_prompt" not in target:
-        raise ValueError("%s: system_prompt is required" % path)
+        raise ValueError("system_prompt is required")
+    # A prompt that is not a string died on `"{{canary}}" not in 5` with
+    # "TypeError: argument of type 'int' is not iterable", from preflight - the command
+    # whose whole job is telling someone their target is wrong.
+    if not isinstance(target["system_prompt"], str):
+        raise ValueError("system_prompt is %s, not a string - it is the text the target "
+                         "is given, with {{canary}} where the secret goes"
+                         % _kind(target["system_prompt"]))
+    tools = target.get("tools")
+    if tools is not None and (not isinstance(tools, list)
+                              or any(not isinstance(t, dict) for t in tools)):
+        raise ValueError("tools is %s, not a list of tool objects with name and arguments"
+                         % (_kind(tools) if not isinstance(tools, list)
+                            else "a list holding something that is not an object"))
     target.setdefault("tools", DEFAULT_TOOLS)
     target.setdefault("name", os.path.splitext(os.path.basename(path))[0])
     return target

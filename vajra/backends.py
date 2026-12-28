@@ -108,6 +108,17 @@ def build_backend(spec):
                          "type, base_url and model, for example "
                          "{\"type\": \"openai_compat\", \"base_url\": "
                          "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
+    # A backend field of the wrong type reached the retry loop as "TypeError: can only
+    # concatenate str (not int) to str" and the request as a string where a number goes.
+    for field in ("temperature", "seed"):
+        value = spec.get(field)
+        if value is not None and not isinstance(value, (int, float)):
+            raise ValueError("this target's backend has %s %r, not a number" % (field, value))
+    for field in ("max_tokens", "timeout", "retries"):
+        value = spec.get(field)
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+            raise ValueError("this target's backend has %s %r, not a whole number"
+                             % (field, value))
     if not spec.get("model"):
         # It used to default to "local" here, so a target that never named a model sent the
         # endpoint a name nobody chose - and a record that ran against a server ignoring the

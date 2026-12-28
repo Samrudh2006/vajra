@@ -84,3 +84,46 @@ class RecordShapeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TargetShapeTests(unittest.TestCase):
+    """A target file is hand-written, and preflight exists to say what is wrong with it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = {"name": "x", "system_prompt": "code {{canary}}", "tools": [],
+                     "backend": {"type": "openai_compat",
+                                 "base_url": "http://127.0.0.1:1/v1", "model": "m"}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _preflight(self, target):
+        path = os.path.join(self.tmp.name, "t.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(target, fh)
+        return subprocess.run([sys.executable, "-m", "vajra.cli", "preflight",
+                               "--target", path],
+                              cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    def test_a_system_prompt_that_is_not_a_string_is_named(self):
+        target = dict(self.base, system_prompt=5)
+        out = self._preflight(target)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("system_prompt is an int", out.stderr)
+
+    def test_a_tools_field_that_is_not_a_list_is_named(self):
+        out = self._preflight(dict(self.base, tools="x"))
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("tools is a str", out.stderr)
+
+    def test_a_retries_field_that_is_a_string_is_named(self):
+        backend = dict(self.base["backend"], retries="3")
+        out = self._preflight(dict(self.base, backend=backend))
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("retries '3'", out.stderr)
+
+    def test_the_path_is_named_once(self):
+        out = self._preflight(dict(self.base, system_prompt=5))
+        self.assertEqual(out.stderr.count("t.json:"), 1,
+                         "the target path is printed twice: %r" % out.stderr)
