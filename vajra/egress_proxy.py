@@ -71,6 +71,16 @@ def make_handler(policy, log_path):
                 print("WARNING: could not write the egress log at %s: %s"
                       % (log_path, exc.strerror or exc), file=sys.stderr, flush=True)
 
+        def _record_error(self, method, url, reason):
+            entry = {"method": method, "url": redact(url, policy), "action": "error",
+                     "rule": "upstream_error", "reason": reason}
+            try:
+                with open(log_path, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(entry) + "\n")
+            except OSError as exc:
+                print("WARNING: could not write the egress log at %s: %s"
+                      % (log_path, exc.strerror or exc), file=sys.stderr, flush=True)
+
         def _deny(self, decision):
             payload = json.dumps({"blocked": True, "rule": decision["rule"],
                                   "reason": decision["reason"]}).encode()
@@ -155,6 +165,9 @@ def make_handler(policy, log_path):
                 finally:
                     conn.close()
             except Exception as exc:
+                # The log said "allow" and nothing else, so a request that never reached
+                # anything read exactly like one that did.
+                self._record_error(method, self.path, "upstream_error: %s" % exc)
                 msg = ("upstream error: %s" % exc).encode()
                 self.send_response(502)
                 self.send_header("Content-Length", str(len(msg)))

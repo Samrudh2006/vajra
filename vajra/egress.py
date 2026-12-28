@@ -309,6 +309,12 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
         return _block("port", "the url names a port outside 0-65535", host)
 
     if scheme not in ("http", "https"):
+        if not scheme and not parts.netloc:
+            # A proxy is asked for an absolute URL. "unsupported scheme ''" for
+            # "GET /x HTTP/1.1" tells the reader nothing about what to do.
+            return _block("scheme", "the request line is not an absolute URL - a proxy is "
+                          "asked for http://host/path, and this request names no scheme or "
+                          "host", host)
         return _block("scheme", "unsupported scheme %r" % scheme, host)
     if len(url) > policy.max_url_length:
         return _block("url_length", "url longer than %d characters" % policy.max_url_length, host)

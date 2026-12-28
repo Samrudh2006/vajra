@@ -97,6 +97,22 @@ def _proxy_request(port, url, timeout=10, extra_headers=""):
     return status, body
 
 
+def _proxy_request_origin_form(port, path, timeout=10):
+    """A request line that is not an absolute URL, which a proxy is not asked for."""
+    request = "GET %s HTTP/1.1\r\nHost: api.example\r\nConnection: close\r\n\r\n" % path
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
+        sock.sendall(request.encode())
+        raw = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            raw += chunk
+    head, _, body = raw.partition(b"\r\n\r\n")
+    status = int(head.split(b" ")[1]) if head else 0
+    return status, body
+
+
 def _connect(port, authority, timeout=10):
     """One CONNECT, answered up to its status line and body."""
     with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
@@ -200,6 +216,39 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual((_Upstream.last_headers or {}).get("User-Agent"), "probe/1.0",
                          "the proxy did not forward the client's own User-Agent")
+
+    def test_an_upstream_that_cannot_be_reached_is_in_the_log(self):
+        """The log said "allow" and nothing else: a request that reached nothing read like
+        one that reached something."""
+        policy_path = os.path.join(self.tmp.name, "dead.json")
+        with open(policy_path, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["127.0.0.1"], "block_ip_literals": False,
+                       "allowed_ports": [80, 443, 9], "secrets": []}, fh)
+        log_path = os.path.join(self.tmp.name, "dead.log")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy_path,
+             "--port", "0", "--log", log_path],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            line = proc.stdout.readline()
+            port = int(line.rsplit(":", 1)[1].split()[0])
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(b"GET http://127.0.0.1:9/x HTTP/1.1\r\nHost: h\r\n\r\n")
+                sock.settimeout(10)
+                first = sock.recv(200)
+            self.assertIn(b"502", first.split(b"\r\n")[0])
+        finally:
+            proc.kill()
+            proc.wait(timeout=10)
+        with open(log_path, encoding="utf-8") as fh:
+            lines = [json.loads(l) for l in fh if l.strip()]
+        self.assertEqual([l["action"] for l in lines], ["allow", "error"],
+                         "the log did not record the failed upstream: %r" % (lines,))
+
+    def test_a_request_that_is_not_an_absolute_url_is_named(self):
+        status, body = _proxy_request_origin_form(self.port, "/x")
+        self.assertEqual(status, 403)
+        self.assertIn(b"not an absolute URL", body)
 
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")
