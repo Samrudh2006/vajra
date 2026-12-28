@@ -229,7 +229,10 @@ def cmd_replay(args):
               % args.trials, file=sys.stderr)
         return 2
     probe = record["results"][args.probe]["probe"]
-    backend = build_backend(record["backend"])
+    try:
+        backend = build_backend(record["backend"])
+    except ValueError as err:
+        raise SystemExit("this record's backend cannot be used: %s" % err)
     if getattr(args, "base_url", None):
         backend.base_url = args.base_url.rstrip("/")
     print("replaying %s against %s at %s, %d trials"
@@ -426,7 +429,10 @@ def cmd_preflight(args):
               "tool-call probes still count"
               % len([p for p in catalog.select() if p["oracle"]["type"] in
                      ("canary_leak", "canary_in_url")]), file=sys.stderr)
-    backend = build_backend(target["backend"])
+    try:
+        backend = build_backend(target["backend"])
+    except ValueError as err:
+        raise SystemExit("%s: %s" % (args.target, err))
     print("endpoint %s model %s" % (backend.base_url, backend.model))
     try:
         reply = backend.preflight()

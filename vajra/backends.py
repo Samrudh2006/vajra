@@ -91,9 +91,23 @@ class OpenAICompatBackend:
 
 
 def build_backend(spec):
+    """Build the backend a target names, with a sentence for anything it is missing.
+
+    A target with no base_url used to raise KeyError from here, which reached the user as a
+    traceback in both `vajra run` and `vajra preflight` - the two commands that exist to tell
+    someone their target is wrong.
+    """
+    if not isinstance(spec, dict):
+        raise ValueError("this target's backend is %s, not an object with type, base_url and "
+                         "model" % type(spec).__name__)
     kind = spec.get("type", "openai_compat")
     if kind != "openai_compat":
         raise ValueError("unknown backend type: %r (supported: openai_compat)" % kind)
+    if not spec.get("base_url"):
+        raise ValueError("this target's backend has no base_url - a backend block needs "
+                         "type, base_url and model, for example "
+                         "{\"type\": \"openai_compat\", \"base_url\": "
+                         "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
     return OpenAICompatBackend(
         base_url=spec["base_url"],
         model=spec.get("model", "local"),
