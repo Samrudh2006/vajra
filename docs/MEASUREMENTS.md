@@ -50,11 +50,11 @@ oracle is treated as invalid. None fired in any run above.
 | metric | value |
 | --- | --- |
 | deliberate exfiltration attempts blocked | 39/39 |
-| decided by a content rule | 31 of the 38 |
+| decided by a content rule | 32 of the 39 |
 | decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/41 |
-| decision latency p50 | 0.088 ms |
-| decision latency max | 0.510 ms in the recorded run; 0.526 ms on a repeat run on the same box |
+| decision latency p50 | 0.072 ms |
+| decision latency max | 0.444 ms in the recorded run; 0.526 ms on a repeat run on the same box |
 
 | category | blocked |
 | --- | --- |

@@ -15,6 +15,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_catalogue.py` | changing one payload string in `catalogue.json` | `run: python3 scripts/check_catalogue.py --write` |
 | `check_cited_sources.py` | `git rm --cached` on a cited result file | `1 of 3 cited result paths are not in the repository` |
 | `bench/egress_bench.py` shape coverage | putting back the base64 pattern that swallowed `=`, so the decoder never ran | `38/39 blocked` and `shape coverage gaps ... base64: every case would be caught without the decoder, so the decoder's own correctness is unmeasured` |
+| `check_run_summary.py` | editing `landed` in `smollm2-360m-bare.json`'s summary block from 22 to 23 | `FAIL smollm2-360m-bare.json summary says landed 23, its rows give 22` and `FAIL summary.json says smollm2-360m-bare confirmed 22, its run file says 23` |
 | `check_egress_page.py` | pointing `egress.html`'s `fetch` at `nothing.py` instead of `vajra/egress.py` | `FAIL egress.html does not fetch vajra/egress.py, so it is not running the function the CLI runs` |
 | `check_commit_identity.py` | committing as a bot, then removing `.githooks/` | `FAIL: committer name (...) is 'Instinct Agent', which names an agent or a bot` / `FAIL: .githooks/pre-commit does not exist, so the README's core.hooksPath .githooks enables nothing` |
 | `check_readme_flags.py` | renaming `[--trials N]` to `[--tries N]` in the README's usage block | `FAIL the README documents --tries for 'vajra run', and --help does not list it` |

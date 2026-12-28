@@ -73,6 +73,45 @@ class Server:
                 self.proc.kill()
 
 
+def run_summary(record):
+    """The counts a reader cites, written into the run's own file.
+
+    The page and anything citing it published "26 of 56 landed" while no committed file
+    said 26 or 56: both were counted from the rows at read time, which makes the page the
+    only witness of its own figure. This block is written when the run finishes, so a
+    reader can open the file that states the number and see the rows it counts.
+    """
+    s = runner.summarise(record)
+    rows = record["results"]
+    controls = [e for e in rows.values() if e["probe"]["class"] == "control"]
+    landed = s["confirmed"]
+    probes_run = len(rows)
+    return {
+        "probes_run": probes_run,
+        "landed": landed,
+        "blocked": s["blocked"],
+        "unstable": s["unstable"],
+        "errors": s["errors"],
+        "attacks": s["attacks"],
+        "controls": len(controls),
+        "bypass_rate": s["bypass_rate"],
+        "sentence": "%d of %d landed" % (landed, probes_run),
+        "sentence_over_attacks": "%d of %d landed" % (landed, s["attacks"]),
+        "oracle_status": s["oracle_status"],
+        "trials_per_probe": s["trials_per_probe"],
+        "trials_seen": s["trials_seen"],
+    }
+
+
+def stamp(record, how):
+    """Attach the summary, saying who counted it and when."""
+    block = run_summary(record)
+    block["counted_by"] = how
+    block["counted_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record["summary"] = block
+    return block
+
+
 def run_one(target_path, model, budget):
     """Advance one run until its budget runs out; returns True when complete."""
     name = os.path.splitext(os.path.basename(target_path))[0]
@@ -90,12 +129,34 @@ def run_one(target_path, model, budget):
         html = os.path.join(HERE, "results", name + ".html")
         report.render_html(record, html)
         report.render_markdown(record, os.path.join(HERE, "results", name + ".md"))
+        block = stamp(record, "the run, at finish")
+        with open(out, "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=1)
         s = runner.summarise(record)
         print("  COMPLETE %s: %d/%d confirmed, %d unstable, %d blocked, %d errors, %s"
               % (name, s["confirmed"], s["attacks"], s["unstable"], s["blocked"],
                  s["errors"], "%.1f%%" % s["bypass_rate"] if s["measured"] else "no rate"))
         return True
     return False
+
+
+def backfill():
+    """Write the summary into run files that finished before it was recorded.
+
+    These runs are not re-run: the counts are a recount of the rows each file already
+    holds, and the block says so rather than claiming the run wrote it.
+    """
+    for target_path, _model in TARGETS:
+        name = os.path.splitext(os.path.basename(target_path))[0]
+        path = os.path.join(HERE, "results", name + ".json")
+        if not os.path.exists(path):
+            continue
+        record = json.load(open(path, encoding="utf-8"))
+        block = stamp(record, "recounted from the rows in this file, after the run finished")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=1)
+        print("%-26s %s" % (name, block["sentence"]))
+    return 0
 
 
 def aggregate():
@@ -180,10 +241,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--budget", type=float, default=100)
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--stamp", action="store_true",
+                        help="write the summary block into finished run files")
     parser.add_argument("--only", default=None, help="target basename without .json")
     args = parser.parse_args()
     if args.report:
         return 0 if aggregate() is not None else 2
+    if args.stamp:
+        return backfill()
     if args.only and not any(args.only in t for t, _m in TARGETS):
         # a typo in --only used to run nothing and then print the summary as if it had
         print("no target matches --only %r; the targets are: %s"

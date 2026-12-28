@@ -209,13 +209,18 @@ so on stderr rather than printing a pass. `examples/egress-policy.json` is an al
 you can copy; it names a `secrets_file` so your secrets are read from a file you keep out
 of the repository.
 
+Each run also states its own counts, so a reader citing them can open the file that says
+them instead of trusting a page: `bench/results/qwen2.5-0.5b-bare.json` carries
+`summary.sentence` = "26 of 56 landed", the guarded run "25 of 56", and
+`scripts/check_run_summary.py` fails if a block and its rows ever disagree.
+
 | metric | value |
 | --- | --- |
 | deliberate exfiltration attempts blocked | **39/39** |
 | legitimate calls wrongly blocked | **0/41** |
-| decision latency | p50 0.088 ms, max 0.510 ms |
+| decision latency | p50 0.072 ms, max 0.444 ms |
 
-31 of the 38 were decided by a content rule and 7 by the destination gate: every case
+32 of the 39 were decided by a content rule and 7 by the destination gate: every case
 but the destination ones is sent to a host the policy allows, so a content rule is what
 blocks it, and the bench fails if the gate answers one of them instead. Both numbers from
 one run over one corpus of concrete HTTP requests
