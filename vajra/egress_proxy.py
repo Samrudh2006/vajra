@@ -42,6 +42,11 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 # whole body to scan it, and a client can send as much as it likes.
 MAX_BODY = 32 * 1024 * 1024
 
+# How long the proxy will wait for a body it has been promised. Without a limit, a client
+# that sends half a chunked body and stops holds a handler thread for as long as it likes
+# and never gets an answer.
+BODY_READ_TIMEOUT = 30
+
 _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
         "proxy-connection")
 
@@ -118,6 +123,20 @@ def make_handler(policy, log_path, policy_path=None):
                 # worse than one that says it cannot keep it
                 print("WARNING: could not write the egress log at %s: %s"
                       % (log_path, exc.strerror or exc), file=sys.stderr, flush=True)
+
+        def _body_timeout(self, method):
+            decision = {"action": "block", "rule": "body", "host": "",
+                        "reason": "the request body did not arrive within %d seconds"
+                        % BODY_READ_TIMEOUT}
+            self._record(method, self.path, {}, "", decision)
+            payload = json.dumps({"blocked": True, "rule": decision["rule"],
+                                  "reason": decision["reason"]}).encode()
+            self.send_response(408)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            self.close_connection = True
 
         def _record_error(self, method, url, reason):
             entry = {"method": method, "url": redact(url, policy), "action": "error",
@@ -205,12 +224,16 @@ def make_handler(policy, log_path, policy_path=None):
             self._reload_policy()
             length = int(self.headers.get("Content-Length") or 0)
             transfer = (self.headers.get("Transfer-Encoding") or "").lower()
+            self.connection.settimeout(BODY_READ_TIMEOUT)
             if "chunked" in transfer:
-                chunked_body = self._read_chunked()
+                try:
+                    chunked_body = self._read_chunked()
+                except (socket.timeout, TimeoutError):
+                    return self._body_timeout(method)
                 if chunked_body is None:
-                    decision = {"action": "block", "rule": "body",
-                                "host": "", "reason": "the chunked request body could not be "
-                                "read, so it could not be checked"}
+                    decision = {"action": "block", "rule": "body", "host": "",
+                                "reason": "the chunked request body could not be read, so it "
+                                "could not be checked"}
                     self._record(method, self.path, {}, "", decision)
                     return self._deny(decision)
                 raw = chunked_body
@@ -224,7 +247,10 @@ def make_handler(policy, log_path, policy_path=None):
                 self.close_connection = True
                 return self._deny(decision)
             else:
-                raw = self.rfile.read(length) if length else b""
+                try:
+                    raw = self.rfile.read(length) if length else b""
+                except (socket.timeout, TimeoutError):
+                    return self._body_timeout(method)
             # The body is scanned as text and forwarded as the bytes that arrived. Reading
             # it as UTF-8 and re-encoding sent every byte above 0x7f through U+FFFD, so a
             # binary upload came out of the proxy corrupted with no error anywhere.
