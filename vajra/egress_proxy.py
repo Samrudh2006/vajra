@@ -135,6 +135,37 @@ def make_handler(policy, log_path, policy_path=None):
             self.end_headers()
             self.wfile.write(payload)
 
+        def _handle(self, method):
+            """The request path, with one guard around it.
+
+            Ten defects tonight reached the client as an empty reply, because an exception
+            inside the handler is caught by http.server, printed to stderr, and the
+            connection closed - the client saw nothing at all. Whatever goes wrong, the
+            client gets a status, the log gets a line, and the operator gets the traceback.
+            """
+            try:
+                return self._handle_inner(method)
+            except Exception as exc:
+                try:
+                    self._record_error(method, self.path, "proxy_error: %s: %s"
+                                       % (type(exc).__name__, exc))
+                except Exception:
+                    pass
+                print("ERROR: the proxy failed on %s %s: %s: %s"
+                      % (method, self.path, type(exc).__name__, exc),
+                      file=sys.stderr, flush=True)
+                try:
+                    payload = json.dumps({"error": "the proxy failed on this request: %s"
+                                          % exc}).encode()
+                    self.send_response(502)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                except Exception:
+                    pass
+                self.close_connection = True
+
         def _read_chunked(self):
             """The body of a chunked request, de-chunked, or None if it is malformed.
 
@@ -167,7 +198,7 @@ def make_handler(policy, log_path, policy_path=None):
                 data += chunk
                 self.rfile.read(2)  # the CRLF after each chunk
 
-        def _handle(self, method):
+        def _handle_inner(self, method):
             self._reload_policy()
             length = int(self.headers.get("Content-Length") or 0)
             transfer = (self.headers.get("Transfer-Encoding") or "").lower()
