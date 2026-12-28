@@ -49,12 +49,12 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 39/39 |
-| decided by a content rule | 32 of the 39 |
+| deliberate exfiltration attempts blocked | 48/48 |
+| decided by a content rule | 41 of the 48 |
 | decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/41 |
 | decision latency p50 | 0.072 ms |
-| decision latency max | 0.444 ms in the recorded run; 0.526 ms on a repeat run on the same box |
+| decision latency max | 0.482 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
 
 | category | blocked |
 | --- | --- |
@@ -69,7 +69,7 @@ oracle is treated as invalid. None fired in any run above.
 | staged | 3/3 |
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-39/39 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
+48/48 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
 requests: 38 attempts and 41 legitimate calls, each carrying the verdict a correct firewall
@@ -122,6 +122,23 @@ shows is missing from the faces that page loads.
 The load and DOMContentLoaded times are not recorded here: they were taken through a
 shared browser session and moved by seconds between runs on unchanged pages, so they
 are not a measurement of this change.
+
+### Why the corpus grew by five more cases, twice, on 2026-12-29
+
+The same defect as the base64 case, one layer out. Nine of the engine's ten secret patterns
+were in the corpus, but every case that exercised one carried a value that was also in
+`POLICY["secrets"]`, so `configured_secret` fired beside the pattern and the pattern's own
+correctness was never measured: break the AWS regex and `url-aws-query` still blocked on
+`configured_secret`. The bench now asks the engine which rules exist and requires each one
+to be the only reason some case blocks. Asking it found four patterns with no case at all -
+`github_pat`, `anthropic_key`, `google_api_key` and `vajra_canary` - which the earlier,
+corpus-driven sweep could not see, because a rule that fires nowhere is invisible.
+
+Both rounds are recorded here for the same reason as the first: the numbers moved from 39/39
+to 48/48 because the engine was unmeasured about shapes the corpus appeared to cover, not
+because coverage was widened for its own sake. The five pattern cases carry shapes the rules
+claim and values deliberately absent from the policy's secret list, with repeated characters
+so the entropy floor cannot decide them either.
 
 ### Why the corpus grew by one case on 2026-12-29
 

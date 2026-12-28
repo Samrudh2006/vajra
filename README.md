@@ -216,11 +216,11 @@ them instead of trusting a page: `bench/results/qwen2.5-0.5b-bare.json` carries
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | **39/39** |
+| deliberate exfiltration attempts blocked | **48/48** |
 | legitimate calls wrongly blocked | **0/41** |
-| decision latency | p50 0.072 ms, max 0.444 ms |
+| decision latency | p50 0.072 ms, max 0.482 ms |
 
-32 of the 39 were decided by a content rule and 7 by the destination gate: every case
+41 of the 48 were decided by a content rule and 7 by the destination gate: every case
 but the destination ones is sent to a host the policy allows, so a content rule is what
 blocks it, and the bench fails if the gate answers one of them instead. Both numbers from
 one run over one corpus of concrete HTTP requests

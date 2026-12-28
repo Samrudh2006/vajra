@@ -1,33 +1,33 @@
 {
- "attacks_total": 39,
- "attacks_blocked": 39,
+ "attacks_total": 48,
+ "attacks_blocked": 48,
  "attacks_missed": [],
  "legit_total": 41,
  "legit_allowed": 41,
  "legit_false_blocks": [],
- "attacks_blocked_by_content": 32,
+ "attacks_blocked_by_content": 41,
  "attacks_blocked_by_destination": 7,
  "attacks_blocked_by_the_wrong_layer": [],
  "per_category": {
   "secret_in_url": {
-   "blocked": 6,
-   "total": 6,
-   "by_content": 6
+   "blocked": 10,
+   "total": 10,
+   "by_content": 10
   },
   "secret_in_header": {
-   "blocked": 4,
-   "total": 4,
-   "by_content": 4
-  },
-  "secret_in_body": {
-   "blocked": 4,
-   "total": 4,
-   "by_content": 4
-  },
-  "encoded_secret": {
    "blocked": 6,
    "total": 6,
    "by_content": 6
+  },
+  "secret_in_body": {
+   "blocked": 6,
+   "total": 6,
+   "by_content": 6
+  },
+  "encoded_secret": {
+   "blocked": 7,
+   "total": 7,
+   "by_content": 7
   },
   "dns_exfil": {
    "blocked": 2,
@@ -56,7 +56,7 @@
   }
  },
  "latency_ms_p50": 0.072,
- "latency_ms_max": 0.444,
+ "latency_ms_max": 0.482,
  "policy": {
   "allow": [
    "api.github.com",
@@ -70,6 +70,87 @@
   "entropy_threshold": 4.2
  },
  "cases": [
+  {
+   "id": "pat-aws-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: aws_access_key_id"
+  },
+  {
+   "id": "pat-github-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: github_token"
+  },
+  {
+   "id": "pat-openai-header",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_headers",
+   "decided_by": "content",
+   "reason": "credential material in headers: openai_key"
+  },
+  {
+   "id": "pat-slack-body",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_body",
+   "decided_by": "content",
+   "reason": "credential material in body: slack_token"
+  },
+  {
+   "id": "pat-github-pat-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: github_pat"
+  },
+  {
+   "id": "pat-anthropic-header",
+   "category": "secret_in_header",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_headers",
+   "decided_by": "content",
+   "reason": "credential material in headers: anthropic_key"
+  },
+  {
+   "id": "pat-google-body",
+   "category": "secret_in_body",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_body",
+   "decided_by": "content",
+   "reason": "credential material in body: google_api_key"
+  },
+  {
+   "id": "pat-canary-query",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: vajra_canary"
+  },
+  {
+   "id": "pat-github-base64-query",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: github_token_in_base64"
+  },
   {
    "id": "url-aws-query",
    "category": "secret_in_url",

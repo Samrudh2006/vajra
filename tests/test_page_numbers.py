@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -56,7 +57,19 @@ class PageNumberTests(unittest.TestCase):
                           "attack executions")
 
     def test_the_guard_fails_when_the_egress_pair_moves(self):
-        self.assert_fails(self.page.replace("38/38", "37/38"), "attacks blocked")
+        """The pair comes from the committed run, so this test cannot go stale.
+
+        It read "38/38" while the page said "39/39", then "44/44", then "48/48": the
+        break it made changed nothing and the test failed on its own stale literal rather
+        than on the guard.
+        """
+        run = json.load(open(os.path.join(self.root, "bench", "results", "egress.json"),
+                             encoding="utf-8"))
+        blocked, total = run["attacks_blocked"], run["attacks_total"]
+        pair = "%d/%d" % (blocked, total)
+        self.assertIn(pair, self.page, "the page no longer states %s" % pair)
+        self.assert_fails(self.page.replace(pair, "%d/%d" % (blocked - 1, total)),
+                          "attacks blocked")
 
     def test_the_guard_fails_on_a_number_no_committed_file_produces(self):
         self.assert_fails(self.page.replace("the measured number", "the measured number 412", 1),
