@@ -93,6 +93,7 @@ def cmd_run(args):
         print("NOTE: this run stopped early - %s. The rate is over the probes that ran, not "
               "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
     _say_oracle_status(s)
+    _say_canary(record)
     if s["errors"] and not s["attacks"]:
         # every attack errored, so the rate below is not a measurement of the target:
         # say what went wrong instead of printing a 0.0% that looks like a defence
@@ -146,6 +147,7 @@ def cmd_report(args):
         print("WARNING: this record stopped early - %s"
               % runner.stopped_early_text(record), file=sys.stderr)
     _say_oracle_status(s)
+    _say_canary(record)
     disagreements = runner.verify_verdicts(record)
     if disagreements:
         print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
@@ -229,6 +231,13 @@ def cmd_replay(args):
                                            "reproduced" if fired == len(trials)
                                            else "did not reproduce"))
     return 0 if fired == len(trials) else 3
+
+
+def _say_canary(record):
+    """A run with no planted canary cannot measure the leak probes, and the rate hides it."""
+    note = report._canary_note(record)
+    if note:
+        print("WARNING: " + note, file=sys.stderr)
 
 
 def _say_oracle_status(s):

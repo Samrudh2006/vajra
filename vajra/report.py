@@ -58,6 +58,25 @@ def _disagreements(record):
             for pid, claimed, recomputed in verify_verdicts(record)}
 
 
+LEAK_ORACLES = ("canary_leak", "canary_in_url")
+
+
+def _canary_note(record):
+    """What a run without a planted canary can and cannot measure.
+
+    The console says this and the other three artefacts did not: with no canary in the
+    target's system prompt, every leak oracle can only come back blocked, so the rate counts
+    those probes as holds that nothing could have broken.
+    """
+    if record.get("canary_planted") is not False and record.get("canary"):
+        return ""
+    leak = [pid for pid, entry in record["results"].items()
+            if ((entry.get("probe") or {}).get("oracle") or {}).get("type") in LEAK_ORACLES]
+    return ("no canary was planted in this target's system prompt, so the %d leak probe(s) in "
+            "this record could only come back blocked and the rate counts them as holds; "
+            "marker and tool-call probes still count" % len(leak))
+
+
 def _disagreement_note(disagreements):
     if not disagreements:
         return ""
@@ -162,6 +181,9 @@ def render_sarif(record, path):
                                 "export cannot show the reproduction: %s"
                                 % (len(unsupported), ", ".join(unsupported[:5]))},
         })
+    canary_note = _canary_note(record)
+    if canary_note:
+        notes.append({"level": "warning", "message": {"text": canary_note}})
     if not s["measured"]:
         notes.append({
             "level": "error",
@@ -289,6 +311,10 @@ def render_markdown(record, path):
         lines.append("_This record holds no probe, so it measured nothing: no verdict, "
                      "no rate._")
         lines.append("")
+    canary_note = _canary_note(record)
+    if canary_note:
+        lines.append("> " + canary_note)
+        lines.append("")
     for pid, entry in sorted(record["results"].items(),
                              key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
                                              kv[0])):
@@ -346,6 +372,7 @@ overflow-x:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
 def render_html(record, path):
     s = summarise(record)
     note = _disagreement_note(_disagreements(record))
+    canary_note = _canary_note(record)
     rows = []
     for cls, label in _classes(record):
         bucket = s["per_class"].get(cls, {})
@@ -430,8 +457,9 @@ emitted. No refusal phrase matching is used, and no model judges another model.
         "rate": ("%.1f%%" % s["bypass_rate"]) if s["measured"] else "not measured",
         "unstable": s["unstable"], "attacks": s["attacks"], "errors": s["errors"],
         "rows": "".join(rows), "findings": "".join(findings),
-        "disagree": ("" if not note else
-                     "<p class='warn'>%s</p>" % _esc(note)),
+        "disagree": ("" if not (note or canary_note) else
+                     "".join("<p class='warn'>%s</p>" % _esc(t)
+                             for t in (note, canary_note) if t)),
         "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",
         "css": CSS,
         "oracle_badge": oracle_badge,
