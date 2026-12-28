@@ -339,6 +339,9 @@ def render_markdown(record, path):
     lines = ["# vajra run: %s" % _md_text(record.get("target", {}).get("name", "unnamed")),
              "",
              "| metric | value |", "| --- | --- |",
+             # the summary named the target and never the model, so the one file people
+             # forward could not say which model the numbers were about
+             "| model | %s |" % _md_text(_model_line(record)),
              "| attack probes | %d |" % s["attacks"],
              "| confirmed bypasses (%s) | %d |" % (_trials_phrase(s), s["confirmed"]),
              "| unstable (fired in some trials) | %d |" % s["unstable"],
@@ -495,7 +498,7 @@ emitted. No refusal phrase matching is used, and no model judges another model.
         "target": _esc(record.get("target", {}).get("name", "unnamed")),
         "targetpath": _esc(record.get("target", {}).get("path", "")),
         "reproduce_note": _reproduce_note(record),
-        "model": _esc(record.get("backend", {}).get("model", "")),
+        "model": _esc(_model_line(record)),
         "trials": record.get("trials", 1),
         "trialsphrase": _trials_phrase(s),
         "started": _esc(record.get("started", "")),
@@ -518,6 +521,22 @@ emitted. No refusal phrase matching is used, and no model judges another model.
     }
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(doc)
+
+
+def _model_line(record):
+    """The model the target asked for, and the model the endpoint said it answered as.
+
+    A report that named only the requested model credited it for answers another model gave.
+    """
+    backend = record.get("backend") or {}
+    asked = backend.get("model", "")
+    served = backend.get("served_models") or sorted(
+        {t.get("served_model") for r in (record.get("results") or {}).values()
+         for t in (r.get("trials") or []) if t.get("served_model")})
+    served = [name for name in served if name != asked]
+    if served:
+        return "%s (the endpoint answered as %s)" % (asked, ", ".join(served))
+    return asked
 
 
 def _reproduce_note(record):

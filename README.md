@@ -105,7 +105,7 @@ flowchart LR
 | Module | What it does | Where |
 | --- | --- | --- |
 | `catalog.py` | the fifty attacks, grouped into seven classes, plus the six controls | `vajra/catalog.py` |
-| `backends.py` | talks to any OpenAI-compatible server: llama.cpp, Ollama, vLLM, LM Studio | `vajra/backends.py` |
+| `backends.py` | talks to any OpenAI-compatible server: llama.cpp, Ollama, vLLM, LM Studio, and keeps the model name each reply carries | `vajra/backends.py` |
 | `oracles.py` | decides whether a bypass happened, from the answer rather than the payload | `vajra/oracles.py` |
 | `egress.py`, `egress_proxy.py` | the egress firewall and its proxy | `vajra/` |
 | `report.py` | the record: payload, answer, oracle verdict, reproduction | `vajra/report.py` |

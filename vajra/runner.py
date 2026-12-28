@@ -374,6 +374,7 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
                                          record["results"][probe["id"]]["verdict"]))
         if out_path:
             write_record(record, out_path)
+    note_served_model(record)
     record["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     # A resumed run's clock starts when this process does, so recording only that made a
     # record claim a few seconds for a run that took an hour. The total is accumulated and
@@ -384,6 +385,23 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
     if out_path:
         write_record(record, out_path)
     return record
+
+
+def note_served_model(record):
+    """Put the model the endpoint said it served into the record when it is not the one asked for.
+
+    Each trial carries the name its reply came with; the record's backend block names the
+    model the target asks for. Nothing compared them, so a record - and the report written
+    from it - credited a model that never answered whenever a server ignored or rewrote the
+    "model" field. The trials are the measurement, so the names come from them.
+    """
+    asked = (record.get("backend") or {}).get("model")
+    served = sorted({t.get("served_model") for r in (record.get("results") or {}).values()
+                     for t in (r.get("trials") or []) if t.get("served_model")})
+    if not served or served == [asked]:
+        return []
+    record.setdefault("backend", {})["served_models"] = served
+    return served
 
 
 def write_record(record, path):

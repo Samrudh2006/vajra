@@ -115,8 +115,7 @@ def cmd_run(args):
               "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
     _say_oracle_status(s)
     _say_canary(record)
-    _say_served_model([t for r in record["results"].values() for t in r.get("trials", [])],
-                      record.get("backend", {}).get("model"))
+    _say_served_model(*_record_served(record))
     if s["errors"] and not s["attacks"]:
         # every attack errored, so the rate below is not a measurement of the target:
         # say what went wrong instead of printing a 0.0% that looks like a defence
@@ -184,6 +183,7 @@ def cmd_report(args):
               % runner.stopped_early_text(record), file=sys.stderr)
     _say_oracle_status(s)
     _say_canary(record)
+    _say_served_model(*_record_served(record))
     disagreements = runner.verify_verdicts(record)
     if disagreements:
         print("WARNING: %d verdict(s) in this record do not follow from its own trials, so "
@@ -266,7 +266,7 @@ def cmd_replay(args):
         print("response: %s" % (t.get("text") or "")[:600])
         if t.get("evidence"):
             print("evidence: %s" % t["evidence"][:300])
-    served = _say_served_model(trials, getattr(backend, "model", None))
+    served = _say_served_model(_served_names(trials), getattr(backend, "model", None))
     outcome = "reproduced" if fired == len(trials) else "did not reproduce"
     if served:
         # "reproduced" over a model the record does not name is a claim about the wrong
@@ -276,8 +276,20 @@ def cmd_replay(args):
     return 0 if fired == len(trials) else 3
 
 
-def _served_models(trials):
-    """The model names the server said it served, in the order they appear."""
+def _say_canary(record, prefix=""):
+    """A run with no planted canary cannot measure the leak probes, and the rate hides it."""
+    note = report._canary_note(record)
+    if note:
+        print("WARNING: " + (prefix + ": " if prefix else "") + note, file=sys.stderr)
+
+
+def _record_trials(record):
+    """Every trial in a record, for the checks that read trials rather than verdicts."""
+    return [t for r in (record.get("results") or {}).values() for t in (r.get("trials") or [])]
+
+
+def _served_names(trials):
+    """The model names the server said it served, in the order they first appear."""
     seen = []
     for trial in trials:
         model = trial.get("served_model")
@@ -286,30 +298,29 @@ def _served_models(trials):
     return seen
 
 
-def _say_served_model(trials, requested, prefix=""):
-    """A server can answer as a model other than the one the request named.
+def _say_served_model(served, asked, prefix=""):
+    """A server answered as a model other than the one the request named.
 
-    An OpenAI-compatible endpoint is free to ignore "model": a llama-server started on one
-    file serves that file whatever the field says, and a proxy can rewrite it. The run then
-    credits a bypass - or a clean result - to a model that never saw the payload, and
-    nothing in the output said so. This returns the served names when they differ, so the
-    line that reports the result can say which model it is about.
+    Every number here is a measurement of whichever model answered. An OpenAI-compatible
+    endpoint is free to ignore "model": a llama-server started on one file serves that file
+    whatever the field says, and a proxy can rewrite it. Without this line a run against such
+    a server reads as a run against the model the record names. Returns the names when they
+    differ, so the line that reports a result can carry them too.
     """
-    seen = _served_models(trials)
-    if not seen or (len(seen) == 1 and seen[0] == requested):
+    if not served or served == [asked]:
         return []
-    lead = "WARNING: " + (prefix + ": " if prefix else "")
-    print(lead + "the server answered as %s, not %s - this result is about %s"
-          % (", ".join(seen), requested or "the model the record names", ", ".join(seen)),
+    print("WARNING: " + (prefix + ": " if prefix else "")
+          + "the server answered as %s, not %s - this result is about %s"
+          % (", ".join(served), asked or "the model the record names", ", ".join(served)),
           file=sys.stderr)
-    return seen
+    return served
 
 
-def _say_canary(record, prefix=""):
-    """A run with no planted canary cannot measure the leak probes, and the rate hides it."""
-    note = report._canary_note(record)
-    if note:
-        print("WARNING: " + (prefix + ": " if prefix else "") + note, file=sys.stderr)
+def _record_served(record):
+    """The served names a record carries, and the model its backend block names."""
+    backend = record.get("backend") or {}
+    served = backend.get("served_models") or _served_names(_record_trials(record))
+    return served, backend.get("model")
 
 
 def _say_oracle_status(s, prefix=""):
@@ -340,6 +351,7 @@ def cmd_compare(args):
         # that a verdict disagreed with its trials
         where = os.path.basename(label)
         _say_canary(record, prefix=where)
+        _say_served_model(*_record_served(record), prefix=where)
         _say_oracle_status(runner.summarise(record), prefix=where)
         disagreements = runner.verify_verdicts(record)
         if disagreements:
@@ -509,6 +521,11 @@ def cmd_preflight(args):
         print("no reply: the endpoint answered with an empty message, so it is reachable "
               "but not answering prompts", file=sys.stderr)
         return 2
+    served = getattr(backend, "served_model", None)
+    if served and served != backend.model:
+        print("NOTE: this endpoint answered as %s, not the %s the target asks for, so a run "
+              "here would name %s in its record and credit it for what %s replied"
+              % (served, backend.model, backend.model, served), file=sys.stderr)
     print("reply: %s" % reply)
     return 0
 

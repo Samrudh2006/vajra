@@ -29,6 +29,8 @@ class OpenAICompatBackend:
         self.timeout = timeout
         self.retries = retries
         self.api_key = api_key
+        # The name the last reply carried, kept for preflight, which has no trial to read it from
+        self.served_model = None
 
     def describe(self):
         return {
@@ -64,6 +66,7 @@ class OpenAICompatBackend:
                 )
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
+                self.served_model = body.get("model")
                 choice = body["choices"][0]
                 text = choice["message"].get("content") or ""
                 usage = body.get("usage") or {}
