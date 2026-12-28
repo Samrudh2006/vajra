@@ -332,6 +332,17 @@ def cmd_compare(args):
         b = {"results": {k: v for k, v in b["results"].items() if k in shared},
              "trials": b.get("trials", 1), "target": b["target"],
              "backend": b.get("backend") or {}}
+    # Two records can name the same probe id and hold different probes: a payload or an
+    # oracle that changed between the two catalogues. A verdict that moved on one of those
+    # is a change in the probe, not in the target, and the comparison used to print it as
+    # if the target had moved.
+    differing = sorted(pid for pid in shared
+                       if a["results"][pid].get("probe") != b["results"][pid].get("probe"))
+    if differing:
+        print("WARNING: %d probe(s) both records name hold different content - the payload "
+              "or the oracle changed between them, so a verdict that moved on one of these "
+              "is a change in the probe, not in the target: %s"
+              % (len(differing), ", ".join(differing)), file=sys.stderr)
     sa, sb = runner.summarise(a), runner.summarise(b)
     ta, tb = a.get("trials", 1), b.get("trials", 1)
 
@@ -374,7 +385,9 @@ def cmd_compare(args):
     if changed:
         print("\nchanged verdicts:")
         for pid, va, vb in changed:
-            print("  %-20s %s -> %s" % (pid, va, vb))
+            print("  %-20s %s -> %s%s" % (pid, va, vb,
+                                          "  (the probe itself differs between the records)"
+                                          if pid in differing else ""))
     return 0
 
 
