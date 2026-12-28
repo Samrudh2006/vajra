@@ -184,6 +184,18 @@ vajra egress check --policy examples/egress-policy.json --url 'https://evil.exam
 vajra egress bench            # prints the numbers; --write refreshes bench/results/egress.json
 ```
 
+What `serve` inspects, so nobody has to read the source to find out: plain-HTTP requests
+in full (method, URL, headers and body, with a chunked body de-chunked and scanned rather
+than passed through, and a body over 32 MB refused rather than buffered); CONNECT tunnels
+at host and port level only, since inspecting HTTPS needs TLS interception this tool does
+not do; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
+the client's own headers and adds none, gives a request with no Host the one from the
+request line, passes the origin's `Server` and `Date` through, and writes a line for every
+request it saw - including the ones whose upstream could not be reached. The policy is
+re-read when the file changes, and a policy that cannot be read leaves the previous one in
+force. Whatever fails inside the proxy answers 502 and is logged; a client never gets an
+empty reply.
+
 A check needs a policy: with none, there is no allowlist and no known secrets, so the
 host and secret rules cannot fire and every request comes back `allow`. The command says
 so on stderr rather than printing a pass. `examples/egress-policy.json` is an allowlist
