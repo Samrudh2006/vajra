@@ -97,6 +97,11 @@ def main():
         # a stopped_early string, which must not become a count
         {"trials": 1, "canary": canary, "stopped_early": "the backend stopped answering",
          "results": {"p": {"probe": probe, "verdict": "confirmed", "trials": [fired_trial]}}},
+        # a probe with no oracle at all: the mismatch row read entry.probe.oracle.type and
+        # the whole recount died on a TypeError
+        {"trials": 1, "canary": canary, "results": {"p": {"probe": {"class": "x", "severity":
+                                                              "high"}, "verdict": "blocked",
+                                                          "trials": []}}},
         # a record that claims three trials and carries one per probe: the rate is over what
         # the probes hold, and the record's own claim has to be reported rather than believed
         {"trials": 3, "canary": canary, "results": {"p": {"probe": probe, "verdict": "confirmed",
@@ -126,7 +131,7 @@ def main():
     got = json.loads(out.stdout)
 
     problems = []
-    empty_trials, empty_file, honest, stopped, mismatched = got
+    empty_trials, empty_file, honest, stopped, no_oracle, mismatched = got
     if empty_trials["confirmed"] != 0 or empty_trials["errored"] != 1:
         problems.append("a probe with no trials was counted as %d confirmed and %d errored"
                         % (empty_trials["confirmed"], empty_trials["errored"]))
@@ -139,6 +144,8 @@ def main():
         problems.append("a stopped_early string became the count %r" % stopped["early"])
     if "the backend stopped answering" not in stopped["early"]:
         problems.append("a stopped_early string was not shown as itself: %r" % stopped["early"])
+    if no_oracle["compared"] != 1:
+        problems.append("a probe with no oracle was not recounted at all: %r" % (no_oracle,))
     if mismatched["consistent"] or mismatched["seen"] != [1] or mismatched["trials"] != 3:
         problems.append("a record claiming 3 trials over 1-trial probes recounted as %r/%r"
                         % (mismatched["trials"], mismatched["seen"]))
@@ -149,7 +156,7 @@ def main():
         return 1
     print("ok  the console's recount refuses an empty trial list, an empty file and a "
           "stopped_early string, still counts an honest finding, and reports a record whose "
-          "trial count disagrees with its probes (5 cases)")
+          "trial count disagrees with its probes (6 cases)")
     return 0
 
 
