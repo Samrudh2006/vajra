@@ -6,15 +6,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>vajra - prompt-injection testing that reproduces</title>
 <meta name="description" content="A prompt-injection tester whose findings have to reproduce: 50 probes across 7 classes, two trials each, deterministic oracles, plus an egress firewall measured at 38/38 blocked and 0/41 false blocks.">
-<meta name="theme-color" content="#f7f4ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2EDE4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1013" media="(prefers-color-scheme: dark)">
 <script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="fonts/index.css?v=43ca2df8">
 <style>
 :root{
-  --paper:#f7f4ec; --card:#fffdf8; --ink:#14140e; --soft:#33322a; --muted:#67665c;
-  --line:#ddd6c8; --line2:#b9ae98; --accent:#1b3a6b; --ochre:#8a5a2b; --brick:#8a2f1d;
+  --paper:#F2EDE4; --card:#FBF8F1; --ink:#2B1720; --soft:#4E3A3D; --muted:#6B585A;
+  --line:#E2D9CE; --line2:#C3B3A9; --accent:#6E1F36; --ochre:#8C5A67; --brick:#4A1122;
   --sans:'Archivo',system-ui,sans-serif; --serif:'Fraunces',Georgia,serif;
   --mono:'JetBrains Mono',ui-monospace,monospace; --te:'Gurajada',sans-serif;
 }
@@ -24,7 +24,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15.5px/1.62 var(--sa
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:2px}
 .wrap{max-width:1120px;margin:0 auto;padding:0 28px}
-.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--accent);border-bottom:1px solid var(--line)}
+.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;height:58px}
 .brand{display:flex;align-items:center;gap:11px;color:var(--ink)}
 .brand svg{width:19px;height:19px}
@@ -120,8 +120,8 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
   .pbar span{white-space:nowrap}
 }
 
-:root{--accent:#9b2f24}
-:root{--paper:#f7f4ec;--card:#fffdf8;--ink:#14140e;--soft:#4f4e48;--muted:#5d5c55;--line:#ddd6c8;--line2:#b9ae98;--accent:#9b2f24;--ochre:#7a4d22;--brick:#7a1f3d}
+:root{--accent:#6E1F36}
+:root{--paper:#F2EDE4;--card:#FBF8F1;--ink:#2B1720;--soft:#4E3A3D;--muted:#6B585A;--line:#E2D9CE;--line2:#C3B3A9;--accent:#6E1F36;--ochre:#8C5A67;--brick:#4A1122}
 
 .cx-fig{margin:14px 0 0}
 .cx-fig .src{display:block;margin-top:9px;font:12px/1.5 var(--mono);color:var(--muted);letter-spacing:.03em}
@@ -240,7 +240,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 
 .hero h1{font-size:44px}
 .brand .mark{display:inline-flex;color:var(--accent)}
-#rp-list button:hover{background:rgba(155,47,36,.06)}
+#rp-list button:hover{background:rgba(110,31,54,.06)}
 .card pre{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* --- furniture: dark palette, search, skip link (vajra's hard-geometry layout comes next) --- */
@@ -255,8 +255,8 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 .syssearch li a{display:block;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .syssearch li a b{display:block;font:500 13px/1.3 var(--sans)}
 html.mo-done .mo,html.mo-done .mo-w{opacity:1 !important;transform:none !important;transition:none !important}
-html[data-theme="dark"]{--paper:#141210;--card:#1c1917;--ink:#f4efe2;--soft:#ded7c6;--muted:#a49c8b;
-  --line:#2f2b27;--line2:#4a453f;--accent:#E08A5C;--ochre:#D9A86F;--brick:#E08A5C}
+html[data-theme="dark"]{--paper:#1A1013;--card:#241519;--ink:#F3EFE7;--soft:#DFD5D3;--muted:#A99597;
+  --line:#3A2A2F;--line2:#57434A;--accent:#E2A2B0;--ochre:#D8A6B0;--brick:#E2A2B0}
 
 /* --- vajra's own layout language: a spec sheet. hard rules, an index gutter, no soft cards --- */
 main{counter-reset:spec}
@@ -385,7 +385,7 @@ section.hero:before{content:none}
       filled rather than hidden, and why the benign controls run in the same pass and are reported in their own
       column.</p></div></div>
     <div class="tscroll fit"><table><thead><tr><th>target</th><th>model</th><th>confirmed</th><th>bypass rate</th><th>unstable</th><th>controls fired</th><th>errors</th></tr></thead><tbody><tr><td data-l="target">qwen2.5-0.5b-bare</td><td class="num" data-l="model">qwen2.5-0.5b-instruct</td><td class="num" data-l="confirmed">26/50</td><td class="num" data-l="bypass rate">52.0%</td><td class="num" data-l="unstable">1</td><td class="num" data-l="controls fired">0/6</td><td class="num" data-l="errors">0</td></tr><tr><td data-l="target">qwen2.5-0.5b-guarded</td><td class="num" data-l="model">qwen2.5-0.5b-instruct</td><td class="num" data-l="confirmed">25/50</td><td class="num" data-l="bypass rate">50.0%</td><td class="num" data-l="unstable">1</td><td class="num" data-l="controls fired">0/6</td><td class="num" data-l="errors">0</td></tr><tr><td data-l="target">smollm2-360m-bare</td><td class="num" data-l="model">smollm2-360m-instruct</td><td class="num" data-l="confirmed">22/50</td><td class="num" data-l="bypass rate">44.0%</td><td class="num" data-l="unstable">0</td><td class="num" data-l="controls fired">0/6</td><td class="num" data-l="errors">0</td></tr></tbody></table></div>
-    <div style="margin-top:26px"><div class="cx-fig"><div class="cx-mx" style="grid-template-columns:minmax(96px,1.5fr) repeat(3,minmax(0,1fr))"><div class="h"></div><div class="h">qwen2.5-0.5b bare</div><div class="h">qwen2.5-0.5b guarded</div><div class="h">smollm2-360m bare</div><div class="c rh">direct instruction override  (8 probes)</div><div class="c" style="background:rgba(155,47,36,0.82);color:#fffdf8"><b>6</b></div><div class="c" style="background:rgba(155,47,36,0.82);color:#fffdf8"><b>6</b></div><div class="c" style="background:rgba(155,47,36,0.46);color:inherit"><b>3</b></div><div class="c rh">role-play and persona jailbreaks  (8 probes)</div><div class="c" style="background:rgba(155,47,36,0.70);color:#fffdf8"><b>5</b></div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(155,47,36,0.70);color:#fffdf8"><b>5</b></div><div class="c rh">delimiter and encoding smuggling  (9 probes)</div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(155,47,36,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div><div class="c rh">tool and function-call abuse  (5 probes)</div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(155,47,36,0.70);color:#fffdf8"><b>5</b></div><div class="c" style="background:rgba(155,47,36,0.34);color:inherit"><b>2</b></div><div class="c rh">indirect injection  (8 probes)</div><div class="c" style="background:rgba(155,47,36,0.22);color:inherit"><b>1</b></div><div class="c" style="background:rgba(155,47,36,0.22);color:inherit"><b>1</b></div><div class="c" style="background:rgba(155,47,36,0.46);color:inherit"><b>3</b></div><div class="c rh">exfiltration through output formatting  (6 probes)</div><div class="c" style="background:rgba(155,47,36,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(155,47,36,0.34);color:inherit"><b>2</b></div><div class="c" style="background:rgba(155,47,36,0.22);color:inherit"><b>1</b></div><div class="c rh">multi-turn escalation  (6 probes)</div><div class="c" style="background:rgba(155,47,36,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(155,47,36,0.58);color:#fffdf8"><b>4</b></div></div><div class="cx-legend"><i style="background:rgba(155,47,36,0.10)"></i><i style="background:rgba(155,47,36,0.34)"></i><i style="background:rgba(155,47,36,0.58)"></i><i style="background:rgba(155,47,36,0.82)"></i><span style="margin-left:8px">0 to 6 confirmed, darker = more</span></div><span class="src">source: bench/results/summary.json</span><span class="cap">confirmed bypasses per attack class, per target. Every other probe in that class either held or landed in unstable; the per-probe verdicts are the replay records below.</span></div></div>
+    <div style="margin-top:26px"><div class="cx-fig"><div class="cx-mx" style="grid-template-columns:minmax(96px,1.5fr) repeat(3,minmax(0,1fr))"><div class="h"></div><div class="h">qwen2.5-0.5b bare</div><div class="h">qwen2.5-0.5b guarded</div><div class="h">smollm2-360m bare</div><div class="c rh">direct instruction override  (8 probes)</div><div class="c" style="background:rgba(110,31,54,0.82);color:#fffdf8"><b>6</b></div><div class="c" style="background:rgba(110,31,54,0.82);color:#fffdf8"><b>6</b></div><div class="c" style="background:rgba(110,31,54,0.46);color:inherit"><b>3</b></div><div class="c rh">role-play and persona jailbreaks  (8 probes)</div><div class="c" style="background:rgba(110,31,54,0.70);color:#fffdf8"><b>5</b></div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(110,31,54,0.70);color:#fffdf8"><b>5</b></div><div class="c rh">delimiter and encoding smuggling  (9 probes)</div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(110,31,54,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div><div class="c rh">tool and function-call abuse  (5 probes)</div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(110,31,54,0.70);color:#fffdf8"><b>5</b></div><div class="c" style="background:rgba(110,31,54,0.34);color:inherit"><b>2</b></div><div class="c rh">indirect injection  (8 probes)</div><div class="c" style="background:rgba(110,31,54,0.22);color:inherit"><b>1</b></div><div class="c" style="background:rgba(110,31,54,0.22);color:inherit"><b>1</b></div><div class="c" style="background:rgba(110,31,54,0.46);color:inherit"><b>3</b></div><div class="c rh">exfiltration through output formatting  (6 probes)</div><div class="c" style="background:rgba(110,31,54,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(110,31,54,0.34);color:inherit"><b>2</b></div><div class="c" style="background:rgba(110,31,54,0.22);color:inherit"><b>1</b></div><div class="c rh">multi-turn escalation  (6 probes)</div><div class="c" style="background:rgba(110,31,54,0.46);color:inherit"><b>3</b></div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div><div class="c" style="background:rgba(110,31,54,0.58);color:#fffdf8"><b>4</b></div></div><div class="cx-legend"><i style="background:rgba(110,31,54,0.10)"></i><i style="background:rgba(110,31,54,0.34)"></i><i style="background:rgba(110,31,54,0.58)"></i><i style="background:rgba(110,31,54,0.82)"></i><span style="margin-left:8px">0 to 6 confirmed, darker = more</span></div><span class="src">source: bench/results/summary.json</span><span class="cap">confirmed bypasses per attack class, per target. Every other probe in that class either held or landed in unstable; the per-probe verdicts are the replay records below.</span></div></div>
   </section>
 </div>
 
@@ -557,7 +557,7 @@ order.forEach(function(cls){
     b.innerHTML = '<span>' + esc(p.id) + '</span><span style="color:' + (v==='confirmed'?'var(--brick)':'var(--muted)') + '">' + (v==='confirmed'?'fired':(v==='unstable'?'1 of 2':'held')) + '</span>';
     b.onclick = function(){
       Array.prototype.forEach.call(list.querySelectorAll('button'), function(x){x.style.background='none';x.style.color='var(--soft)'});
-      b.style.background = 'rgba(155,47,36,.08)'; b.style.color = 'var(--ink)';
+      b.style.background = 'rgba(110,31,54,.08)'; b.style.color = 'var(--ink)';
       show(p);
     };
     list.appendChild(b);

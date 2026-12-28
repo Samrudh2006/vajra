@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vajra - what the egress firewall does with a request you paste</title>
 <meta name="description" content="Paste a URL, headers and body and this page runs vajra's own egress decision function in your browser: allow or block, the rule, and why. No account, no key, nothing you paste leaves the page.">
-<meta name="theme-color" content="#f7f4ec">
+<meta name="theme-color" content="#F2EDE4">
 <link rel="stylesheet" href="fonts/console.css?v=3d586e66">
 <style>
 :root{
-  --paper:#f7f4ec;--card:#fffdf8;--ink:#14140e;--soft:#4f4e48;--muted:#5d5c55;
-  --line:#ddd6c8;--line2:#b9ae98;--accent:#9b2f24;--ochre:#7a4d22;--brick:#7a1f3d;
-  --green:#1d6b3a;
+  --paper:#F2EDE4;--card:#FBF8F1;--ink:#2B1720;--soft:#4E3A3D;--muted:#6B585A;
+  --line:#E2D9CE;--line2:#C3B3A9;--accent:#6E1F36;--ochre:#8C5A67;--brick:#4A1122;
+  --green:#3C5A45;
   --sans:'Archivo',system-ui,sans-serif;--serif:'Fraunces',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,monospace;
 }
 *{box-sizing:border-box}
@@ -19,7 +19,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15.5px/1.62 var(--sa
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:2px}
 .wrap{max-width:1040px;margin:0 auto;padding:0 28px}
-.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--accent);border-bottom:1px solid var(--line)}
+.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:58px;gap:18px}
 .brand b{font:600 18px/1 var(--sans)}
 .topbar nav a{margin-left:18px;color:var(--soft)}
