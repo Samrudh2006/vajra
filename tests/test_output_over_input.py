@@ -49,6 +49,13 @@ class OutputOverInputTests(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, out.stdout)
         self._still_a_record(self.record)
 
+    def test_out_and_report_at_one_path_is_refused(self):
+        out = self._run("run", "--target", self.target, "--out", self.record,
+                        "--report", self.record, "--max-seconds", "1")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("both point at", out.stderr + out.stdout)
+        self._still_a_record(self.record)
+
     def test_out_pointing_at_the_target_is_refused(self):
         out = self._run("run", "--target", self.target, "--out", self.target,
                         "--max-seconds", "1")

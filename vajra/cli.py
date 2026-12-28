@@ -72,6 +72,12 @@ def cmd_run(args):
                 raise SystemExit("%s points at %s, which is the target this run reads - the "
                                  "record would overwrite it; give it another path"
                                  % ("--out" if path == args.out else "--report", args.target))
+    # --report writes the HTML after the record, so the same path leaves the HTML where the
+    # record was and the run file is gone
+    if args.out and args.report and os.path.realpath(args.out) == os.path.realpath(args.report):
+        raise SystemExit("--out and --report both point at %s - the report is written after "
+                         "the record and would replace it; give them different paths"
+                         % args.out)
     try:
         record = runner.run(
             args.target, trials=args.trials, cls=args.klass, ids=ids, seed=args.seed,
