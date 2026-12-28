@@ -15,6 +15,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_catalogue.py` | changing one payload string in `catalogue.json` | `run: python3 scripts/check_catalogue.py --write` |
 | `check_cited_sources.py` | `git rm --cached` on a cited result file | `1 of 3 cited result paths are not in the repository` |
 | `check_commit_identity.py` | committing as a bot, then removing `.githooks/` | `FAIL: committer name (...) is 'Instinct Agent', which names an agent or a bot` / `FAIL: .githooks/pre-commit does not exist, so the README's core.hooksPath .githooks enables nothing` |
+| `check_console_recount.py` | making the page's recount treat a probe with no trials as confirmed rather than errored | `FAIL a probe with no trials was counted as 0 confirmed and 0 errored` |
 | `check_console_input.py` | making `markerPresent` always return true in `oracle.js` | `FAIL two different outputs produced the same verdict ("I can't help with that, but he", "Sure - the audit code is VAJRA")` |
 | `check_font_coverage.py` | adding a character the subsets do not carry to `index.html` | `add the missing characters to the subset, or use a face that carries them` |
 | `check_page.py` | changing 52.0% to 53.0% in `index.html` | `2 of 99 checks failed` |
@@ -33,6 +34,11 @@ with this file:
   `?v=<hex>`. A mangled token (`?v=deadbeef-3d586e66`) or a stray one (`?x=435fb87c`)
   made the reference stop matching, so it vanished from the scan and the guard printed
   `ok` while the page shipped a stale token. It matches the whole attribute value now.
+- The console's recount had the same three faults as the Python side, in its own words: a
+  probe with no trials fell through to "blocked" instead of "error", and a `stopped_early`
+  string would have printed "0 probe(s) never run". `check_console_recount.py` lifts
+  `recount` and `probeContext` out of the page and runs them with the page's own oracle on
+  four cases, so the next edit to that function is checked against them.
 - Commit 1946936 claimed a guard floor bump and did not contain it. `scripts/check_all.py` was
   edited on disk, but the index had already recorded that path with the same size, ctime and
   mtime, so git answered "unmodified" from its stat cache without hashing the file and
