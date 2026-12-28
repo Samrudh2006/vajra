@@ -530,14 +530,23 @@ def main(argv=None):
     p.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("egress", help="agent egress firewall: check, serve, bench")
-    p.add_argument("egress_command", choices=["check", "serve", "bench"])
-    p.add_argument("--policy", default=None)
-    p.add_argument("--url", default="https://example.com/")
-    p.add_argument("--method", default="GET")
+    p.add_argument("egress_command", choices=["check", "serve", "bench"],
+                   help="check one request against a policy; serve the proxy; bench the "
+                        "rules against the corpus")
+    p.add_argument("--policy", default=None,
+                   help="the policy file. serve re-reads it when the file changes, so an "
+                        "edit takes effect without a restart; a policy that cannot be read "
+                        "leaves the previous one in force")
+    p.add_argument("--url", default="https://example.com/",
+                   help="check: the request to decide on")
+    p.add_argument("--method", default="GET", help="check: the request method")
     p.add_argument("--header", action="append", help="'Name: value', repeatable")
-    p.add_argument("--body", default=None)
-    p.add_argument("--port", type=int, default=8899)
-    p.add_argument("--log", default=None)
+    p.add_argument("--body", default=None, help="check: the request body to scan")
+    p.add_argument("--port", type=int, default=8899,
+                   help="serve: the port to listen on; 0 picks a free one and prints it")
+    p.add_argument("--log", default=None,
+                   help="serve: one JSON line per decision, default ./egress.log; it must "
+                        "not be the policy or the secrets file")
     p.add_argument("--write", action="store_true",
                    help="with bench: refresh bench/results/egress.json instead of only printing")
     p.set_defaults(func=cmd_egress)
