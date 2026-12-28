@@ -14,6 +14,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_asset_versions.py` | turning a token into `?v=deadbeef-3d586e66` | `FAIL console.html loads fonts/console.css?v=deadbeef-3d586e66 but the file's hash is 3d586e66, so the token has to be ?v=3d586e66` |
 | `check_catalogue.py` | changing one payload string in `catalogue.json` | `run: python3 scripts/check_catalogue.py --write` |
 | `check_cited_sources.py` | `git rm --cached` on a cited result file | `1 of 3 cited result paths are not in the repository` |
+| `check_egress_page.py` | pointing `egress.html`'s `fetch` at `nothing.py` instead of `vajra/egress.py` | `FAIL egress.html does not fetch vajra/egress.py, so it is not running the function the CLI runs` |
 | `check_commit_identity.py` | committing as a bot, then removing `.githooks/` | `FAIL: committer name (...) is 'Instinct Agent', which names an agent or a bot` / `FAIL: .githooks/pre-commit does not exist, so the README's core.hooksPath .githooks enables nothing` |
 | `check_readme_flags.py` | renaming `[--trials N]` to `[--tries N]` in the README's usage block | `FAIL the README documents --tries for 'vajra run', and --help does not list it` |
 | `check_console_recount.py` | making the page's recount treat a probe with no trials as confirmed rather than errored | `FAIL a probe with no trials was counted as 0 confirmed and 0 errored` |
@@ -21,6 +22,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_font_coverage.py` | adding a character the subsets do not carry to `index.html` | `add the missing characters to the subset, or use a face that carries them` |
 | `check_page.py` | changing 52.0% to 53.0% in `index.html` | `2 of 99 checks failed` |
 | `check_page_weight.py` | appending 40 KB of CSS to `fonts/console.css` | `FAIL console.html pulls 109594 bytes, budget 109485 (over by 109)` |
+| `check_palette.py` | setting `console.html`'s `--accent` to `#8C8C8C` while the rest of the set keeps `#6E1F36` | `FAIL console.html sets --accent to #8C8C8C, the set's palette says #6E1F36` |
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
 | `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_summary_complete.py` | cutting a run file to 6 probes and adding `stopped_early`, then `bench/measure.py --report` | `FAIL smollm2-360m-bare is a partial run: 6 of 56 probes, the backend stopped answering after 6 probes` |
