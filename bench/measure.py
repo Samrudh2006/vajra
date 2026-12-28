@@ -101,10 +101,14 @@ def run_one(target_path, model, budget):
 def aggregate():
     rows = []
     expected = len(runner.catalog.select())
+    missing = []
     for target_path, _model in TARGETS:
         name = os.path.splitext(os.path.basename(target_path))[0]
         path = os.path.join(HERE, "results", name + ".json")
         if not os.path.exists(path):
+            # a target with no run file used to drop out of the summary without a word, and
+            # the summary then read as if it covered every target
+            missing.append(name)
             continue
         record = json.load(open(path, encoding="utf-8"))
         s = runner.summarise(record)
@@ -134,7 +138,27 @@ def aggregate():
             "elapsed_seconds": s["elapsed_seconds"],
             "probes_recorded": len(record["results"]),
         })
-    with open(os.path.join(HERE, "results", "summary.json"), "w", encoding="utf-8") as fh:
+    summary_path = os.path.join(HERE, "results", "summary.json")
+    if missing:
+        print("no run file for %s, so %s not in this summary"
+              % (", ".join(missing), "it is" if len(missing) == 1 else "they are"),
+              file=sys.stderr)
+    # dropping a row the committed summary already carries is not a smaller summary, it is a
+    # different claim: refuse, and leave the file alone
+    lost = []
+    if os.path.exists(summary_path):
+        try:
+            with open(summary_path, encoding="utf-8") as fh:
+                already = {row["target"] for row in json.load(fh)}
+        except (OSError, ValueError, KeyError, TypeError):
+            already = set()
+        lost = sorted(already - {row["target"] for row in rows})
+    if lost:
+        print("refusing to write %s: it would drop %s, whose run file is missing. Restore the "
+              "run file, or delete the row deliberately" % (
+                  os.path.relpath(summary_path, ROOT), ", ".join(lost)), file=sys.stderr)
+        return None
+    with open(summary_path, "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=1)
     for row in rows:
         note = ""
@@ -159,8 +183,7 @@ def main():
     parser.add_argument("--only", default=None, help="target basename without .json")
     args = parser.parse_args()
     if args.report:
-        aggregate()
-        return 0
+        return 0 if aggregate() is not None else 2
     if args.only and not any(args.only in t for t, _m in TARGETS):
         # a typo in --only used to run nothing and then print the summary as if it had
         print("no target matches --only %r; the targets are: %s"
@@ -180,8 +203,7 @@ def main():
         if run_one(target_path, model, args.budget):
             continue
         break  # budget spent; the next invocation resumes here
-    aggregate()
-    return 0
+    return 0 if aggregate() is not None else 2
 
 
 if __name__ == "__main__":
