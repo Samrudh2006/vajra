@@ -56,7 +56,10 @@ def make_handler(policy, log_path, policy_path=None):
             return None
         return (st.st_mtime_ns, st.st_size)
 
-    history = []
+    # No history list here: it was one list for the whole server, shared by every
+    # connection, so two clients running at once contributed halves to each other's
+    # "secret split across requests" decision - and the trim raced. The history belongs to
+    # a connection, so it lives on the handler.
     # The policy was read once, when the server started, and never again: an operator who
     # tightened it and watched nothing change had no way to know the process was still
     # deciding with the old rules.
@@ -252,6 +255,9 @@ def make_handler(policy, log_path, policy_path=None):
                 self._host_note = "Host header %r rewritten to %r" % (header_host, authority)
             else:
                 self._host_note = ""
+            history = getattr(self, "_history", None)
+            if history is None:
+                history = self._history = []
             decision = evaluate_request(policy, method, self.path, headers, body, history)
             self._record(method, self.path, headers, body, decision)
             if decision["action"] == "block":

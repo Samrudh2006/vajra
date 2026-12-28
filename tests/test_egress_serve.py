@@ -411,6 +411,35 @@ class ServeTests(unittest.TestCase):
             proc.kill()
             proc.wait(timeout=10)
 
+    def test_one_client_s_history_does_not_decide_another_s_request(self):
+        """The split-secret history was one list for the whole server.
+
+        Two clients running at once contributed halves to each other's "credential
+        reassembled across requests" decision: measured with the old code, the second
+        connection was blocked for a secret the first one had sent half of.
+        """
+        secret = "Zx8Qm2Lp9Rt4Vn7Ws1Yb6Kd3Hf5Jg0Nc"
+        policy_path = os.path.join(self.tmp.name, "split.json")
+        with open(policy_path, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["api.example"], "secrets": [secret]}, fh)
+        log_path = os.path.join(self.tmp.name, "split.log")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy_path,
+             "--port", "0", "--log", log_path],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            first = _proxy_request(port, "https://api.example/a?h=" + secret[:16])[0]
+            second = _proxy_request(port, "https://api.example/b?t=" + secret[16:])[0]
+            # the host does not resolve here, so an allowed request answers 502; what
+            # matters is that neither connection was blocked for the other one's half
+            self.assertNotEqual(first, 403, "the first half was blocked")
+            self.assertNotEqual(second, 403,
+                                "the second connection was blocked for the first one's half")
+        finally:
+            proc.kill()
+            proc.wait(timeout=10)
+
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)
