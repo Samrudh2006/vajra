@@ -154,6 +154,18 @@ shapes - header names beyond the ones the corpus used, form, multipart, XML and 
 bodies, userinfo, a URL fragment, a parameter name, a path segment, a DNS label - all of which
 already blocked. The count moved from 50/50 to 51/51 for the one that did not.
 
+### What the page's recount is checked against
+
+The console recounts a published run by judging every stored output with the page's own
+oracle. `scripts/check_oracle_parity.py` drives all 336 recorded trials of the three published
+runs through both the page's `oracle.js` (under node) and the harness's `oracles.py`, and
+requires the same verdict and the same evidence window from both - and both to reproduce the
+verdict the run recorded at the time. That is the corpus every published number rests on,
+rather than a list of fixtures somebody chose. Building it found that the canary is per probe,
+planted in that probe's system prompt, and that one probe hides its marker with zero-width
+characters: reading the run-level fields made 56 verdicts look unreproducible when the check
+was what was wrong.
+
 ### What the bypass rates rest on
 
 Three targets, all half a billion parameters or smaller: qwen2.5-0.5b with a bare prompt,
