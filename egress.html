@@ -127,13 +127,19 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
   body, DNS labels, and the percent-decoded, base64-decoded and hex-decoded forms of each. It cannot read the
   body of an HTTPS request inside a CONNECT tunnel: that needs TLS interception and a trusted local CA, which
   vajra does not install, so a tunnel is judged at host and port level. The default policy here is the example
-  shipped with the tool, not one written for your app - a decision against it is about that policy.</p>
+  shipped with the tool, not one written for your app - a decision against it is about that policy. That example
+  takes its secrets from a file a browser cannot read, so this page adds one demonstration secret to the policy it
+  shows: paste <span class="mono">DEMO-SECRET-0000-1111-2222-3333</span> into the URL or a header to watch the
+  secret rules fire, and paste something else to watch them not fire.</p>
 </div></main>
 
 <script>
 (function () {
   "use strict";
   var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+  /* A demonstration value, not a credential: it exists so a visitor can paste it and watch the
+     secret rules fire. The shipped example policy reads its secrets from a file. */
+  var DEMO_SECRET = "DEMO-SECRET-0000-1111-2222-3333";
   var $ = function (id) { return document.getElementById(id); };
   var runtime = null;
 
@@ -244,6 +250,12 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }).then(function (policy) {
+    /* The example policy names no secrets: it points at secrets_file, which a browser cannot
+       read. So the secret rules - the reason this firewall exists - could not fire here at
+       all, and a visitor pasting a request carrying a credential was told ALLOW. A demo secret
+       is added to the policy this page shows, so the rules can be seen working; the note under
+       the form says the shipped example takes its secrets from a file instead. */
+    policy.secrets = [DEMO_SECRET];
     $("policy").value = JSON.stringify(policy, null, 1);
   }).catch(function () {
     $("policy").value = "{}";
