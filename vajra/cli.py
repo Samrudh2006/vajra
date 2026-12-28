@@ -461,16 +461,8 @@ def cmd_egress(args):
     # A check run with no policy has no allowlist and no known secrets, so the host and
     # secret rules cannot fire and every request comes back "allow". Say what the
     # policy could actually decide, or the verdict reads like a firewall that passed.
-    if not policy.allow:
-        print("policy: no allowlist, so the host rule cannot fire - pass --policy FILE "
-              "to check your own (examples/egress-policy.json is one)", file=sys.stderr)
-    if policy.secrets_file_missing:
-        print("policy: it names a secrets file at %s, which is not there, so the secret rules "
-              "cannot fire and a secret in this request would be allowed"
-              % policy.secrets_file, file=sys.stderr)
-    elif not policy.secrets:
-        print("policy: no secrets known, so the secret rules cannot fire - set secrets_file "
-              "or list them under secrets", file=sys.stderr)
+    for sentence in egress.policy_limits(policy):
+        print("policy: " + sentence, file=sys.stderr)
     headers = {}
     for raw in args.header or []:
         # "--header nocolon" reached the rules as a ValueError from split(): a traceback

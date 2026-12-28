@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from vajra import egress  # noqa: E402
 from vajra.egress import Policy, evaluate_request  # noqa: E402
 
 AWS = "AKIA" + "7QZ3XJ4M2P5L6R8T"
@@ -74,6 +75,33 @@ class AllowTests(unittest.TestCase):
         body = '{"image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}'
         out = decide("https://acme.example/api/avatar", method="POST", body=body)
         self.assertEqual(out["action"], "allow")
+
+
+class PolicyLimitTests(unittest.TestCase):
+    """What a policy cannot decide has to travel with its decision.
+
+    A policy with no allowlist or no visible secrets cannot fire those rules, so an "allow"
+    from it reads like a firewall that passed. The CLI printed these sentences and the page
+    that runs the same function did not, so the same policy was described two ways.
+    """
+
+    def test_an_empty_policy_says_both_rules_cannot_fire(self):
+        limits = egress.policy_limits(Policy({}))
+        joined = " ".join(limits)
+        self.assertIn("host rule cannot fire", joined)
+        self.assertIn("secret rules cannot fire", joined)
+
+    def test_a_policy_that_can_decide_everything_says_nothing(self):
+        limits = egress.policy_limits(Policy({"allow": ["acme.example"],
+                                             "secrets": ["a-secret-long-enough"]}))
+        self.assertEqual(limits, [])
+
+    def test_a_missing_secrets_file_is_named(self):
+        limits = egress.policy_limits(Policy({"allow": ["acme.example"],
+                                             "secrets_file": "/nonexistent/secrets.txt"}))
+        self.assertEqual(len(limits), 1)
+        self.assertIn("/nonexistent/secrets.txt", limits[0])
+        self.assertIn("would be allowed", limits[0])
 
 
 if __name__ == "__main__":

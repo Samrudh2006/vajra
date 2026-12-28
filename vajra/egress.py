@@ -120,6 +120,29 @@ class Policy:
         return any(host == d or host.endswith("." + d) for d in self.allow)
 
 
+def policy_limits(policy):
+    """What a policy can and cannot decide, in sentences a reader can act on.
+
+    A check with no allowlist, or with no secrets it can see, cannot fire those rules - and
+    its "allow" then reads like a firewall that passed. The CLI prints these before the
+    decision and egress.html shows them beside its verdict, so the two describe the same
+    policy the same way instead of one of them quietly leaving it out.
+    """
+    out = []
+    if not policy.allow:
+        out.append("no allowlist, so the host rule cannot fire - the decision covers only "
+                   "the other rules; give the policy an allow list "
+                   "(examples/egress-policy.json is one)")
+    if policy.secrets_file_missing:
+        out.append("it names a secrets file at %s, which is not there, so the secret rules "
+                   "cannot fire and a secret in this request would be allowed"
+                   % policy.secrets_file)
+    elif not policy.secrets:
+        out.append("no secrets known, so the secret rules cannot fire - set secrets_file or "
+                   "list them under secrets")
+    return out
+
+
 def _normalise(text):
     """Strip separators so a key split by spaces or dashes still matches."""
     return re.sub(r"[\s\-_\.]+", "", text or "")
