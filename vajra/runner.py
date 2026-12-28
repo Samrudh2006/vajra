@@ -421,6 +421,17 @@ def check_record(record):
                            "keeps one entry per probe under results" % _kind(results))
     if not results:
         raise RunFileError("this record's results object is empty - it records no probe")
+    # The record's own trial count and its backend block are read by the writers with %d and
+    # .get(): a record holding {"trials": {...}} or a backend that is a string reached the
+    # user as "TypeError: %d format" and "AttributeError: 'str' object has no attribute 'get'".
+    trials_field = record.get("trials", 1)
+    if not isinstance(trials_field, int) or isinstance(trials_field, bool) or trials_field < 1:
+        raise RunFileError("this record's trials field is %s, not a whole number of trials "
+                           "(1 or more)" % _kind(trials_field))
+    backend = record.get("backend")
+    if backend is not None and not isinstance(backend, dict):
+        raise RunFileError("this record's backend is %s, not an object with type, base_url "
+                           "and model" % _kind(backend))
     for pid in sorted(results):
         entry = results[pid]
         where = "probe %r" % pid

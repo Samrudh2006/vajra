@@ -61,6 +61,34 @@ class BackendSentenceTests(unittest.TestCase):
         self.assertIn("unknown backend type", out.stderr)
         self.assertNotIn("Traceback", out.stderr)
 
+    def test_a_record_whose_trials_field_is_not_a_number_is_named(self):
+        """{"trials": {...}} reached the user as "TypeError: %d format" from the writers."""
+        with open(RECORD, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["trials"] = {"a": 1}
+        path = os.path.join(self.tmp.name, "t.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        out = subprocess.run([sys.executable, "-m", "vajra.cli", "report", "--run", path],
+                             cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("trials field", out.stderr)
+
+    def test_a_record_whose_backend_is_a_string_is_named(self):
+        """It reached the user as "AttributeError: 'str' object has no attribute 'get'"."""
+        with open(RECORD, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["backend"] = "openai_compat"
+        path = os.path.join(self.tmp.name, "b.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        out = subprocess.run([sys.executable, "-m", "vajra.cli", "report", "--run", path],
+                             cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("backend is a string", out.stderr)
+
     def test_a_record_with_an_unusable_backend_is_named_by_replay(self):
         with open(RECORD, encoding="utf-8") as fh:
             record = json.load(fh)
