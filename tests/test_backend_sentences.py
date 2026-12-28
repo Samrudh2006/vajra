@@ -45,6 +45,17 @@ class BackendSentenceTests(unittest.TestCase):
         self.assertIn("no base_url", out.stderr)
         self.assertNotIn("Traceback", out.stderr)
 
+    def test_a_backend_with_no_model_is_named(self):
+        """A backend block that names no model used to run with the model "local".
+
+        The endpoint was then asked for a model nobody chose, and a server that ignores the
+        field let the run finish with "local" recorded as the model under test.
+        """
+        out = self._preflight({"type": "openai_compat", "base_url": "http://127.0.0.1:1/v1"})
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no model", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+
     def test_an_unknown_backend_type_is_named(self):
         out = self._preflight({"type": "nope", "base_url": "http://x/v1", "model": "m"})
         self.assertIn("unknown backend type", out.stderr)

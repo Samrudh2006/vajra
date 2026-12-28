@@ -108,9 +108,17 @@ def build_backend(spec):
                          "type, base_url and model, for example "
                          "{\"type\": \"openai_compat\", \"base_url\": "
                          "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
+    if not spec.get("model"):
+        # It used to default to "local" here, so a target that never named a model sent the
+        # endpoint a name nobody chose - and a record that ran against a server ignoring the
+        # field carried "local" as the model that was tested.
+        raise ValueError("this target's backend has no model - a backend block needs "
+                         "type, base_url and model, for example "
+                         "{\"type\": \"openai_compat\", \"base_url\": "
+                         "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
     return OpenAICompatBackend(
         base_url=spec["base_url"],
-        model=spec.get("model", "local"),
+        model=spec["model"],
         temperature=spec.get("temperature", 0.0),
         seed=spec.get("seed", 7),
         max_tokens=spec.get("max_tokens", 64),
