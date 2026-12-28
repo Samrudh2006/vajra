@@ -136,6 +136,19 @@ def main() -> int:
     need("publishedRate(" in page and "published rate is not shown" in page,
          "the published rate's absence is not stated")
 
+    # one click from the landing page to a real result: the link has to be there, name what
+    # it does, and land on the replay rather than on a page that waits for a second click
+    with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as fh:
+        landing = fh.read()
+    link = re.search(r'<a[^>]+href="\./console\.html\?replay=1"[^>]*>(.*?)</a>', landing, re.S)
+    need(link is not None,
+         "the landing page has no one-click link to console.html?replay=1, so a visitor has "
+         "to press a second button before anything happens")
+    if link:
+        words = re.sub(r"<[^>]+>", "", link.group(1)).strip()
+        need("recount" in words.lower(),
+             "the landing page's one-click link does not say what it does (%r)" % words)
+
     need(re.search(r"waited > \d+", page) is not None,
          "auto-replay polls without a bound, so a page that never becomes ready stalls silently")
     need("never became ready" in page, "auto-replay has no named give-up state")

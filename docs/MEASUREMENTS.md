@@ -255,6 +255,7 @@ more, and the CDN files below are the part a first visit pays for.
 | console `?replay=1`, page load complete to figures | 1,143 ms, including the same run file and the recount of 56 probes x 2 trials |
 | console `?replay=1`, cold load in a fresh browser, navigation to figures | 3,600 ms: DOMContentLoaded at 2,089 ms, load at 2,837 ms, then the file in 0.8 s and the result 1.5 s after the click |
 | console `?replay=1`, second load in the same browser | file 0.6 s, result 1.1 s after the click |
+| landing page's "Recount the published run", one click to a recounted result | 2.4 s: 1.2 s to load console.html and 1.2 s for the replay (file 0.6 s), with an outside stopwatch bracketing it at 2.8 s |
 
 The cold figure is the one to quote for a first visit: 3.6 s from navigation to a recounted
 result, of which the page's own work is 1.5 s and the rest is the browser fetching the page
