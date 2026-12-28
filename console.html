@@ -834,7 +834,12 @@ if (new URLSearchParams(location.search).get("replay") === "1") {
   (function autoReplay() {
     if ($("run").disabled) { setTimeout(autoReplay, 120); return; }
     $("run").click();
-    $("figs").scrollIntoView({ block: "center" });
+    /* the figures are hidden until the recount lands, and a hidden element does not
+       scroll: waiting for them is what puts the result on screen instead of below it */
+    (function toFigures() {
+      if ($("figs").classList.contains("hidden")) { setTimeout(toFigures, 120); return; }
+      $("figs").scrollIntoView({ block: "center" });
+    })();
   })();
 }
 </script>
