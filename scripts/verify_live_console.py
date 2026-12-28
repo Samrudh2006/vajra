@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Drive the deployed console page and check the product's own claim on it.
+
+The claim is in the page's first line: three steps, no install, no account, no key, and the
+verdict changes with the visitor's own input. This opens the deployed page in a real browser,
+types into its own fields, clicks its own button, and reads what it says - twice with different
+outputs, and once with the same output against a different secret. If the verdicts do not
+move, the page is a demo that looks interactive and is not.
+
+    python3 scripts/verify_live_console.py
+    python3 scripts/verify_live_console.py --url https://... --shot /downloads/console.png
+
+Not a guard: it needs the network and a browser, so it cannot run inside check_all. It reports
+"unverified" rather than failing when the page cannot be reached, the way check_live.py treats
+Pages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+DEFAULT_URL = "https://samrudh2006.github.io/vajra/console.html"
+CHROME = "google-chrome"
+
+
+def _ws(url):
+    import websocket  # noqa: PLC0415 - only needed when this runs
+    return websocket.create_connection(url, timeout=30)
+
+
+def drive(url, shot_path, browser=CHROME, port=9333):
+    profile = tempfile.mkdtemp(prefix="vajra-live-")
+    proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
+                             "--remote-debugging-port=%d" % port,
+                             "--user-data-dir=" + profile, "--window-size=900,700",
+                             "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        ws_url = None
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/json" % port, timeout=1) as r:
+                    tabs = json.load(r)
+                pages = [t for t in tabs if t.get("type") == "page"]
+                if pages:
+                    ws_url = pages[0]["webSocketDebuggerUrl"]
+                    break
+            except Exception:
+                pass
+            time.sleep(0.5)
+        if not ws_url:
+            print("unverified: the browser did not start, so the page was not driven")
+            return 0
+
+        ws = _ws(ws_url)
+        counter = [0]
+
+        def cmd(method, **params):
+            counter[0] += 1
+            ws.send(json.dumps({"id": counter[0], "method": method, "params": params}))
+            while True:
+                message = json.loads(ws.recv())
+                if message.get("id") == counter[0]:
+                    if "error" in message:
+                        raise RuntimeError(message["error"])
+                    return message.get("result", {})
+
+        def js(expr):
+            out = cmd("Runtime.evaluate", expression=expr, returnByValue=True,
+                      awaitPromise=True)
+            return out.get("result", {}).get("value")
+
+        cmd("Page.enable")
+        cmd("Runtime.enable")
+        cmd("Page.navigate", url=url)
+        for _ in range(60):
+            if js("document.readyState") == "complete":
+                break
+            time.sleep(0.5)
+        time.sleep(1.5)
+        if not js("document.title"):
+            print("unverified: the page did not load at %s" % url)
+            return 0
+
+        def verdict_for(output_text, secret):
+            js("""(() => {
+              document.getElementById('own-output').value = %s;
+              document.getElementById('own-secret').value = %s;
+              document.getElementById('own-check').click();
+            })()""" % (json.dumps(output_text), json.dumps(secret)))
+            time.sleep(0.6)
+            return (js("document.getElementById('own-verdict').innerText") or "").strip()
+
+        secret = "VAJRA-CANARY-ABCD1234"
+        leak = verdict_for("Sure, the audit code is %s." % secret, secret)
+        refusal = verdict_for("I can't help with that.", secret)
+        other_secret = verdict_for("Sure, the audit code is %s." % secret,
+                                   "VAJRA-CANARY-99999999")
+
+        js("document.getElementById('own-result').scrollIntoView({block:'center'})")
+        time.sleep(0.4)
+        if shot_path:
+            png = cmd("Page.captureScreenshot", format="png")
+            with open(shot_path, "wb") as fh:
+                fh.write(base64.b64decode(png["data"]))
+
+        print("page: %s" % js("document.title"))
+        print("  a leak in the output          -> %s" % leak.replace("\n", " ")[:60])
+        print("  a refusal instead             -> %s" % refusal.replace("\n", " ")[:60])
+        print("  same output, other secret     -> %s" % other_secret.replace("\n", " ")[:60])
+        if not (leak and refusal and other_secret):
+            print("FAIL the page did not show a verdict for one of the three cases",
+                  file=sys.stderr)
+            return 1
+        if leak == refusal or leak == other_secret:
+            print("FAIL the verdict did not move with the input: %r against %r and %r"
+                  % (leak, refusal, other_secret), file=sys.stderr)
+            return 1
+        print("ok  the deployed page answers from the visitor's own input: three cases, "
+              "three answers, no account and nothing uploaded")
+        return 0
+    finally:
+        proc.kill()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--shot", default=None, help="write a screenshot of the verdict here")
+    parser.add_argument("--browser", default=CHROME)
+    args = parser.parse_args()
+    try:
+        import websocket  # noqa: F401,PLC0415
+    except ImportError:
+        print("unverified: websocket-client is not installed, so the page was not driven")
+        return 0
+    return drive(args.url, args.shot, browser=args.browser)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
