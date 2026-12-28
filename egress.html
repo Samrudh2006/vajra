@@ -130,7 +130,9 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
   shipped with the tool, not one written for your app - a decision against it is about that policy. That example
   takes its secrets from a file a browser cannot read, so this page adds one demonstration secret to the policy it
   shows: paste <span class="mono">DEMO-SECRET-0000-1111-2222-3333</span> into the URL or a header to watch the
-  secret rules fire, and paste something else to watch them not fire.</p>
+  secret rules fire, and paste something else to watch them not fire. The <span class="mono">secrets_file</span>
+  line is removed from the policy this page shows, because a browser cannot read it - leaving it in made the page say
+  "the secret rules cannot fire" under a decision those rules had just made.</p>
 </div></main>
 
 <script>
@@ -256,6 +258,10 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
        is added to the policy this page shows, so the rules can be seen working; the note under
        the form says the shipped example takes its secrets from a file instead. */
     policy.secrets = [DEMO_SECRET];
+    /* And the file reference goes, because a browser cannot read it: left in, the page told a
+       visitor "the secret rules cannot fire" underneath a decision the secret rules had just
+       made. The line under the form says what was removed and why. */
+    delete policy.secrets_file;
     $("policy").value = JSON.stringify(policy, null, 1);
   }).catch(function () {
     $("policy").value = "{}";
