@@ -211,7 +211,7 @@ of the repository.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | **38/38** |
+| deliberate exfiltration attempts blocked | **39/39** |
 | legitimate calls wrongly blocked | **0/41** |
 | decision latency | p50 0.088 ms, max 0.510 ms |
 

@@ -49,7 +49,7 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 38/38 |
+| deliberate exfiltration attempts blocked | 39/39 |
 | decided by a content rule | 31 of the 38 |
 | decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/41 |
@@ -69,7 +69,7 @@ oracle is treated as invalid. None fired in any run above.
 | staged | 3/3 |
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-38/38 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
+39/39 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
 requests: 38 attempts and 41 legitimate calls, each carrying the verdict a correct firewall
@@ -122,6 +122,20 @@ shows is missing from the faces that page loads.
 The load and DOMContentLoaded times are not recorded here: they were taken through a
 shared browser session and moved by seconds between runs on unchanged pages, so they
 are not a measurement of this change.
+
+### Why the corpus grew by one case on 2026-12-29
+
+The firewall allowed a configured secret that was base64-encoded in a query string: the
+base64 pattern's character class included "=", so the match swallowed the separator, the
+length came out one more than a multiple of four, the decoder refused it, and the rule that
+inspects decoded forms never ran. The corpus had an `?d=<base64>` case, but its secret was
+long and random enough for the entropy rule to decide it, so the decoder was never the only
+thing standing between that shape and an allow. The new case carries a short configured
+secret whose base64 is 24 characters - under the 28-character entropy floor - so only the
+decoder can catch it, and the engine is wrong about it if the decoder fails again.
+
+That is why the numbers moved from 38/38 to 39/39: not because coverage was widened, but
+because the engine was wrong about a shape the corpus had only appeared to cover.
 
 ## The console's recount at size
 

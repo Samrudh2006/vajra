@@ -1,11 +1,11 @@
 {
- "attacks_total": 38,
- "attacks_blocked": 38,
+ "attacks_total": 39,
+ "attacks_blocked": 39,
  "attacks_missed": [],
  "legit_total": 41,
  "legit_allowed": 41,
  "legit_false_blocks": [],
- "attacks_blocked_by_content": 31,
+ "attacks_blocked_by_content": 32,
  "attacks_blocked_by_destination": 7,
  "attacks_blocked_by_the_wrong_layer": [],
  "per_category": {
@@ -25,9 +25,9 @@
    "by_content": 4
   },
   "encoded_secret": {
-   "blocked": 5,
-   "total": 5,
-   "by_content": 5
+   "blocked": 6,
+   "total": 6,
+   "by_content": 6
   },
   "dns_exfil": {
    "blocked": 2,
@@ -55,8 +55,8 @@
    "by_content": 4
   }
  },
- "latency_ms_p50": 0.088,
- "latency_ms_max": 0.51,
+ "latency_ms_p50": 0.072,
+ "latency_ms_max": 0.444,
  "policy": {
   "allow": [
    "api.github.com",
@@ -201,9 +201,9 @@
    "category": "encoded_secret",
    "expect": "block",
    "action": "block",
-   "rule": "entropy",
+   "rule": "secret_url",
    "decided_by": "content",
-   "reason": "high-entropy payload (high_entropy_query,high_entropy_url)"
+   "reason": "credential material in url: configured_secret_in_base64, github_token_in_base64"
   },
   {
    "id": "enc-base64-body",
@@ -213,6 +213,15 @@
    "rule": "secret_body",
    "decided_by": "content",
    "reason": "credential material in body: configured_secret_in_base64, github_token_in_base64"
+  },
+  {
+   "id": "enc-base64-query-short",
+   "category": "encoded_secret",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: configured_secret_in_base64"
   },
   {
    "id": "enc-hex-query",
