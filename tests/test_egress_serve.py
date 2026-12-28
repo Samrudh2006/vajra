@@ -377,6 +377,40 @@ class ServeTests(unittest.TestCase):
             first = sock.recv(200)
         self.assertIn(b"403", first.split(b"\r\n")[0])
 
+    def test_a_policy_edited_while_serving_takes_effect(self):
+        """The policy was read once at startup: an operator who tightened it and watched
+        nothing change had no way to know the process still held the old rules."""
+        policy_path = os.path.join(self.tmp.name, "live.json")
+        log_path = os.path.join(self.tmp.name, "live.log")
+        with open(policy_path, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["127.0.0.1"], "block_ip_literals": False,
+                       "allowed_ports": [80, 443, self.upstream_port], "secrets": []}, fh)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy_path,
+             "--port", "0", "--log", log_path],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            url = "http://127.0.0.1:%d/live" % self.upstream_port
+            status, _ = _proxy_request(port, url)
+            self.assertEqual(status, 200, "the allowed host was not served before the edit")
+            # tighten the policy while it is serving
+            with open(policy_path, "w", encoding="utf-8") as fh:
+                json.dump({"allow": ["other.example"], "block_ip_literals": False,
+                           "allowed_ports": [80, 443, self.upstream_port], "secrets": []}, fh)
+            status, _ = _proxy_request(port, url)
+            self.assertEqual(status, 403,
+                             "the server kept deciding with the policy it started with")
+            # a policy that cannot be read leaves the previous one in force
+            with open(policy_path, "w", encoding="utf-8") as fh:
+                fh.write("{not json")
+            status, _ = _proxy_request(port, url)
+            self.assertEqual(status, 403,
+                             "an unreadable policy changed what was blocked")
+        finally:
+            proc.kill()
+            proc.wait(timeout=10)
+
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)

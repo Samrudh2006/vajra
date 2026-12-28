@@ -46,11 +46,49 @@ _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
         "proxy-connection")
 
 
-def make_handler(policy, log_path):
+def make_handler(policy, log_path, policy_path=None):
+    def _policy_stamp(path):
+        if not path:
+            return None
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
     history = []
+    # The policy was read once, when the server started, and never again: an operator who
+    # tightened it and watched nothing change had no way to know the process was still
+    # deciding with the old rules.
+    state = {"stamp": _policy_stamp(policy_path), "warned": None}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def _reload_policy(self):
+            nonlocal policy
+            if not policy_path:
+                return
+            stamp = _policy_stamp(policy_path)
+            if stamp is None or stamp == state["stamp"]:
+                return
+            state["stamp"] = stamp
+            try:
+                policy = Policy.load(policy_path)
+            except (OSError, ValueError) as err:
+                # ValueError covers both a policy that is not JSON and one whose fields are
+                # the wrong shape: an exception here reached the client as an empty reply.
+                # keep deciding with the policy that was read, and say so once: silently
+                # falling back to anything else would change what is blocked
+                if state["warned"] != str(err):
+                    print("WARNING: the policy at %s changed and could not be read (%s); "
+                          "this server is still running the previous policy"
+                          % (policy_path, err), file=sys.stderr, flush=True)
+                    state["warned"] = str(err)
+                return
+            state["warned"] = None
+            print("policy reloaded from %s" % policy_path, file=sys.stderr, flush=True)
+
         server_version = "vajra-egress"
         # the default appends the interpreter version to every response
         sys_version = ""
@@ -130,6 +168,7 @@ def make_handler(policy, log_path):
                 self.rfile.read(2)  # the CRLF after each chunk
 
         def _handle(self, method):
+            self._reload_policy()
             length = int(self.headers.get("Content-Length") or 0)
             transfer = (self.headers.get("Transfer-Encoding") or "").lower()
             if "chunked" in transfer:
@@ -267,6 +306,7 @@ def make_handler(policy, log_path):
             return self._deny(decision)
 
         def do_CONNECT(self):
+            self._reload_policy()
             host, _, port_text = self.path.partition(":")
             host = (host or "").lower()
             try:
@@ -370,7 +410,8 @@ def serve(policy_path, port=8899, log_path=None):
               "is the record of what was blocked" % (log_path, exc.strerror or exc),
               file=sys.stderr)
         return 2
-    server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path))
+    server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path,
+                                                              policy_path=policy_path))
     # the bound port, not the one that was asked for: with --port 0 the OS picks one, and
     # a message naming 0 leaves the caller with no address to connect to
     print("vajra egress listening on http://127.0.0.1:%d (log %s)"
