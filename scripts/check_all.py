@@ -155,7 +155,7 @@ def run_tests(verbose: bool) -> int:
 # repository is expected to have; raising it when a guard is added is the point, and
 # lowering it has to be a deliberate edit. The test suite is not a guard and is not
 # counted here - that mistake was made once already, with a floor set one too high.
-GUARD_FLOOR = 15
+GUARD_FLOOR = 16
 
 
 def run_all(verbose: bool = True) -> int:
