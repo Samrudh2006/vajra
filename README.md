@@ -192,11 +192,14 @@ of the repository.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | **39/39** |
+| deliberate exfiltration attempts blocked | **38/38** |
 | legitimate calls wrongly blocked | **0/40** |
-| decision latency | p50 0.057 ms, max 0.264 ms |
+| decision latency | p50 0.089 ms, max 0.521 ms |
 
-Both numbers from one run over one corpus of concrete HTTP requests
+31 of the 38 were decided by a content rule and 7 by the destination gate: every case
+but the destination ones is sent to a host the policy allows, so a content rule is what
+blocks it, and the bench fails if the gate answers one of them instead. Both numbers from
+one run over one corpus of concrete HTTP requests
 (`bench/egress_bench.py`): secrets in URL, headers, body, base64/hex/percent
 encoded, split across requests, encoded into DNS labels, cloud metadata, IP
 literals, non-allowlisted hosts, and secrets sent to allowlisted hosts. The

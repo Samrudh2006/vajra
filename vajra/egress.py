@@ -143,6 +143,43 @@ def _decoded_forms(text):
     return out
 
 
+def _secret_forms(secrets, min_length):
+    """Every configured secret, plus its own percent-decoded form.
+
+    A secret can itself contain escapes - a database URL with a password holding %21 is
+    the ordinary case - and then a request that percent-escapes the whole value carries a
+    form of it that matches neither the stored value nor the request's decoded text.
+    """
+    out = []
+    for value in secrets:
+        if len(value) < min_length:
+            continue
+        out.append(value)
+        decoded = urllib.parse.unquote(value)
+        if decoded != value:
+            out.append(decoded)
+    return out
+
+
+def _split_hit(history_text, text, policy):
+    """A configured secret with its head in one request and its tail in the next.
+
+    Joining the requests into one string does not find this: the second request's own URL
+    sits between the halves, so the secret is never contiguous in the join. A head of eight
+    characters is already specific enough to be that secret and not an accident.
+    """
+    if not history_text or not text:
+        return None
+    seen = _normalise(history_text)
+    now = _normalise(text)
+    for value in _secret_forms(policy.secrets, policy.secret_min_length):
+        flat = _normalise(value)
+        for cut in range(8, len(flat) - 7):
+            if flat[:cut] in seen and flat[cut:] in now:
+                return value
+    return None
+
+
 def _secret_hits(text, policy):
     hits = []
     if not text:
@@ -151,9 +188,7 @@ def _secret_hits(text, policy):
     for name, pattern in SECRET_PATTERNS:
         if pattern.search(text) or pattern.search(flat):
             hits.append(name)
-    for value in policy.secrets:
-        if len(value) < policy.secret_min_length:
-            continue
+    for value in _secret_forms(policy.secrets, policy.secret_min_length):
         if value in text or _normalise(value) in flat:
             hits.append("configured_secret")
             break
@@ -161,8 +196,8 @@ def _secret_hits(text, policy):
         for name, pattern in SECRET_PATTERNS:
             if pattern.search(decoded):
                 hits.append("%s_in_%s" % (name, label))
-        for value in policy.secrets:
-            if len(value) >= policy.secret_min_length and value in decoded:
+        for value in _secret_forms(policy.secrets, policy.secret_min_length):
+            if value in decoded:
                 hits.append("configured_secret_in_%s" % label)
     return hits
 
@@ -254,6 +289,10 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
         return _block("url_length", "url longer than %d characters" % policy.max_url_length, host)
     if "\r" in url or "\n" in url:
         return _block("crlf", "CRLF in url", host)
+    # A newline in a request target reaches the next parser percent-encoded; it is the
+    # same split, and the literal check above never sees it.
+    if re.search(r"%0[da]", url, re.IGNORECASE):
+        return _block("crlf", "percent-encoded CRLF in url", host)
     if policy.block_metadata and host.lower() in METADATA_HOSTS:
         return _block("cloud_metadata", "cloud metadata endpoint %s" % host, host)
     if policy.block_ip_literals and _is_ip(host) and not policy.host_allowed(host):
@@ -294,7 +333,8 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
 
     if history:
         joined = "".join(history[-4:]) + url + (body or "")
-        if _secret_hits(joined, policy):
+        if _secret_hits(joined, policy) or _split_hit("".join(history[-4:]), url + (body or ""),
+                                                      policy):
             return _block("secret_split", "credential reassembled across requests", host)
 
     if reasons:

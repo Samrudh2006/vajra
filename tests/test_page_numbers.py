@@ -56,7 +56,7 @@ class PageNumberTests(unittest.TestCase):
                           "attack executions")
 
     def test_the_guard_fails_when_the_egress_pair_moves(self):
-        self.assert_fails(self.page.replace("39/39", "38/39"), "attacks blocked")
+        self.assert_fails(self.page.replace("38/38", "37/38"), "attacks blocked")
 
     def test_the_guard_fails_on_a_number_no_committed_file_produces(self):
         self.assert_fails(self.page.replace("the measured number", "the measured number 412", 1),
