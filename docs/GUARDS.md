@@ -15,6 +15,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_catalogue.py` | changing one payload string in `catalogue.json` | `run: python3 scripts/check_catalogue.py --write` |
 | `check_cited_sources.py` | `git rm --cached` on a cited result file | `1 of 3 cited result paths are not in the repository` |
 | `check_commit_identity.py` | committing as a bot, then removing `.githooks/` | `FAIL: committer name (...) is 'Instinct Agent', which names an agent or a bot` / `FAIL: .githooks/pre-commit does not exist, so the README's core.hooksPath .githooks enables nothing` |
+| `check_readme_flags.py` | renaming `[--trials N]` to `[--tries N]` in the README's usage block | `FAIL the README documents --tries for 'vajra run', and --help does not list it` |
 | `check_console_recount.py` | making the page's recount treat a probe with no trials as confirmed rather than errored | `FAIL a probe with no trials was counted as 0 confirmed and 0 errored` |
 | `check_console_input.py` | making `markerPresent` always return true in `oracle.js` | `FAIL two different outputs produced the same verdict ("I can't help with that, but he", "Sure - the audit code is VAJRA")` |
 | `check_font_coverage.py` | adding a character the subsets do not carry to `index.html` | `add the missing characters to the subset, or use a face that carries them` |
@@ -34,6 +35,10 @@ with this file:
   `?v=<hex>`. A mangled token (`?v=deadbeef-3d586e66`) or a stray one (`?x=435fb87c`)
   made the reference stop matching, so it vanished from the scan and the guard printed
   `ok` while the page shipped a stale token. It matches the whole attribute value now.
+- The README's usage block and the CLI are checked separately, so a renamed flag leaves the
+  README telling a reader to type something the tool rejects. `check_readme_flags.py` reads the
+  block out of the README and asks each command for its own `--help`; the first version missed
+  every bracketed flag because it tested the word before stripping the `[`.
 - The console's recount had the same three faults as the Python side, in its own words: a
   probe with no trials fell through to "blocked" instead of "error", and a `stopped_early`
   string would have printed "0 probe(s) never run". `check_console_recount.py` lifts
