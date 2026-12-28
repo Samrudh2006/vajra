@@ -206,6 +206,23 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertIn(b"host_not_allowed", body)
 
+    def test_a_request_with_no_host_header_gets_one_from_the_request_line(self):
+        """A proxy is addressed in absolute form, and HTTP/1.0 clients send no Host.
+
+        Forwarded without one, an HTTP/1.1 request is refused by the origin and the client
+        sees a failure the egress log called "allow".
+        """
+        _Upstream.last_headers = None
+        request = ("GET http://127.0.0.1:%d/nohost HTTP/1.0\r\n\r\n"
+                   % self.upstream_port)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request.encode())
+            while sock.recv(4096):
+                pass
+        seen = _Upstream.last_headers or {}
+        self.assertEqual(seen.get("Host"), "127.0.0.1:%d" % self.upstream_port,
+                         "the upstream was sent no Host: %r" % (seen,))
+
     def test_a_binary_body_reaches_the_upstream_unchanged(self):
         """A body is scanned as text and forwarded as bytes.
 

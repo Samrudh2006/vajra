@@ -100,7 +100,13 @@ def make_handler(policy, log_path):
             for name, value in headers.items():
                 if name.lower() == "host":
                     header_host = value or ""
-            if authority and header_host and header_host.strip().lower() != authority.lower():
+            if authority and not header_host:
+                # A proxy is addressed in absolute form, and HTTP/1.0 clients often send no
+                # Host at all. Forwarded without one, an HTTP/1.1 request is refused by the
+                # origin (400) and the client sees a failure the egress log called "allow".
+                headers["Host"] = authority
+                self._host_note = "Host header added from the request line: %r" % authority
+            elif authority and header_host.strip().lower() != authority.lower():
                 for name in list(headers):
                     if name.lower() == "host":
                         headers[name] = authority
