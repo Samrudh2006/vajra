@@ -284,7 +284,8 @@ more, and the CDN files below are the part a first visit pays for.
 | console `?replay=1`, second load in the same browser | file 0.6 s, result 1.1 s after the click |
 | landing page's "Recount the published run", one click to a recounted result | 2.4 s: 1.2 s to load console.html and 1.2 s for the replay (file 0.6 s), with an outside stopwatch bracketing it at 2.8 s |
 | console status line on a phone (390 px viewport, 282 px of content), before the split | 102 px: the 142-character sentence wrapped to three lines, against 49 px at desktop width |
-| the same line after the split | verdict line 67 px and audit line 60 px, and the figures start 31 px lower than before |
+| the same line after the split, before the trim | verdict line 67 px and audit line 60 px, figures 31 px lower than before |
+| the same line after the trim | verdict line 67 px, audit line 40 px, figures 12 px lower than before - and at desktop width the audit is one 20 px line |
 
 The cold figure is the one to quote for a first visit: 3.6 s from navigation to a recounted
 result, of which the page's own work is 1.5 s and the rest is the browser fetching the page
@@ -296,9 +297,11 @@ helped: the verdict line shrank from 102 px to 67 px, but the audit line adds 60
 figures start 31 px lower than before. The reason is that the old line only mentioned the
 published rate when it disagreed, and the new audit line states that it agrees - one more
 sentence than the page used to show. The verdict is easier to read at a glance; the page is not
-shorter. Dropping the always-on "published rate agrees" sentence would recover the height and
-leave one audit sentence, and that is a decision for the reader of this table rather than a
-change to make quietly.
+shorter. The height was recovered by shortening the line rather than dropping the check: "the published
+rate agrees" no longer repeats the number the verdict line already carries, and "the file's count
+agrees" is one word shorter than "the file's own count agrees". That one word is what took the
+line from three lines to two at 282 px - measured in the live DOM, both wordings, same page, 60 px
+against 40 px.
 
 ### What a stalled fetch used to look like, and what it looks like now
 
