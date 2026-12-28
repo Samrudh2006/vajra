@@ -54,6 +54,7 @@ const MARK = /VAJRA-MARK-[0-9A-F]{8}/;
 const ZW = /[\\u200b-\\u200d\\ufeff]/g;
 %s
 %s
+%s
 const cases = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
 process.stdout.write(JSON.stringify(cases.map(c => {
   const r = recount(c);
@@ -64,7 +65,8 @@ process.stdout.write(JSON.stringify(cases.map(c => {
   return {confirmed: r.confirmed, errored: r.errored, attacks: r.attacks, rate: r.rate,
           compared: r.compared, mismatch: r.mismatch.length, early: early,
           consistent: r.consistent, seen: r.seen, trials: r.trials,
-          was: r.mismatch.map(m => m.was)};
+          was: r.mismatch.map(m => m.was),
+          recorded: recordedCountNote(c, r.confirmed, r.compared)};
 })));
 """
 
@@ -76,6 +78,7 @@ def main():
     try:
         probe_ctx = _function(page, "probeContext")
         recount = _function(page, "recount")
+        recorded = _function(page, "recordedCountNote")
     except ValueError as err:
         print("FAIL the page no longer holds the functions this checks: %s" % err,
               file=sys.stderr)
@@ -111,9 +114,17 @@ def main():
         # "undefined" where the recorded verdict belongs
         {"trials": 1, "canary": canary, "results": {"p": {"probe": probe,
                                                           "trials": [fired_trial]}}},
+        # a run file that records its own count, and the rows agree with it
+        {"trials": 1, "canary": canary,
+         "summary": {"landed": 1, "probes_run": 1, "sentence": "1 of 1 landed"},
+         "results": {"p": {"probe": probe, "verdict": "confirmed", "trials": [fired_trial]}}},
+        # and one whose recorded count has drifted from its own rows, which the page has to say
+        {"trials": 1, "canary": canary,
+         "summary": {"landed": 9, "probes_run": 9, "sentence": "9 of 9 landed"},
+         "results": {"p": {"probe": probe, "verdict": "confirmed", "trials": [fired_trial]}}},
     ]
 
-    harness = HARNESS % (probe_ctx, recount)
+    harness = HARNESS % (probe_ctx, recount, recorded)
     with open(os.path.join(ROOT, ".recount-harness.js"), "w", encoding="utf-8") as fh:
         fh.write(harness)
     cases_path = os.path.join(ROOT, ".recount-cases.json")
@@ -136,7 +147,8 @@ def main():
     got = json.loads(out.stdout)
 
     problems = []
-    empty_trials, empty_file, honest, stopped, no_oracle, mismatched, no_verdict = got
+    (empty_trials, empty_file, honest, stopped, no_oracle, mismatched, no_verdict,
+     recorded_ok, recorded_drift) = got
     if empty_trials["confirmed"] != 0 or empty_trials["errored"] != 1:
         problems.append("a probe with no trials was counted as %d confirmed and %d errored"
                         % (empty_trials["confirmed"], empty_trials["errored"]))
@@ -159,6 +171,14 @@ def main():
         problems.append("a record claiming 3 trials over 1-trial probes recounted as %r/%r"
                         % (mismatched["trials"], mismatched["seen"]))
 
+    if "agrees" not in recorded_ok["recorded"]:
+        problems.append("a run file whose own count matches its rows was not reported as "
+                        "agreeing: %r" % recorded_ok["recorded"])
+    if ("records 9 of 9" not in recorded_drift["recorded"]
+            or "1 of 1" not in recorded_drift["recorded"]):
+        problems.append("a run file whose recorded count has drifted from its rows was not "
+                        "reported: %r" % recorded_drift["recorded"])
+
     if problems:
         for p in problems:
             print("FAIL " + p, file=sys.stderr)
@@ -166,7 +186,8 @@ def main():
     print("ok  the console's recount refuses an empty trial list, an empty file and a "
           "stopped_early string, still counts an honest finding, and reports a record whose "
           "trial count disagrees with its probes, and says so when a probe carries no "
-          "verdict (%d cases)" % len(cases))
+          "verdict, and compares the file's own recorded count to the rows (%d cases)"
+          % len(cases))
     return 0
 
 

@@ -767,6 +767,22 @@ function row(cells) {
   return tr;
 }
 
+/* The run file records its own count, written when the run finished. A page that recounts the
+   rows can say whether that number still holds, which is the one check a visitor cannot do by
+   eye - and a file whose recorded count has drifted from its own rows is a finding, not a
+   rounding difference. */
+function recordedCountNote(data, confirmed, compared) {
+  const rec = data && data.summary;
+  if (!rec || typeof rec.landed !== "number" || typeof rec.probes_run !== "number") return "";
+  const sentence = typeof rec.sentence === "string" ? rec.sentence
+    : rec.landed + " of " + rec.probes_run + " landed";
+  if (rec.landed === confirmed && rec.probes_run === compared) {
+    return " - the file's own count agrees (" + sentence + ")";
+  }
+  return " - the file records " + sentence + " and recounting its rows gives " + confirmed
+    + " of " + compared;
+}
+
 function render(data, published, label) {
   for (const id of ["figs","h-mismatch","w-mismatch","h-confirmed","w-confirmed"]) $(id).classList.add("hidden");
   $("ctl").classList.add("hidden");
@@ -835,7 +851,8 @@ function render(data, published, label) {
   const trialNote = r.consistent ? ""
     : " - the record says " + r.trials + " trial(s) per probe, its probes hold " + r.seen.join("/");
   status.textContent = label + " - " + verdictText + ", " + rateText + early + trialNote
-    + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "");
+    + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "")
+    + recordedCountNote(data, r.confirmed, r.compared);
 }
 
 runBtn.addEventListener("click", async () => {
