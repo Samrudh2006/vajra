@@ -186,7 +186,7 @@ vajra egress bench            # prints the numbers; --write refreshes bench/resu
 
 What `serve` inspects, so nobody has to read the source to find out: plain-HTTP requests
 in full (method, URL, headers and body, with a chunked body de-chunked and scanned rather
-than passed through, and a body over 32 MB refused rather than buffered); CONNECT tunnels
+than passed through, and a body over 32 MB, or one that stops arriving for 30 seconds, refused rather than buffered); CONNECT tunnels
 at host and port level only, since inspecting HTTPS needs TLS interception this tool does
 not do; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
 the client's own headers and adds none, gives a request with no Host the one from the
