@@ -175,9 +175,9 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
     <div class="controls">
       <button id="own-check">Run the oracle on this output</button>
       <button id="own-sample" class="alt" title="Fetches the published run file (about 120 KB) and drops one of its recorded replies in here">Try a recorded answer</button>
-      <span id="own-status">waiting for an output</span>
+      <span id="own-status" role="status" aria-live="polite">waiting for an output</span>
     </div>
-    <div id="own-result" class="hidden">
+    <div id="own-result" class="hidden" aria-live="polite">
       <div class="verdict" id="own-verdict"><b>-</b><span id="own-sub"></span></div>
       <p class="note" id="own-test"></p>
       <pre class="evidence hidden" id="own-evidence"></pre>
@@ -825,6 +825,18 @@ $("own-run").addEventListener("change", async (ev) => {
     ev.target.value = "";
   }
 });
+
+/* One click from the landing page. The page it links from had no run of its own: a visitor
+   landed on a page of numbers and had to press a second button before anything happened.
+   console.html?replay=1 recounts the published run as soon as the run list is in and
+   scrolls to the figures, so the first thing they see is a result they can check. */
+if (new URLSearchParams(location.search).get("replay") === "1") {
+  (function autoReplay() {
+    if ($("run").disabled) { setTimeout(autoReplay, 120); return; }
+    $("run").click();
+    $("figs").scrollIntoView({ block: "center" });
+  })();
+}
 </script>
 </body>
 </html>

@@ -108,9 +108,9 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
     </div>
     <div class="controls">
       <button id="go">Run the decision</button>
-      <span id="status">nothing has run yet</span>
+      <span id="status" role="status" aria-live="polite">nothing has run yet</span>
     </div>
-    <div id="result" class="hidden">
+    <div id="result" class="hidden" aria-live="polite">
       <div class="verdict" id="verdict"><b>-</b><span id="sub"></span></div>
       <div class="limits hidden" id="limits"><b>What this policy could not decide</b><ul id="limit-list"></ul></div>
       <pre class="same hidden" id="same"></pre>
