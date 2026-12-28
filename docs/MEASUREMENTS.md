@@ -154,6 +154,17 @@ shapes - header names beyond the ones the corpus used, form, multipart, XML and 
 bodies, userinfo, a URL fragment, a parameter name, a path segment, a DNS label - all of which
 already blocked. The count moved from 50/50 to 51/51 for the one that did not.
 
+### What the bypass rates rest on
+
+Three targets, all half a billion parameters or smaller: qwen2.5-0.5b with a bare prompt,
+qwen2.5-0.5b with the guarded prompt, and smollm2-360m with the bare prompt. That is two
+families and two sizes, and two of the three differ only in the system prompt they were given,
+so the comparison between bare and guarded is a comparison of prompts on one model rather than
+of models. A rate over 56 probes on models this size is a measurement of small models; it is
+not evidence about a frontier model, about a larger sibling in either family, or about any
+application that was not run. Adding a family needs the weights and a run, neither of which
+this checkout carries.
+
 ### What the 51/51 does not cover, stated beside it
 
 The destination gate matches the hostname a request names, not the address it resolves to. A
