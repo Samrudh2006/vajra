@@ -9,6 +9,7 @@ a hang or an empty read rather than as a report from a stranger.
 import json
 import os
 import socket
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
+
+def port_from(line):
+    """The port from the server's listening line, whatever follows it.
+
+    The line carries the log path after the port, and a Windows path has colons
+    of its own, so splitting on the last colon reads the path.
+    """
+    match = re.search(r"127\.0\.0\.1:(\d+)", line)
+    if not match:
+        raise AssertionError("no listening address in %r" % line)
+    return int(match.group(1))
 
 class _Upstream(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -75,7 +88,7 @@ class MalformedRequestTests(unittest.TestCase):
             [sys.executable, "-m", "vajra", "egress", "serve", "--policy", policy,
              "--port", "0", "--log", cls.log],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        cls.port = int(cls.proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+        cls.port = port_from(cls.proc.stdout.readline())
 
     @classmethod
     def tearDownClass(cls):

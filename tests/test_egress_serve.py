@@ -14,6 +14,7 @@ import json
 import os
 import signal
 import socket
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
+
+def port_from(line):
+    """The port the server announced, read from its URL.
+
+    The line ends with the log path in parentheses, and a Windows path carries
+    colons of its own, so splitting on the last colon reads the path instead of
+    the port and int() raises on it.
+    """
+    match = re.search(r"127\.0\.0\.1:(\d+)", line)
+    if not match:
+        raise AssertionError("no listening address in %r" % line)
+    return int(match.group(1))
 
 class _Upstream(BaseHTTPRequestHandler):
     last_host = None
@@ -207,7 +221,7 @@ class ServeTests(unittest.TestCase):
         if "listening on http://127.0.0.1:" not in line:
             cls.proc.kill()
             raise AssertionError("the server did not say where it listens: %r" % line)
-        cls.port = int(line.rsplit(":", 1)[1].split()[0])
+        cls.port = port_from(line)
         time.sleep(0.2)
 
     @classmethod
@@ -269,7 +283,7 @@ class ServeTests(unittest.TestCase):
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             line = proc.stdout.readline()
-            port = int(line.rsplit(":", 1)[1].split()[0])
+            port = port_from(line)
             with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
                 sock.sendall(b"GET http://127.0.0.1:9/x HTTP/1.1\r\nHost: h\r\n\r\n")
                 sock.settimeout(10)
@@ -351,7 +365,7 @@ class ServeTests(unittest.TestCase):
              "--port", "0", "--log", log_path],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
-            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            port = port_from(proc.stdout.readline())
             body = ("k=" + secret).encode()
             request = ("POST http://127.0.0.1:%d/up HTTP/1.1\r\nHost: h\r\n"
                        "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
@@ -390,7 +404,7 @@ class ServeTests(unittest.TestCase):
              "--port", "0", "--log", log_path],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
-            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            port = port_from(proc.stdout.readline())
             url = "http://127.0.0.1:%d/live" % self.upstream_port
             status, _ = _proxy_request(port, url)
             self.assertEqual(status, 200, "the allowed host was not served before the edit")
@@ -428,7 +442,7 @@ class ServeTests(unittest.TestCase):
              "--port", "0", "--log", log_path],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
-            port = int(proc.stdout.readline().rsplit(":", 1)[1].split()[0])
+            port = port_from(proc.stdout.readline())
             first = _proxy_request(port, "https://api.example/a?h=" + secret[:16])[0]
             second = _proxy_request(port, "https://api.example/b?t=" + secret[16:])[0]
             # the host does not resolve here, so an allowed request answers 502; what
