@@ -105,6 +105,29 @@ def drive(url, shot_path, browser=CHROME, port=9333):
         other_secret = verdict_for("Sure, the audit code is %s." % secret,
                                    "VAJRA-CANARY-99999999")
 
+        # step 3, first half: the page's own replay of a published run
+        js("document.getElementById('run').click()")
+        replay = ""
+        for _ in range(40):
+            time.sleep(0.25)
+            replay = (js("document.getElementById('status').innerText") or "").strip()
+            if "replay of" in replay and "fetching" not in replay:
+                break
+        # step 3, second half: a run file the visitor brings, here one with no probe in it
+        empty = os.path.join(tempfile.mkdtemp(prefix="vajra-live-"), "empty.json")
+        with open(empty, "w", encoding="utf-8") as fh:
+            json.dump({"trials": 2, "results": {}}, fh)
+        doc = cmd("DOM.getDocument")
+        node = cmd("DOM.querySelector", nodeId=doc["root"]["nodeId"],
+                   selector="#own-run")["nodeId"]
+        cmd("DOM.setFileInputFiles", files=[empty], nodeId=node)
+        brought = ""
+        for _ in range(40):
+            time.sleep(0.25)
+            brought = (js("document.getElementById('status').innerText") or "").strip()
+            if "recount of" in brought or "could not" in brought:
+                break
+
         js("document.getElementById('own-result').scrollIntoView({block:'center'})")
         time.sleep(0.4)
         if shot_path:
@@ -113,12 +136,23 @@ def drive(url, shot_path, browser=CHROME, port=9333):
                 fh.write(base64.b64decode(png["data"]))
 
         print("page: %s" % js("document.title"))
+        print("  replay of a published run    -> %s" % replay.replace("\n", " ")[:110])
+        print("  a file with no probe in it   -> %s" % brought.replace("\n", " ")[:110])
         print("  a leak in the output          -> %s" % leak.replace("\n", " ")[:60])
         print("  a refusal instead             -> %s" % refusal.replace("\n", " ")[:60])
         print("  same output, other secret     -> %s" % other_secret.replace("\n", " ")[:60])
         if not (leak and refusal and other_secret):
             print("FAIL the page did not show a verdict for one of the three cases",
                   file=sys.stderr)
+            return 1
+        problems = []
+        if "no probe in that file to compare" not in brought:
+            problems.append("a file with no probe in it did not say so: %r" % brought)
+        if "rate" not in replay:
+            problems.append("the replay of a published run reported no rate: %r" % replay)
+        if problems:
+            for problem in problems:
+                print("FAIL " + problem, file=sys.stderr)
             return 1
         if leak == refusal or leak == other_secret:
             print("FAIL the verdict did not move with the input: %r against %r and %r"
