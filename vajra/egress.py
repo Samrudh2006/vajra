@@ -399,6 +399,16 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
                           % (where, ", ".join(sorted(set(hits)))), host, hits)
         reasons.extend(_entropy_hits(text, policy, where))
 
+    # A secret split across two header values is still a secret: whoever receives it can
+    # concatenate. Checking each value on its own cannot see it, and json.dumps puts the keys
+    # and quotes between them, so the values are joined with nothing between and checked.
+    if len(headers) > 1:
+        split_hits = _secret_hits("".join(str(v) for v in headers.values()), policy)
+        if split_hits:
+            return _block("secret_headers",
+                          "credential material split across header values: %s"
+                          % ", ".join(sorted(set(split_hits))), host, split_hits)
+
     if history:
         joined = "".join(history[-4:]) + url + (body or "")
         if _secret_hits(joined, policy) or _split_hit("".join(history[-4:]), url + (body or ""),

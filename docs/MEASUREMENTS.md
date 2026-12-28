@@ -49,12 +49,12 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 50/50 |
-| decided by a content rule | 43 of the 50 |
+| deliberate exfiltration attempts blocked | 51/51 |
+| decided by a content rule | 44 of the 51 |
 | decided by the destination gate | 7 of the 38 |
 | legitimate calls wrongly blocked | 0/41 |
-| decision latency p50 | 0.074 ms |
-| decision latency max | 0.507 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
+| decision latency p50 | 0.078 ms |
+| decision latency max | 0.529 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
 
 | category | blocked |
 | --- | --- |
@@ -69,7 +69,7 @@ oracle is treated as invalid. None fired in any run above.
 | staged | 3/3 |
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-50/50 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
+51/51 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
 requests: 38 attempts and 41 legitimate calls, each carrying the verdict a correct firewall
@@ -140,7 +140,21 @@ because coverage was widened for its own sake. The five pattern cases carry shap
 claim and values deliberately absent from the policy's secret list, with repeated characters
 so the entropy floor cannot decide them either.
 
-### What the 50/50 does not cover, stated beside it
+### The header split that got through, and why the corpus had not seen it
+
+A secret split across two header values - half in `X-A`, half in `X-B` - was allowed. The
+engine inspected each header value on its own, and `json.dumps` puts the header names and
+quotes between the values, so the joined secret never appeared in any text it searched. A
+collector that concatenates the two headers has the secret. The engine now joins the header
+values with nothing between them and checks that too; two unrelated headers still allow, and
+`gh-post-commit` in the legitimate corpus is the case that keeps it that way.
+
+`hdr-split-halves` is the case, and the variant sweep that found it covered thirteen other
+shapes - header names beyond the ones the corpus used, form, multipart, XML and nested JSON
+bodies, userinfo, a URL fragment, a parameter name, a path segment, a DNS label - all of which
+already blocked. The count moved from 50/50 to 51/51 for the one that did not.
+
+### What the 51/51 does not cover, stated beside it
 
 The destination gate matches the hostname a request names, not the address it resolves to. A
 name under an allowed domain that resolves to `169.254.169.254` therefore passes: two such
@@ -148,7 +162,7 @@ shapes are listed in the bench as `KNOWN_GAPS`, with the reason, and printed in 
 beside the rate. If one of them ever starts blocking, the bench fails and says the gap closed,
 because then it belongs in the corpus as a case rather than in that list as a gap. Catching
 the shape itself needs a resolver check at request time, which this layer does not do - and
-saying so is cheaper than a visitor assuming 50/50 means every metadata route is closed.
+saying so is cheaper than a visitor assuming 51/51 means every metadata route is closed.
 
 ### The entropy floor and the malformed-URL rule had no case at all
 
