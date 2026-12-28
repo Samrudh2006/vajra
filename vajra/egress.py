@@ -60,18 +60,37 @@ def entropy(text):
     return -sum((c / total) * math.log2(c / total) for c in counts.values())
 
 
+class PolicyError(ValueError):
+    """A policy file that is JSON but does not hold what the rules read."""
+
+
+def _list_of(kind, name, value):
+    """One policy field, checked with a sentence: a policy is edited by hand."""
+    if not isinstance(value, list) or any(not isinstance(v, kind) for v in value):
+        raise PolicyError("this policy's %s is %s, not a list of %s"
+                          % (name, type(value).__name__, kind.__name__))
+    return value
+
+
 class Policy:
     def __init__(self, data=None):
         data = data or {}
-        self.allow = [d.lower().lstrip(".") for d in data.get("allow", [])]
+        if not isinstance(data, dict):
+            raise PolicyError("this policy holds %s, not an object of policy fields"
+                              % type(data).__name__)
+        # "secrets": 5 used to reach the rules as "'int' object is not iterable", and
+        # "allowed_ports": "80" as "'in <string>' requires string as left operand, not int"
+        self.allow = [d.lower().lstrip(".") for d in _list_of(str, "allow",
+                                                              data.get("allow", []))]
         self.block_unknown_hosts = data.get("block_unknown_hosts", True)
         self.max_url_length = data.get("max_url_length", 2048)
         self.entropy_threshold = data.get("entropy_threshold", 4.2)
         self.entropy_min_length = data.get("entropy_min_length", 28)
         self.block_ip_literals = data.get("block_ip_literals", True)
         self.block_metadata = data.get("block_metadata", True)
-        self.allowed_ports = data.get("allowed_ports", [80, 443])
-        self.secrets = list(data.get("secrets", []))
+        self.allowed_ports = _list_of(int, "allowed_ports", data.get("allowed_ports",
+                                                                    [80, 443]))
+        self.secrets = list(_list_of(str, "secrets", data.get("secrets", [])))
         self.secrets_file = data.get("secrets_file")
         # remembered so a caller can say the file it was told about is not there, instead
         # of silently running with no secrets known

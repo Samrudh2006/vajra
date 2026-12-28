@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .egress import redact, Policy, evaluate_request
+from .egress import redact, Policy, PolicyError, evaluate_request
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -238,7 +238,10 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def serve(policy_path, port=8899, log_path=None):
     try:
-        policy = Policy.load(policy_path)
+        try:
+            policy = Policy.load(policy_path)
+        except PolicyError as err:
+            sys.exit("%s: %s" % (policy_path, err))
     except OSError as err:
         print("cannot read the policy at %s: %s - refusing to start, because a server with "
               "no policy allows every host" % (policy_path, err.strerror or err),

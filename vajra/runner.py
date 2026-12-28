@@ -397,11 +397,11 @@ def _kind(value):
         return "null"
     if isinstance(value, list):
         return "a list"
-    if isinstance(value, (int, float, bool)):
-        return "a %s" % type(value).__name__
     if isinstance(value, str):
         return "a string"
-    return "a %s" % type(value).__name__
+    name = type(value).__name__
+    # "a int" is what a reader notices first in a sentence meant to be helpful
+    return ("an %s" if name[0] in "aeiou" else "a %s") % name
 
 
 def check_record(record):
@@ -428,6 +428,12 @@ def check_record(record):
     if not isinstance(trials_field, int) or isinstance(trials_field, bool) or trials_field < 1:
         raise RunFileError("this record's trials field is %s, not a whole number of trials "
                            "(1 or more)" % _kind(trials_field))
+    target = record.get("target")
+    if not isinstance(target, dict) or not isinstance(target.get("name"), str):
+        # compare reads target["name"] and the reports name it: a record without one died
+        # as KeyError: 'target' or "'str' object has no attribute 'get'"
+        raise RunFileError("this record has no target object with a name (found %s) - the "
+                           "reports name the target they ran" % _kind(target))
     backend = record.get("backend")
     if backend is not None and not isinstance(backend, dict):
         raise RunFileError("this record's backend is %s, not an object with type, base_url "
@@ -451,6 +457,10 @@ def check_record(record):
         trials = entry.get("trials")
         if not isinstance(trials, list):
             raise RunFileError("%s has no trials list (found %s)" % (where, _kind(trials)))
+        for position, trial in enumerate(trials, 1):
+            if not isinstance(trial, dict):
+                raise RunFileError("%s holds %s as trial %d, not an object with text and "
+                                   "fired" % (where, _kind(trial), position))
         verdict_ = entry.get("verdict")
         if verdict_ not in VERDICTS:
             raise RunFileError("%s has verdict %r, which is not one of %s"

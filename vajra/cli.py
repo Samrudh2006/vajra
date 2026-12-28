@@ -402,6 +402,8 @@ def cmd_egress(args):
         return subprocess.call([sys.executable, script] + (["--write"] if args.write else []))
     try:
         policy = egress.Policy.load(args.policy)
+    except egress.PolicyError as err:
+        raise SystemExit("%s: %s" % (args.policy, err))
     except OSError as err:
         raise SystemExit("cannot read the policy at %s: %s - a check against a policy that "
                          "does not exist would allow everything"
