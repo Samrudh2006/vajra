@@ -32,6 +32,7 @@ a:hover{text-decoration:underline;text-underline-offset:2px}
 .brand .te{font:400 27px/1 var(--te);color:var(--accent);margin-top:5px}
 nav{display:flex;align-items:center;gap:22px;font-size:13.5px}
 nav a{color:var(--soft)}
+nav a.own{color:var(--accent);font-weight:600}
 nav .src{border:1px solid var(--line2);padding:6px 13px;color:var(--ink)}
 .mono{font-family:var(--mono);font-size:.9em}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:52px;align-items:start;padding:52px 0 40px}
@@ -330,7 +331,7 @@ section.hero:before{content:none}
 <a class="sys-skip" href="#top">Skip to content</a>
 <div class="topbar"><div class="wrap">
   <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 2l9 10-9 10L3 12z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M13 6.5l-4.2 6h3.1l-1 5 4.3-6.2h-3.1z" fill="currentColor"/></svg></span><b>vajra</b><span class="te">వజ్రం</span></a>
-  <nav><a href="#matrix">the numbers</a><a href="#replay">replay</a><a href="#egress">egress</a><a href="#limits">limits</a><a class="src" href="https://github.com/Samrudh2006/vajra">github</a><button class="searchbtn" id="sys-search-open" aria-label="Search the page">/</button><button class="sys-theme" id="sys-theme" aria-label="Toggle dark mode">&#9681;</button></nav>
+  <nav><a href="#matrix">the numbers</a><a href="#replay">replay</a><a href="#egress">egress</a><a href="#limits">limits</a><a class="own" href="./console.html">test your own app</a><a class="src" href="https://github.com/Samrudh2006/vajra">github</a><button class="searchbtn" id="sys-search-open" aria-label="Search the page">/</button><button class="sys-theme" id="sys-theme" aria-label="Toggle dark mode">&#9681;</button></nav>
 </div></div>
 <main id="top">
 <div class="wrap"><div class="hero">
@@ -342,11 +343,11 @@ section.hero:before{content:none}
     bucket and are not counted. Deterministic oracles, negative controls in the same run, and a
     replay command that re-runs one finding from the stored record.</p>
     <div class="btns">
-      <a class="btn" href="./console.html">Use now</a>
+      <a class="btn" href="./console.html">Test your own model app</a>
       <a class="btn alt" href="#replay">Replay a stored finding</a>
       <a class="btn alt" href="https://github.com/Samrudh2006/vajra">Read the source</a>
     </div>
-    <p class="note" style="margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--muted)">Use now hands you a probe to send - a fresh canary and marker, built in the tab - takes your own target's answer, and runs the oracle on your bytes. It also replays every stored trial and recounts the bypass rate, so the published number is one you can check rather than trust.</p>
+    <p class="note" style="margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--muted)">That page hands you a probe to send - a fresh canary and marker, built in the tab - takes your own target's answer, and runs the oracle on your bytes. It also replays every stored trial and recounts the bypass rate, so the published number is one you can check rather than trust.</p>
     <div class="inst">$ python3 bench/measure.py            # resumes; --only &lt;target&gt; runs one<br>
     300 attack executions &middot; 0 errored &middot; 0 negative controls fired</div>
   </div>
