@@ -53,6 +53,17 @@ class _Upstream(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/slow"):
+            # answers only after a pause, so a second request has to be handled while this
+            # one is still open for the proxy to be concurrent at all
+            time.sleep(0.4)
+            body = ("slow answer for " + self.path).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         body = b"upstream says hi"
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -241,6 +252,45 @@ class ServeTests(unittest.TestCase):
         self.assertIn("401", response.split("\r\n")[0])
         self.assertIn('WWW-Authenticate: Basic realm="x"', response)
         self.assertTrue(response.endswith("denied"), "the error body was dropped")
+
+    def test_two_requests_at_once_each_get_their_own_answer(self):
+        """A slow upstream must not let one request's answer reach another's connection."""
+        def log_lines():
+            with open(self.log, encoding="utf-8") as fh:
+                return [line for line in fh if line.strip()]
+
+        before = len(log_lines())
+        answers, errors = {}, []
+
+        def go(tag):
+            try:
+                answers[tag] = _proxy_request(
+                    self.port, "http://127.0.0.1:%d/slow?tag=%d" % (self.upstream_port, tag))
+            except Exception as exc:  # noqa: BLE001 - the failure is the test's subject
+                errors.append("%d: %s" % (tag, exc))
+
+        started = time.time()
+        threads = [threading.Thread(target=go, args=(tag,)) for tag in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+        elapsed = time.time() - started
+
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(answers), [0, 1, 2, 3])
+        for tag, (status, body) in answers.items():
+            self.assertEqual(status, 200, "request %d got %s" % (tag, status))
+            self.assertIn(("slow answer for /slow?tag=%d" % tag).encode(), body,
+                          "request %d got another request's answer: %r" % (tag, body))
+        # four answers, one log line each: a shared buffer would merge or lose them
+        new_lines = log_lines()[before:]
+        self.assertEqual(len(new_lines), 4,
+                         "the log holds %d line(s) for 4 requests" % len(new_lines))
+        for line in new_lines:
+            json.loads(line)  # each line is a whole JSON object, not two spliced together
+        # and they were handled at the same time: four 0.4s answers cannot take 1.6s
+        self.assertLess(elapsed, 1.2, "the requests were serialised (%.2fs)" % elapsed)
 
     def test_the_log_records_both_decisions(self):
         _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
