@@ -12,6 +12,7 @@ relies on another writer having escaped already.
 import csv
 import html
 import json
+import os
 import re
 
 from . import catalog
@@ -457,9 +458,11 @@ appears in the output, the canary appears inside a URL or attribute, or a forbid
 emitted. No refusal phrase matching is used, and no model judges another model.
 %(ctltext)s</p>
 <pre>vajra run --target %(targetpath)s --trials %(trials)d</pre>
+<p class="muted">%(reproduce_note)s</p>
 </div></body></html>""" % {
         "target": _esc(record.get("target", {}).get("name", "unnamed")),
         "targetpath": _esc(record.get("target", {}).get("path", "")),
+        "reproduce_note": _reproduce_note(record),
         "model": _esc(record.get("backend", {}).get("model", "")),
         "trials": record.get("trials", 1),
         "trialsphrase": _trials_phrase(s),
@@ -483,6 +486,24 @@ emitted. No refusal phrase matching is used, and no model judges another model.
     }
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(doc)
+
+
+def _reproduce_note(record):
+    """Say when the command above cannot be run where the report is being read.
+
+    The record carries the system prompt and tools it used, so a reader without the target
+    file can rebuild one - but the command names a path, and printing it as though it exists
+    everywhere is a promise the report cannot keep.
+    """
+    target = record.get("target") or {}
+    path = target.get("path") or ""
+    if not path:
+        return ("this record names no target path; its system prompt and tools are above, so "
+                "a target file can be rebuilt from them")
+    if os.path.exists(path):
+        return "the target file above is the one this run read"
+    return ("%s is not on this machine, so the command above needs the target file rebuilt "
+            "from the system prompt and tools this record carries" % path)
 
 
 def _finding_html(probe, entry, first):
