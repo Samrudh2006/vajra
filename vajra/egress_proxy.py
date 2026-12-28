@@ -57,6 +57,9 @@ def make_handler(policy, log_path):
             # the log is a record of what was blocked, not a copy of the secret
             entry = {"method": method, "url": redact(url, policy), "action": decision["action"],
                      "rule": decision["rule"], "reason": decision["reason"]}
+            note = getattr(self, "_host_note", "")
+            if note:
+                entry["note"] = note
             try:
                 with open(log_path, "a", encoding="utf-8") as fh:
                     fh.write(json.dumps(entry) + "\n")
@@ -84,6 +87,25 @@ def make_handler(policy, log_path):
             # binary upload came out of the proxy corrupted with no error anywhere.
             body = raw.decode("utf-8", "replace")
             headers = {k: v for k, v in self.headers.items() if k.lower() != "proxy-connection"}
+            # A proxied request names its destination twice: in the request line and in the
+            # Host header. The policy decides on the request line, and the header is what the
+            # upstream reads, so a request naming an allowed host in the line and a blocked
+            # one in the header had the allowed server asked to serve the other site. The
+            # header is rewritten to the authority that was decided on, and the original is
+            # kept in the log so the mismatch is still visible there.
+            parts = urllib.parse.urlsplit(self.path)
+            authority = parts.netloc or ""
+            header_host = ""
+            for name, value in headers.items():
+                if name.lower() == "host":
+                    header_host = value or ""
+            if authority and header_host and header_host.strip().lower() != authority.lower():
+                for name in list(headers):
+                    if name.lower() == "host":
+                        headers[name] = authority
+                self._host_note = "Host header %r rewritten to %r" % (header_host, authority)
+            else:
+                self._host_note = ""
             decision = evaluate_request(policy, method, self.path, headers, body, history)
             self._record(method, self.path, headers, body, decision)
             if decision["action"] == "block":

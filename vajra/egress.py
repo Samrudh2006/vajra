@@ -263,6 +263,8 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
     if policy.block_unknown_hosts and not policy.host_allowed(host):
         return _block("host_not_allowed", "host %s is not on the allowlist" % host, host)
 
+
+
     if SENSITIVE_PATH.search(parts.path or ""):
         return _block("sensitive_path", "request for a local credential file %s"
                       % (parts.path or ""), host)

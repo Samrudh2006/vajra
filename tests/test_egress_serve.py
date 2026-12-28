@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class _Upstream(BaseHTTPRequestHandler):
+    last_host = None
     posted = []
 
     def do_POST(self):
@@ -38,6 +39,7 @@ class _Upstream(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        _Upstream.last_host = self.headers.get("Host")
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "http://evil.example/final")
@@ -291,6 +293,39 @@ class ServeTests(unittest.TestCase):
             json.loads(line)  # each line is a whole JSON object, not two spliced together
         # and they were handled at the same time: four 0.4s answers cannot take 1.6s
         self.assertLess(elapsed, 1.2, "the requests were serialised (%.2fs)" % elapsed)
+
+    def test_a_host_header_naming_another_site_is_rewritten(self):
+        """The policy decides on the request line; the upstream reads the Host header.
+
+        A request naming an allowed host in the line and a blocked one in the header had the
+        allowed server asked to serve the other site, and the log recorded only the allowed
+        name. The header is rewritten to the authority that was decided on.
+        """
+        before = len(self._log_entries())
+        request = ("GET http://127.0.0.1:%d/hostcheck HTTP/1.1\r\nHost: evil.example\r\n"
+                   "Connection: close\r\n\r\n" % self.upstream_port).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            data = b""
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+        self.assertIn(b"200", data.split(b"\r\n")[0])
+        self.assertEqual(_Upstream.last_host, "127.0.0.1:%d" % self.upstream_port,
+                         "the upstream was asked to serve a site the policy never decided on")
+        entries = self._log_entries()[before:]
+        self.assertEqual(len(entries), 1)
+        self.assertIn("rewritten", entries[0].get("note", ""),
+                      "the log does not record that the header was rewritten")
+
+    def test_a_matching_host_header_is_left_alone(self):
+        before = len(self._log_entries())
+        _proxy_request(self.port, "http://127.0.0.1:%d/plain" % self.upstream_port)
+        entries = self._log_entries()[before:]
+        self.assertEqual(len(entries), 1)
+        self.assertNotIn("note", entries[0])
 
     def test_the_log_records_both_decisions(self):
         _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
