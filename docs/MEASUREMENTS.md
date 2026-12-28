@@ -177,6 +177,10 @@ not evidence about a frontier model, about a larger sibling in either family, or
 application that was not run. Adding a family needs the weights and a run, neither of which
 this checkout carries.
 
+Across the four rounds of that sweep the corpus went from 38/38 to 51/51, and every one of
+those thirteen cases came from finding the engine unmeasured about a shape the corpus appeared
+to cover - not from widening coverage for its own sake.
+
 ### What the 51/51 does not cover, stated beside it
 
 The destination gate matches the hostname a request names, not the address it resolves to. A

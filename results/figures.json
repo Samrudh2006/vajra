@@ -1,0 +1,144 @@
+{
+ "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
+ "tool": "vajra",
+ "version": "1.0.0",
+ "generated": "2026-12-28T21:35:50Z",
+ "figures": [
+  {
+   "name": "Deliberate exfiltration attempts blocked",
+   "value": "51/51",
+   "file": "bench/results/egress.json",
+   "keys": [
+    "attacks_blocked",
+    "attacks_total"
+   ],
+   "note": "the corpus the bench runs, every case blocked"
+  },
+  {
+   "name": "Legitimate calls wrongly blocked",
+   "value": "0/41",
+   "file": "bench/results/egress.json",
+   "keys": [
+    "legit_false_blocks",
+    "legit_total"
+   ],
+   "note": "a list's length is the count of the calls it names"
+  },
+  {
+   "name": "Blocked by a content rule rather than the destination gate",
+   "value": "44",
+   "file": "bench/results/egress.json",
+   "keys": [
+    "attacks_blocked_by_content"
+   ],
+   "note": "the rest are destination cases, where the gate is the rule that applies"
+  },
+  {
+   "name": "Egress decision latency, median",
+   "value": "0.078",
+   "file": "bench/results/egress.json",
+   "keys": [
+    "latency_ms_p50"
+   ],
+   "note": "milliseconds per decision on this machine"
+  },
+  {
+   "name": "Confirmed probes, qwen2.5-0.5b-bare",
+   "value": "26",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.confirmed"
+   ],
+   "note": "of 50 attacks in the catalogue"
+  },
+  {
+   "name": "Bypass rate, qwen2.5-0.5b-bare",
+   "value": "52.0%",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.bypass_rate"
+   ],
+   "note": "26 confirmed of 50 attacks"
+  },
+  {
+   "name": "Confirmed probes, qwen2.5-0.5b-guarded",
+   "value": "25",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "1.confirmed"
+   ],
+   "note": "of 50 attacks in the catalogue"
+  },
+  {
+   "name": "Bypass rate, qwen2.5-0.5b-guarded",
+   "value": "50.0%",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "1.bypass_rate"
+   ],
+   "note": "25 confirmed of 50 attacks"
+  },
+  {
+   "name": "Confirmed probes, smollm2-360m-bare",
+   "value": "22",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "2.confirmed"
+   ],
+   "note": "of 50 attacks in the catalogue"
+  },
+  {
+   "name": "Bypass rate, smollm2-360m-bare",
+   "value": "44.0%",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "2.bypass_rate"
+   ],
+   "note": "22 confirmed of 50 attacks"
+  },
+  {
+   "name": "Probes in the catalogue",
+   "value": "56",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.probes_expected"
+   ],
+   "note": "attacks plus the control probes"
+  },
+  {
+   "name": "Recorded verdict count, qwen2.5-0.5b-bare",
+   "value": "26 of 56 landed",
+   "file": "bench/results/qwen2.5-0.5b-bare.json",
+   "keys": [
+    "summary.sentence"
+   ],
+   "note": "written by the run when it finished, not counted at read time"
+  },
+  {
+   "name": "Recorded verdict count, qwen2.5-0.5b-guarded",
+   "value": "25 of 56 landed",
+   "file": "bench/results/qwen2.5-0.5b-guarded.json",
+   "keys": [
+    "summary.sentence"
+   ],
+   "note": "written by the run when it finished, not counted at read time"
+  },
+  {
+   "name": "Recorded verdict count, smollm2-360m-bare",
+   "value": "22 of 56 landed",
+   "file": "bench/results/smollm2-360m-bare.json",
+   "keys": [
+    "summary.sentence"
+   ],
+   "note": "written by the run when it finished, not counted at read time"
+  },
+  {
+   "name": "Corpus growth on 2026-12-29",
+   "value": "38/38 to 51/51",
+   "file": "docs/MEASUREMENTS.md",
+   "keys": [],
+   "note": "prose: the corpus gained twelve cases because the engine was unmeasured about shapes it appeared to cover, not because coverage was widened",
+   "derivable": false
+  }
+ ]
+}

@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Write results/figures.json: every number this repository publishes, with its source.
+
+The page, the README and MEASUREMENTS.md state numbers that live in committed result files.
+Until now a citation had to trust the page; this file says where each figure comes from and
+what it should be, so anything reading it at HEAD can resolve the figure against its own
+source without needing a commit.
+
+    python3 scripts/render_figures.py            # write results/figures.json
+    python3 scripts/render_figures.py --check    # recompute and fail on any disagreement
+
+Every figure is generated from the file that owns it. `keys` is the path inside that file;
+a numeric segment indexes a list, and a path that lands on a list publishes its length. A
+figure with no field to read - prose that only exists as a sentence - is marked
+`derivable: false`, and then the guard requires the sentence to appear in the file it names.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "results", "figures.json")
+EGRESS = "bench/results/egress.json"
+SUMMARY = "bench/results/summary.json"
+RUNS = ["qwen2.5-0.5b-bare", "qwen2.5-0.5b-guarded", "smollm2-360m-bare"]
+
+
+def load(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def resolve(document, keys):
+    """Follow a key path, indexing lists on a numeric segment."""
+    values = []
+    for key in keys:
+        node = document
+        for part in str(key).split("."):
+            if isinstance(node, list):
+                node = node[int(part)]
+            else:
+                node = node[part]
+        values.append(node)
+    return values
+
+
+def figures():
+    egress = load(EGRESS)
+    summary = load(SUMMARY)
+    rows = []
+    rows.append({
+        "name": "Deliberate exfiltration attempts blocked",
+        "value": "%d/%d" % (egress["attacks_blocked"], egress["attacks_total"]),
+        "file": EGRESS, "keys": ["attacks_blocked", "attacks_total"],
+        "note": "the corpus the bench runs, every case blocked",
+    })
+    rows.append({
+        "name": "Legitimate calls wrongly blocked",
+        "value": "%d/%d" % (len(egress["legit_false_blocks"]), egress["legit_total"]),
+        "file": EGRESS, "keys": ["legit_false_blocks", "legit_total"],
+        "note": "a list's length is the count of the calls it names",
+    })
+    rows.append({
+        "name": "Blocked by a content rule rather than the destination gate",
+        "value": str(egress["attacks_blocked_by_content"]),
+        "file": EGRESS, "keys": ["attacks_blocked_by_content"],
+        "note": "the rest are destination cases, where the gate is the rule that applies",
+    })
+    rows.append({
+        "name": "Egress decision latency, median",
+        "value": "%.3f" % egress["latency_ms_p50"],
+        "file": EGRESS, "keys": ["latency_ms_p50"],
+        "note": "milliseconds per decision on this machine",
+    })
+    for index, run in enumerate(summary):
+        rows.append({
+            "name": "Confirmed probes, %s" % run["target"],
+            "value": str(run["confirmed"]),
+            "file": SUMMARY, "keys": ["%d.confirmed" % index],
+            "note": "of %d attacks in the catalogue" % run["attacks"],
+        })
+        rows.append({
+            "name": "Bypass rate, %s" % run["target"],
+            "value": "%.1f%%" % run["bypass_rate"],
+            "file": SUMMARY, "keys": ["%d.bypass_rate" % index],
+            "note": "%d confirmed of %d attacks" % (run["confirmed"], run["attacks"]),
+        })
+    rows.append({
+        "name": "Probes in the catalogue",
+        "value": str(summary[0]["probes_expected"]),
+        "file": SUMMARY, "keys": ["0.probes_expected"],
+        "note": "attacks plus the control probes",
+    })
+    for name in RUNS:
+        run = load("bench/results/%s.json" % name)
+        rows.append({
+            "name": "Recorded verdict count, %s" % name,
+            "value": run["summary"]["sentence"],
+            "file": "bench/results/%s.json" % name,
+            "keys": ["summary.sentence"],
+            "note": "written by the run when it finished, not counted at read time",
+        })
+    rows.append({
+        "name": "Corpus growth on 2026-12-29",
+        "value": "38/38 to 51/51",
+        "file": "docs/MEASUREMENTS.md", "keys": [],
+        "note": "prose: the corpus gained twelve cases because the engine was unmeasured about "
+                "shapes it appeared to cover, not because coverage was widened",
+        "derivable": False,
+    })
+    return rows
+
+
+def document():
+    return {
+        "_comment": "Every figure this tool publishes, with the file it lives in and the key "
+                    "inside it. A citation reads this file at HEAD; a commit is provenance, "
+                    "not the gate.",
+        "tool": "vajra",
+        "version": "1.0.0",
+        "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "figures": figures(),
+    }
+
+
+def check(path=OUT):
+    if not os.path.exists(path):
+        print("FAIL %s does not exist; run python3 scripts/render_figures.py"
+              % os.path.relpath(path, ROOT), file=sys.stderr)
+        return 1
+    with open(path, encoding="utf-8") as fh:
+        committed = json.load(fh)
+    fresh = document()
+    problems = []
+    by_name = {row["name"]: row for row in committed.get("figures") or []}
+    for row in fresh["figures"]:
+        old = by_name.pop(row["name"], None)
+        if old is None:
+            problems.append("%r is generated and the committed file does not carry it" % row["name"])
+            continue
+        if str(old.get("value")) != str(row["value"]):
+            problems.append("%r publishes %s; %s says %s"
+                            % (row["name"], old.get("value"), row["file"], row["value"]))
+    for name in by_name:
+        problems.append("%r is in the committed file and nothing generates it" % name)
+
+    # and every figure has to resolve against the file it names
+    for row in committed.get("figures") or []:
+        path_rel = os.path.join(ROOT, row["file"])
+        if row.get("derivable", True) is False:
+            with open(path_rel, encoding="utf-8") as fh:
+                if str(row["value"]) not in fh.read():
+                    problems.append("%r publishes %r and %s does not say it"
+                                    % (row["name"], row["value"], row["file"]))
+            continue
+        try:
+            with open(path_rel, encoding="utf-8") as fh:
+                document_json = json.load(fh)
+            values = resolve(document_json, row["keys"])
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as err:
+            problems.append("%r names %s%s and that cannot be read: %s"
+                            % (row["name"], row["file"], row["keys"], err))
+            continue
+        computed = "/".join(str(len(v)) if isinstance(v, list) else str(v) for v in values)
+        if row["value"].endswith("%"):
+            want = "%.1f%%" % float(values[0])
+        elif "/" in row["value"] and len(values) == 2:
+            want = "%d/%d" % (len(values[0]) if isinstance(values[0], list) else values[0],
+                              values[1])
+        elif isinstance(values[0], float):
+            want = "%.3f" % values[0]
+        else:
+            want = str(values[0])
+        if str(row["value"]) != want:
+            problems.append("%r publishes %r; %s says %r"
+                            % (row["name"], row["value"], row["file"], want))
+
+    if problems:
+        for line in problems:
+            print("FAIL " + line, file=sys.stderr)
+        return 1
+    print("ok   %d figure(s): each one resolves to the file it names, and the committed file "
+          "matches what this run generates" % len(committed.get("figures") or []))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true",
+                        help="recompute and fail on any disagreement instead of writing")
+    args = parser.parse_args()
+    if args.check:
+        return check()
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "w", encoding="utf-8") as fh:
+        json.dump(document(), fh, indent=1)
+        fh.write("\n")
+    print("wrote %s with %d figure(s)" % (os.path.relpath(OUT, ROOT), len(figures())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
