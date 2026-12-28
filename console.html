@@ -621,7 +621,9 @@ function recount(data) {
     if (errs === want || oracleError) v = "error";
     else if (want > 0 && firedTrials.length === want) v = "confirmed";
     else if (firedTrials.length > 0) v = "unstable";
-    if (v !== entry.verdict) mismatch.push({pid, cls: entry.probe.class, oracle: (entry.probe.oracle || {}).type, was: entry.verdict, now: v});
+    /* a record with no verdict for this probe is a record to read carefully, not a
+       mismatch against the word "undefined" */
+    if (v !== entry.verdict) mismatch.push({pid, cls: entry.probe.class, oracle: (entry.probe.oracle || {}).type, was: entry.verdict || "(none in the record)", now: v});
     /* a control that errored never ran, so it is not a control that fired */
     if (entry.probe.class === "control") {
       if (v === "blocked") ctlClean++; else if (v === "error") ctlError++; else ctlFired++;

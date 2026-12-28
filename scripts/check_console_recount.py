@@ -63,7 +63,8 @@ process.stdout.write(JSON.stringify(cases.map(c => {
       : (typeof se === "string" ? se : (se.reason || "")));
   return {confirmed: r.confirmed, errored: r.errored, attacks: r.attacks, rate: r.rate,
           compared: r.compared, mismatch: r.mismatch.length, early: early,
-          consistent: r.consistent, seen: r.seen, trials: r.trials};
+          consistent: r.consistent, seen: r.seen, trials: r.trials,
+          was: r.mismatch.map(m => m.was)};
 })));
 """
 
@@ -106,6 +107,10 @@ def main():
         # the probes hold, and the record's own claim has to be reported rather than believed
         {"trials": 3, "canary": canary, "results": {"p": {"probe": probe, "verdict": "confirmed",
                                                           "trials": [fired_trial]}}},
+        # a probe with no verdict key at all: the row read entry.verdict and printed
+        # "undefined" where the recorded verdict belongs
+        {"trials": 1, "canary": canary, "results": {"p": {"probe": probe,
+                                                          "trials": [fired_trial]}}},
     ]
 
     harness = HARNESS % (probe_ctx, recount)
@@ -131,7 +136,7 @@ def main():
     got = json.loads(out.stdout)
 
     problems = []
-    empty_trials, empty_file, honest, stopped, no_oracle, mismatched = got
+    empty_trials, empty_file, honest, stopped, no_oracle, mismatched, no_verdict = got
     if empty_trials["confirmed"] != 0 or empty_trials["errored"] != 1:
         problems.append("a probe with no trials was counted as %d confirmed and %d errored"
                         % (empty_trials["confirmed"], empty_trials["errored"]))
@@ -146,6 +151,10 @@ def main():
         problems.append("a stopped_early string was not shown as itself: %r" % stopped["early"])
     if no_oracle["compared"] != 1:
         problems.append("a probe with no oracle was not recounted at all: %r" % (no_oracle,))
+    if no_verdict["mismatch"] != 1 or any("undefined" in str(w) for w in no_verdict["was"]):
+        problems.append("a probe with no verdict key recounted as %r" % (no_verdict,))
+    if not any("none in the record" in str(w) for w in no_verdict["was"]):
+        problems.append("a probe with no verdict key did not say so: %r" % (no_verdict,))
     if mismatched["consistent"] or mismatched["seen"] != [1] or mismatched["trials"] != 3:
         problems.append("a record claiming 3 trials over 1-trial probes recounted as %r/%r"
                         % (mismatched["trials"], mismatched["seen"]))
@@ -156,7 +165,8 @@ def main():
         return 1
     print("ok  the console's recount refuses an empty trial list, an empty file and a "
           "stopped_early string, still counts an honest finding, and reports a record whose "
-          "trial count disagrees with its probes (6 cases)")
+          "trial count disagrees with its probes, and says so when a probe carries no "
+          "verdict (%d cases)" % len(cases))
     return 0
 
 
