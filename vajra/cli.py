@@ -421,9 +421,16 @@ def cmd_egress(args):
     elif not policy.secrets:
         print("policy: no secrets known, so the secret rules cannot fire - set secrets_file "
               "or list them under secrets", file=sys.stderr)
-    decision = egress.evaluate_request(policy, args.method, args.url,
-                                       dict(h.split(": ", 1) for h in args.header or []),
-                                       args.body)
+    headers = {}
+    for raw in args.header or []:
+        # "--header nocolon" reached the rules as a ValueError from split(): a traceback
+        # where the command exists to tell someone what their policy does.
+        name, sep, value = raw.partition(":")
+        if not sep or not name.strip():
+            raise SystemExit("--header %r is not a header - write it as 'Name: value', the "
+                             "way it appears in a request" % raw)
+        headers[name.strip()] = value.strip()
+    decision = egress.evaluate_request(policy, args.method, args.url, headers, args.body)
     print("%s  rule=%s  %s" % (decision["action"], decision["rule"], decision["reason"]))
     return 0 if decision["action"] == "allow" else 1
 

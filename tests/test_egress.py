@@ -103,3 +103,25 @@ class PercentEncodedNewlineTests(unittest.TestCase):
         decision = self._decide("https://api.example/x?a=1%0D%0ASet-Cookie:x")
         self.assertEqual(decision["action"], "block")
         self.assertEqual(decision["rule"], "crlf")
+
+
+class CheckHeaderTests(unittest.TestCase):
+    """`--header nocolon` reached the rules as a ValueError from split(): a traceback."""
+
+    def test_a_header_with_no_colon_is_named(self):
+        import subprocess
+        import sys
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run([sys.executable, "-m", "vajra.cli", "egress", "check",
+                              "--url", "https://api.example/x", "--header", "nocolon"],
+                             cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("is not a header", out.stderr)
+        self.assertEqual(out.returncode, 1)
+
+    def test_a_value_holding_a_colon_is_kept_whole(self):
+        from vajra.egress import Policy, evaluate_request
+        policy = Policy({"allow": ["api.example"], "secrets": [], "allowed_ports": [80, 443]})
+        decision = evaluate_request(policy, "GET", "https://api.example/x",
+                                    {"Authorization": "Basic abc:def"})
+        self.assertEqual(decision["action"], "allow")
