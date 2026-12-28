@@ -204,7 +204,7 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
         <select id="pick" aria-label="published run file"></select>
         <button id="run" disabled>Replay the published run</button>
         <label class="filebtn">Choose your own run JSON<input type="file" id="own-run" accept="application/json,.json"></label>
-        <span id="status">loading the run list...</span>
+        <span id="status" role="status" aria-live="polite">loading the page's own script...</span>
       </div>
       <div class="figs hidden" id="figs">
         <div class="fig"><b id="f-attacks">-</b><span>attacks</span></div>
@@ -238,6 +238,27 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
   </div>
 </div></main>
 
+<script>
+/* A page whose own script never starts looks exactly like a slow one: the replay button
+   stays disabled and the status keeps saying it is loading. This runs before anything
+   else, so a visitor gets a named reason instead of a page that sits there. */
+(function () {
+  function el() { return document.getElementById("status"); }
+  window.addEventListener("error", function (e) {
+    var s = el();
+    if (!s || s.dataset.settled) return;
+    s.textContent = "this page could not start - " + (e.message || "a script failed to load")
+      + ". Reload; if it repeats, something on the network is blocking oracle.js or the page's own script.";
+  });
+  setTimeout(function () {
+    var s = el(), b = document.getElementById("run");
+    if (s && b && b.disabled && !s.dataset.settled) {
+      s.textContent = "still starting after 15s: the replay button never became ready, so the "
+        + "page's own script did not finish. Reload; if it repeats, oracle.js did not load.";
+    }
+  }, 15000);
+})();
+</script>
 <script src="oracle.js?v=56d2d8a9"></script>
 <script>
 const RUNS = ["qwen2.5-0.5b-bare", "qwen2.5-0.5b-guarded", "smollm2-360m-bare"];
@@ -634,7 +655,49 @@ for (const name of RUNS) {
   pick.appendChild(o);
 }
 status.textContent = "run list ready - replay a published run, or choose your own";
+status.dataset.settled = "1";
 runBtn.disabled = false;
+
+/* A fetch that never settles used to leave the status on "fetching ..." forever, so a slow
+   connection and a broken page looked the same. Every wait now has a deadline and names
+   the file that missed it. */
+function withDeadline(promise, ms, what) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("no response from " + what + " after "
+      + (ms / 1000) + "s")), ms);
+    promise.then((v) => { clearTimeout(timer); resolve(v); },
+                 (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+
+/* Progress a visitor can see: the status carries the elapsed seconds, so a slow fetch
+   reads as slow rather than as nothing happening. */
+function ticking(label) {
+  const started = Date.now();
+  const paint = () => {
+    status.textContent = label + " (" + ((Date.now() - started) / 1000).toFixed(0) + "s)";
+  };
+  paint();
+  const timer = setInterval(paint, 1000);
+  return {stop() { clearInterval(timer); return (Date.now() - started) / 1000; }};
+}
+
+/* The published rate is a second file. Waiting for it before showing the recount meant a
+   slow summary.json could hold back a result the page already had, so it is asked for
+   separately and its absence is stated rather than fatal. */
+async function publishedRate(name) {
+  try {
+    const res = await withDeadline(fetch(RAW + "summary.json", {cache: "no-store"}), 8000,
+                                   "bench/results/summary.json");
+    if (!res.ok) return {rate: undefined, why: "HTTP " + res.status + " from summary.json"};
+    const rows = await res.json();
+    const row = rows.find((s) => s.target === name) || {};
+    return {rate: row.bypass_rate, why: row.bypass_rate === undefined
+      ? "summary.json has no row for " + name : ""};
+  } catch (err) {
+    return {rate: undefined, why: err.message};
+  }
+}
 
 function probeContext(entry, data) {
   const trials = (entry.trials || []);
@@ -778,20 +841,26 @@ function render(data, published, label) {
 runBtn.addEventListener("click", async () => {
   const name = pick.value;
   runBtn.disabled = true;
-  status.textContent = "fetching " + name + ".json";
+  const began = Date.now();
+  const tick = ticking("fetching bench/results/" + name + ".json");
   try {
-    const [runRes, sumRes] = await Promise.all([
-      fetch(RAW + name + ".json", {cache: "no-store"}),
-      fetch(RAW + "summary.json", {cache: "no-store"}),
-    ]);
-    if (!runRes.ok) throw new Error("HTTP " + runRes.status);
+    const runRes = await withDeadline(fetch(RAW + name + ".json", {cache: "no-store"}), 20000,
+                                      "bench/results/" + name + ".json");
+    if (!runRes.ok) {
+      throw new Error("HTTP " + runRes.status + " from bench/results/" + name + ".json");
+    }
     const data = await runRes.json();
-    const summary = sumRes.ok ? await sumRes.json() : [];
-    const published = (summary.find(s => s.target === data.target.name) || {}).bypass_rate;
-    status.textContent = "replaying " + Object.keys(data.results).length + " probes";
-    render(data, published, "replay of " + name);
+    const fetched = tick.stop();
+    status.textContent = "replaying " + Object.keys(data.results).length + " probes...";
+    const pub = await publishedRate(data.target.name);
+    render(data, pub.rate, "replay of " + name);
+    status.textContent += " - file in " + fetched.toFixed(1) + "s, result in "
+      + ((Date.now() - began) / 1000).toFixed(1) + "s"
+      + (pub.why ? " (" + pub.why + ", so the published rate is not shown)" : "");
   } catch (err) {
-    status.textContent = "replay failed - " + err.message;
+    tick.stop();
+    status.textContent = "replay failed - " + err.message
+      + ". The run files are static, so a reload usually fixes it.";
   } finally {
     runBtn.disabled = false;
   }
@@ -831,8 +900,17 @@ $("own-run").addEventListener("change", async (ev) => {
    console.html?replay=1 recounts the published run as soon as the run list is in and
    scrolls to the figures, so the first thing they see is a result they can check. */
 if (new URLSearchParams(location.search).get("replay") === "1") {
+  let waited = 0;
   (function autoReplay() {
-    if ($("run").disabled) { setTimeout(autoReplay, 120); return; }
+    if ($("run").disabled) {
+      waited += 120;
+      if (waited > 20000) {
+        status.textContent = "the replay button never became ready (20s), so there is nothing "
+          + "to recount - reload the page; if it repeats, oracle.js did not load.";
+        return;
+      }
+      setTimeout(autoReplay, 120); return;
+    }
     $("run").click();
     /* the figures are hidden until the recount lands, and a hidden element does not
        scroll: waiting for them is what puts the result on screen instead of below it */
