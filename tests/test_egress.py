@@ -150,3 +150,34 @@ class OutOfRangePortTests(unittest.TestCase):
         decision = evaluate_request(policy, "GET", "http://api.example:99999/x")
         self.assertEqual(decision["action"], "block")
         self.assertEqual(decision["rule"], "port")
+
+class UnparsableUrlTests(unittest.TestCase):
+    """A "[" with no matching "]" is not a URL the parser can read.
+
+    urlsplit raises ValueError("Invalid IPv6 URL"), which reached the CLI as a traceback
+    and the proxy as a dead handler - the same shape as the out-of-range port, one parse
+    step earlier. The firewall has to decide, and with nothing it can inspect the
+    decision is a block.
+    """
+
+    def test_the_cli_decides_instead_of_raising(self):
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run([sys.executable, "-m", "vajra.cli", "egress", "check",
+                              "--url", "https://[/x"],
+                             cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("rule=malformed_url", out.stdout)
+
+    def test_the_rule_is_the_malformed_url_rule(self):
+        for url in ("https://[/x", "https://[{", "http://]x/"):
+            with self.subTest(url=url):
+                decision = evaluate_request(Policy({"allow": ["api.example"]}), "GET", url)
+                self.assertEqual(decision["action"], "block")
+                self.assertEqual(decision["rule"], "malformed_url")
+
+    def test_a_valid_ipv6_url_is_still_decided(self):
+        decision = evaluate_request(Policy({"allow": ["api.example"]}), "GET", "http://[::1]/x")
+        self.assertEqual(decision["action"], "block")
+        self.assertEqual(decision["rule"], "ip_literal")

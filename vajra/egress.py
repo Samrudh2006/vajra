@@ -297,8 +297,16 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
     """Return a decision dict: action, rule, reasons, host, and the signals."""
     headers = headers or {}
     reasons = []
-    parts = urllib.parse.urlsplit(url)
-    host = parts.hostname or ""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError as exc:
+        # urlsplit raises on a "[" with no matching "]", and .hostname raises on the same
+        # shape. The port branch below learned this lesson first; a URL the parser cannot
+        # read is a decision to make, not a traceback for the CLI and a dropped socket for
+        # the proxy. Nothing about it can be inspected, so it is refused.
+        return _block("malformed_url", "the url could not be parsed (%s), so nothing about "
+                      "it can be inspected" % exc, "")
     scheme = (parts.scheme or "").lower()
     try:
         port = parts.port or (443 if scheme == "https" else 80)
