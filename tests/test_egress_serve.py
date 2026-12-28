@@ -365,6 +365,18 @@ class ServeTests(unittest.TestCase):
             proc.kill()
             proc.wait(timeout=10)
 
+    def test_a_declared_body_over_the_limit_is_refused(self):
+        """The 32 MB cap only applied to chunked bodies: a declared Content-Length of
+        10 GB was buffered in full to scan it."""
+        request = ("POST http://127.0.0.1:%d/up HTTP/1.1\r\nHost: h\r\n"
+                   "Content-Length: 999999999\r\nConnection: close\r\n\r\n"
+                   % self.upstream_port).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as sock:
+            sock.sendall(request)
+            sock.settimeout(10)
+            first = sock.recv(200)
+        self.assertIn(b"403", first.split(b"\r\n")[0])
+
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")
         self.assertEqual(status, 403)

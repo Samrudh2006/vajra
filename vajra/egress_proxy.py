@@ -141,6 +141,15 @@ def make_handler(policy, log_path):
                     self._record(method, self.path, {}, "", decision)
                     return self._deny(decision)
                 raw = chunked_body
+            elif length > MAX_BODY:
+                # The cap only applied to chunked bodies, so a client could declare a
+                # 10 GB Content-Length and have the proxy buffer it.
+                decision = {"action": "block", "rule": "body", "host": "",
+                            "reason": "the request body is %d bytes, over the %d-byte limit "
+                            "this proxy will buffer to scan it" % (length, MAX_BODY)}
+                self._record(method, self.path, {}, "", decision)
+                self.close_connection = True
+                return self._deny(decision)
             else:
                 raw = self.rfile.read(length) if length else b""
             # The body is scanned as text and forwarded as the bytes that arrived. Reading
