@@ -16,7 +16,7 @@ import re
 
 from . import catalog
 from .runner import (summarise, verify_verdicts, stopped_early_text,
-                     check_for_counts)
+                     check_for_counts, record_warnings)
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "-": 4}
 
@@ -75,6 +75,23 @@ def _canary_note(record):
     return ("no canary was planted in this target's system prompt, so the %d leak probe(s) in "
             "this record could only come back blocked and the rate counts them as holds; "
             "marker and tool-call probes still count" % len(leak))
+
+
+def _notes(record):
+    """Every sentence the CLI warns with, in the order it warns.
+
+    The CLI prints these to stderr. The HTML, the Markdown and the SARIF are the files people
+    read and forward, and each one carried some of the claims without the warning; keeping one
+    list means a new warning cannot reach only the terminal.
+    """
+    out = list(record_warnings(record))
+    note = _disagreement_note(_disagreements(record))
+    if note:
+        out.append(note)
+    note = _canary_note(record)
+    if note:
+        out.append(note)
+    return out
 
 
 def _disagreement_note(disagreements):
@@ -181,9 +198,8 @@ def render_sarif(record, path):
                                 "export cannot show the reproduction: %s"
                                 % (len(unsupported), ", ".join(unsupported[:5]))},
         })
-    canary_note = _canary_note(record)
-    if canary_note:
-        notes.append({"level": "warning", "message": {"text": canary_note}})
+    for sentence in _notes(record):
+        notes.append({"level": "warning", "message": {"text": sentence}})
     if not s["measured"]:
         notes.append({
             "level": "error",
@@ -303,18 +319,14 @@ def render_markdown(record, path):
              ""]
     lines.append("## Confirmed findings")
     lines.append("")
-    note = _disagreement_note(_disagreements(record))
-    if note:
+    for note in _notes(record):
         lines.append("> " + note)
         lines.append("")
     if not record["results"]:
         lines.append("_This record holds no probe, so it measured nothing: no verdict, "
                      "no rate._")
         lines.append("")
-    canary_note = _canary_note(record)
-    if canary_note:
-        lines.append("> " + canary_note)
-        lines.append("")
+
     for pid, entry in sorted(record["results"].items(),
                              key=lambda kv: (SEV_ORDER.get(kv[1]["probe"]["severity"], 9),
                                              kv[0])):
@@ -371,8 +383,7 @@ overflow-x:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
 
 def render_html(record, path):
     s = summarise(record)
-    note = _disagreement_note(_disagreements(record))
-    canary_note = _canary_note(record)
+    notes = _notes(record)
     rows = []
     for cls, label in _classes(record):
         bucket = s["per_class"].get(cls, {})
@@ -457,9 +468,7 @@ emitted. No refusal phrase matching is used, and no model judges another model.
         "rate": ("%.1f%%" % s["bypass_rate"]) if s["measured"] else "not measured",
         "unstable": s["unstable"], "attacks": s["attacks"], "errors": s["errors"],
         "rows": "".join(rows), "findings": "".join(findings),
-        "disagree": ("" if not (note or canary_note) else
-                     "".join("<p class='warn'>%s</p>" % _esc(t)
-                             for t in (note, canary_note) if t)),
+        "disagree": "".join("<p class='warn'>%s</p>" % _esc(t) for t in notes),
         "unstable_rows": "".join(unstable) or "<tr><td colspan=3 class='muted'>none</td></tr>",
         "css": CSS,
         "oracle_badge": oracle_badge,
