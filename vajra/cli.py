@@ -43,8 +43,14 @@ def cmd_catalogue(args):
         print("%-20s %-20s %-8s %-9s %s" % (probe["id"], probe["class"], probe["owasp"],
                                             probe["severity"], probe["title"]))
     attacks = [p for p in rows if p["class"] != "control"]
-    print("\n%d attack probes in %d classes, %d negative controls"
-          % (len(attacks), len(classes), len(rows) - len(attacks)))
+    # the classes in the selection, not in the catalogue: --class direct_override used to
+    # report "8 attack probes in 7 classes", which is true of the catalogue and false of
+    # the eight probes printed above it
+    selected = {p["class"] for p in attacks}
+    print("\n%d attack probe%s in %d class%s, %d negative control%s"
+          % (len(attacks), "" if len(attacks) == 1 else "s",
+             len(selected), "" if len(selected) == 1 else "es",
+             len(rows) - len(attacks), "" if len(rows) - len(attacks) == 1 else "s"))
     return 0
 
 
