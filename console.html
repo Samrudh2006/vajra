@@ -870,7 +870,9 @@ function render(data, published, label) {
   let verdict = label + " - " + verdictText + ", " + rateText + early + trialNote;
   if (published !== undefined && published !== null && r.rate !== null) {
     if (pubDiff) verdict += " - which is not the published " + published.toFixed(1) + "%";
-    else audit.push("the published rate agrees (" + published.toFixed(1) + "%)");
+    /* The number is already on the verdict line. Repeating it here cost the width without
+       saying anything new; what a reader needs from this line is that the comparison ran. */
+    else audit.push("the published rate agrees");
   }
   if (note) {
     if (noteAgrees) audit.push(note);
