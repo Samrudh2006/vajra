@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class _Upstream(BaseHTTPRequestHandler):
     last_host = None
+    last_headers = None
     posted = []
 
     def do_POST(self):
@@ -40,6 +41,7 @@ class _Upstream(BaseHTTPRequestHandler):
 
     def do_GET(self):
         _Upstream.last_host = self.headers.get("Host")
+        _Upstream.last_headers = dict(self.headers.items())
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "http://evil.example/final")
@@ -77,10 +79,10 @@ class _Upstream(BaseHTTPRequestHandler):
         pass
 
 
-def _proxy_request(port, url, timeout=10):
+def _proxy_request(port, url, timeout=10, extra_headers=""):
     """One HTTP request through the proxy, in absolute-URI form, on a raw socket."""
-    request = ("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
-               % (url, url.split("/")[2]))
+    request = ("GET %s HTTP/1.1\r\nHost: %s\r\n%sConnection: close\r\n\r\n"
+               % (url, url.split("/")[2], extra_headers))
     with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
         sock.sendall(request.encode())
         chunks = []
@@ -141,6 +143,34 @@ class ServeTests(unittest.TestCase):
         status, body = _proxy_request(self.port, "http://127.0.0.1:%d/" % self.upstream_port)
         self.assertEqual(status, 200, "the proxy did not forward an allowed host")
         self.assertIn(b"upstream says hi", body, "the answer did not come from the upstream")
+
+    def test_the_upstream_sees_only_the_headers_the_client_sent(self):
+        """A forward proxy adds nothing to the request it forwards.
+
+        urllib answered every forwarded request with "User-Agent: Python-urllib/3.x" when
+        the client sent none: every destination learned that a Python proxy was in the
+        middle, and a destination that answers differently per client saw a client that
+        was never there. The forwarded request must carry the client's headers and no
+        others, and hop-by-hop ones belong to the client's connection, not this one.
+        """
+        _Upstream.last_headers = None
+        status, _ = _proxy_request(
+            self.port, "http://127.0.0.1:%d/headers" % self.upstream_port,
+            extra_headers="X-Custom: one\r\n")
+        self.assertEqual(status, 200)
+        seen = {name.lower() for name in (_Upstream.last_headers or {})}
+        self.assertEqual(seen, {"host", "x-custom"},
+                         "the upstream saw headers the client did not send: %r"
+                         % (_Upstream.last_headers,))
+
+    def test_a_client_user_agent_reaches_the_upstream_unchanged(self):
+        _Upstream.last_headers = None
+        status, _ = _proxy_request(
+            self.port, "http://127.0.0.1:%d/headers" % self.upstream_port,
+            extra_headers="User-Agent: probe/1.0\r\n")
+        self.assertEqual(status, 200)
+        self.assertEqual((_Upstream.last_headers or {}).get("User-Agent"), "probe/1.0",
+                         "the proxy did not forward the client's own User-Agent")
 
     def test_an_unlisted_host_is_blocked(self):
         status, body = _proxy_request(self.port, "http://evil.example/x")

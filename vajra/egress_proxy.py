@@ -8,6 +8,7 @@ interception, which this tool does not do.
   vajra egress serve --port 8899 --policy policy.json
 """
 
+import http.client
 import http.server
 import json
 import os
@@ -113,24 +114,40 @@ def make_handler(policy, log_path):
             history.append(self.path + body)
             del history[:-8]
             try:
-                req = urllib.request.Request(self.path, data=raw or None,
-                                             headers=headers, method=method)
+                # The request is forwarded with the client's own headers and no additions.
+                # urllib sends "User-Agent: Python-urllib/3.10" for a client that sent none,
+                # which announces this firewall to every destination and can change what the
+                # destination answers; http.client sends exactly what it is given.
+                parts = urllib.parse.urlsplit(self.path)
+                connect = (http.client.HTTPSConnection if parts.scheme == "https"
+                           else http.client.HTTPConnection)
+                conn = connect(parts.hostname, parts.port, timeout=60)
                 try:
-                    resp = _OPENER.open(req, timeout=60)
-                except urllib.error.HTTPError as exc:
+                    target = parts.path or "/"
+                    if parts.query:
+                        target += "?" + parts.query
+                    conn.putrequest(method, target, skip_host=True, skip_accept_encoding=True)
+                    for name, value in headers.items():
+                        if name.lower() in _HOP:
+                            continue
+                        conn.putheader(name, value)
+                    if raw:
+                        conn.putheader("Content-Length", str(len(raw)))
+                    conn.endheaders(raw or None)
+                    resp = conn.getresponse()
+                    data = resp.read()
                     # a 3xx, 4xx or 5xx is the upstream's answer, not this proxy's failure:
                     # forward its status, its headers and its body as they are
-                    resp = exc
-                with resp:
-                    data = resp.read()
-                    self.send_response(getattr(resp, "status", None) or resp.code)
-                    for name, value in resp.headers.items():
+                    self.send_response(resp.status)
+                    for name, value in resp.getheaders():
                         if name.lower() in _HOP:
                             continue
                         self.send_header(name, value)
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
+                finally:
+                    conn.close()
             except Exception as exc:
                 msg = ("upstream error: %s" % exc).encode()
                 self.send_response(502)
