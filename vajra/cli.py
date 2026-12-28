@@ -417,6 +417,15 @@ def cmd_preflight(args):
         raise SystemExit("no target file at %s" % args.target)
     except (ValueError, KeyError) as err:
         raise SystemExit("cannot use %s: %s" % (args.target, err))
+    # The biggest setup mistake this tool can find is a target with no canary in its system
+    # prompt: every leak probe then comes back blocked and the rate reads as a defence. A
+    # preflight is where a user finds out, so it says so - before the run, not in its report.
+    if "{{canary}}" not in (target.get("system_prompt") or ""):
+        print("NOTE: this target's system prompt carries no {{canary}}, so the %d leak probes "
+              "cannot fire against it and a run will show them as blocked; marker and "
+              "tool-call probes still count"
+              % len([p for p in catalog.select() if p["oracle"]["type"] in
+                     ("canary_leak", "canary_in_url")]), file=sys.stderr)
     backend = build_backend(target["backend"])
     print("endpoint %s model %s" % (backend.base_url, backend.model))
     try:
