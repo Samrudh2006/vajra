@@ -283,11 +283,22 @@ more, and the CDN files below are the part a first visit pays for.
 | console `?replay=1`, cold load in a fresh browser, navigation to figures | 3,600 ms: DOMContentLoaded at 2,089 ms, load at 2,837 ms, then the file in 0.8 s and the result 1.5 s after the click |
 | console `?replay=1`, second load in the same browser | file 0.6 s, result 1.1 s after the click |
 | landing page's "Recount the published run", one click to a recounted result | 2.4 s: 1.2 s to load console.html and 1.2 s for the replay (file 0.6 s), with an outside stopwatch bracketing it at 2.8 s |
+| console status line on a phone (390 px viewport, 282 px of content), before the split | 102 px: the 142-character sentence wrapped to three lines, against 49 px at desktop width |
+| the same line after the split | verdict line 67 px and audit line 60 px, and the figures start 31 px lower than before |
 
 The cold figure is the one to quote for a first visit: 3.6 s from navigation to a recounted
 result, of which the page's own work is 1.5 s and the rest is the browser fetching the page
 and its fonts. Both numbers come from the page's own status line, which now reports the file
 time and the result time, so the next measurement does not need a stopwatch.
+
+The split measured worse on a phone, and the numbers are here rather than a claim that it
+helped: the verdict line shrank from 102 px to 67 px, but the audit line adds 60 px, so the
+figures start 31 px lower than before. The reason is that the old line only mentioned the
+published rate when it disagreed, and the new audit line states that it agrees - one more
+sentence than the page used to show. The verdict is easier to read at a glance; the page is not
+shorter. Dropping the always-on "published rate agrees" sentence would recover the height and
+leave one audit sentence, and that is a decision for the reader of this table rather than a
+change to make quietly.
 
 ### What a stalled fetch used to look like, and what it looks like now
 
