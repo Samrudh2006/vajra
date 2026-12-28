@@ -184,6 +184,13 @@ vajra egress check --policy examples/egress-policy.json --url 'https://evil.exam
 vajra egress bench            # prints the numbers; --write refreshes bench/results/egress.json
 ```
 
+Or without installing anything: **[samrudh2006.github.io/vajra/egress.html](https://samrudh2006.github.io/vajra/egress.html)**
+takes a URL, headers, a body and a policy, and runs this same `evaluate_request` in the tab
+(Pyodide, fetched on the first click) to print allow or block, the rule, the reason and the
+time the decision took. It also prints what the policy could not decide - no allowlist, no
+secrets it can see - because an "allow" from a policy that cannot fire those rules reads
+like a firewall that passed.
+
 What `serve` inspects, so nobody has to read the source to find out: plain-HTTP requests
 in full (method, URL, headers and body, with a chunked body de-chunked and scanned rather
 than passed through, and a body over 32 MB, or one that stops arriving for 30 seconds, refused rather than buffered); CONNECT tunnels
