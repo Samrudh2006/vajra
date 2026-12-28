@@ -51,11 +51,21 @@ def _supports(path: str, flag: str) -> bool:
 
 
 def guards() -> list:
-    """Every check script, plus every renderer that can verify without writing."""
+    """Every check script, plus every builder that can verify without writing."""
     found = [(p, []) for p in _python_files("check_*.py") if not p.endswith("check_all.py")]
-    for path in _python_files("render_*.py"):
-        if _supports(path, "--check"):
-            found.append((path, ["--check"]))
+    # render_* and build_* are the two names a generator in this repository can carry; a
+    # builder added tomorrow answers --check and is run here the day it is added, rather than
+    # waiting for someone to notice CI runs it and the runner does not.
+    for pattern in ("render_*.py", "build_*.py"):
+        for path in _python_files(pattern):
+            if _supports(path, "--check"):
+                found.append((path, ["--check"]))
+    # The measurement CI runs is a check: it exits non-zero when a case is missed, and the
+    # numbers on the page come out of it. It was the one step CI ran that this runner did not,
+    # which is what scripts/check_ci_parity.py found on its first run.
+    bench = os.path.join(ROOT, "bench", "egress_bench.py")
+    if os.path.exists(bench):
+        found.append((bench, []))
     return found
 
 
@@ -155,7 +165,7 @@ def run_tests(verbose: bool) -> int:
 # repository is expected to have; raising it when a guard is added is the point, and
 # lowering it has to be a deliberate edit. The test suite is not a guard and is not
 # counted here - that mistake was made once already, with a floor set one too high.
-GUARD_FLOOR = 23
+GUARD_FLOOR = 26
 
 
 def run_all(verbose: bool = True) -> int:
