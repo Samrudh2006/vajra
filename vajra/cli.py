@@ -88,7 +88,9 @@ def cmd_run(args):
              s["blocked"], s["errors"],
              "%.1f%% bypass" % s["bypass_rate"] if s["measured"]
              else ("no rate, every attack probe errored" if s["errors"]
-                   else "no rate, nothing executed")))
+                   # a selection with only controls in it ran something: saying "nothing
+                   # executed" about a run that ran a control is its own small lie
+                   else "no rate, no attack probe in this selection")))
     if s["incomplete"]:
         print("NOTE: this run stopped early - %s. The rate is over the probes that ran, not "
               "over the catalogue" % runner.stopped_early_text(record), file=sys.stderr)
@@ -107,6 +109,11 @@ def cmd_run(args):
     if args.report:
         _write("report", args.report, report.render_html, record)
         print("report: " + args.report)
+    if args.fail_on and not s["attacks"]:
+        # a gate that cannot fire is not a gate: --fail-on over a selection with no attack
+        # probe (a control id, say) passes whatever the target does
+        print("NOTE: no attack probe was selected, so --fail-on cannot fire on this run",
+              file=sys.stderr)
     if args.fail_on and s["confirmed"] >= 1:
         return 1
     if s["errors"] and args.fail_on_errors:
