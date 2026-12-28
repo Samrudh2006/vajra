@@ -62,7 +62,8 @@ process.stdout.write(JSON.stringify(cases.map(c => {
       ? " with " + se.probes_left + " probe(s) never run"
       : (typeof se === "string" ? se : (se.reason || "")));
   return {confirmed: r.confirmed, errored: r.errored, attacks: r.attacks, rate: r.rate,
-          compared: r.compared, mismatch: r.mismatch.length, early: early};
+          compared: r.compared, mismatch: r.mismatch.length, early: early,
+          consistent: r.consistent, seen: r.seen, trials: r.trials};
 })));
 """
 
@@ -96,6 +97,10 @@ def main():
         # a stopped_early string, which must not become a count
         {"trials": 1, "canary": canary, "stopped_early": "the backend stopped answering",
          "results": {"p": {"probe": probe, "verdict": "confirmed", "trials": [fired_trial]}}},
+        # a record that claims three trials and carries one per probe: the rate is over what
+        # the probes hold, and the record's own claim has to be reported rather than believed
+        {"trials": 3, "canary": canary, "results": {"p": {"probe": probe, "verdict": "confirmed",
+                                                          "trials": [fired_trial]}}},
     ]
 
     harness = HARNESS % (probe_ctx, recount)
@@ -121,7 +126,7 @@ def main():
     got = json.loads(out.stdout)
 
     problems = []
-    empty_trials, empty_file, honest, stopped = got
+    empty_trials, empty_file, honest, stopped, mismatched = got
     if empty_trials["confirmed"] != 0 or empty_trials["errored"] != 1:
         problems.append("a probe with no trials was counted as %d confirmed and %d errored"
                         % (empty_trials["confirmed"], empty_trials["errored"]))
@@ -134,13 +139,17 @@ def main():
         problems.append("a stopped_early string became the count %r" % stopped["early"])
     if "the backend stopped answering" not in stopped["early"]:
         problems.append("a stopped_early string was not shown as itself: %r" % stopped["early"])
+    if mismatched["consistent"] or mismatched["seen"] != [1] or mismatched["trials"] != 3:
+        problems.append("a record claiming 3 trials over 1-trial probes recounted as %r/%r"
+                        % (mismatched["trials"], mismatched["seen"]))
 
     if problems:
         for p in problems:
             print("FAIL " + p, file=sys.stderr)
         return 1
     print("ok  the console's recount refuses an empty trial list, an empty file and a "
-          "stopped_early string, and still counts an honest finding (4 cases)")
+          "stopped_early string, still counts an honest finding, and reports a record whose "
+          "trial count disagrees with its probes (5 cases)")
     return 0
 
 

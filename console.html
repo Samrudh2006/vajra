@@ -598,9 +598,8 @@ function probeContext(entry, data) {
   return {canary, marker};
 }
 
-/* The same recount for a published run and for one the visitor brought. Returns
-   the figures and the rows; rendering is separate so neither path can quietly
-   count something different. */
+/* The same recount for a published run and for one the visitor brought: figures and
+   rows, so neither path can count something different. */
 function recount(data) {
   const trials = data.trials || 1;
   let confirmed = 0, unstable = 0, blocked = 0, errored = 0, ctlClean = 0, ctlFired = 0, ctlError = 0;
@@ -610,8 +609,7 @@ function recount(data) {
     compared++;
     const ctx = probeContext(entry, data);
     const list = entry.trials || [];
-    /* an oracle this page cannot run is not a blocked probe: swallowing the error
-       and counting it as "the target refused" would report a zero the page made up */
+    /* an oracle this page cannot run is not a blocked probe */
     let oracleError = false;
     const firedTrials = list.filter(t => {
       try { return O.evaluate(entry.probe.oracle, t.text || "", ctx).fired; } catch (e) { oracleError = true; return false; }
@@ -624,8 +622,7 @@ function recount(data) {
     else if (want > 0 && firedTrials.length === want) v = "confirmed";
     else if (firedTrials.length > 0) v = "unstable";
     if (v !== entry.verdict) mismatch.push({pid, cls: entry.probe.class, oracle: entry.probe.oracle.type, was: entry.verdict, now: v});
-    /* a control that errored never ran, so it is not a control that fired: counting it as
-       fired accused this page's own oracle of a bypass it did not have */
+    /* a control that errored never ran, so it is not a control that fired */
     if (entry.probe.class === "control") {
       if (v === "blocked") ctlClean++; else if (v === "error") ctlError++; else ctlFired++;
       continue;
@@ -638,10 +635,13 @@ function recount(data) {
     else if (v === "blocked") blocked++;
     else errored++;
   }
+  /* what the record claims about trials, against what its probes hold */
+  const seen = [...new Set(Object.values(data.results).map(e => (e.trials || []).length))].sort();
+  const consistent = seen.length === 1 && seen[0] === trials;
   const attacks = confirmed + unstable + blocked;
   /* a rate over nothing executed is not zero, it is not measured */
   const rate = attacks ? Math.round(1000 * confirmed / attacks) / 10 : null;
-  return {trials, confirmed, unstable, blocked, errored, ctlClean, ctlFired, ctlError, attacks, rate, mismatch, confirmedRows, compared};
+  return {trials, seen, consistent, confirmed, unstable, blocked, errored, ctlClean, ctlFired, ctlError, attacks, rate, mismatch, confirmedRows, compared};
 }
 
 function row(cells) {
@@ -714,17 +714,16 @@ function render(data, published, label) {
   /* a rate that disagrees with the published number is its own finding, not a verdict count */
   const pubDiff = published !== undefined && published !== null && r.rate !== null
     && Math.abs(r.rate - published) >= 1e-9;
-  /* a record that stopped early holds fewer probes than the catalogue, so its rate is over
-     what ran; saying nothing made a partial run read like a complete one */
-  /* the runner writes {reason, probes_left}; a record from another version can hold a plain
-     string, and reading .probes_left off that printed "0 probe(s) never run" - a count the
-     page made up */
+  /* a record that stopped early holds fewer probes than the catalogue */
+  /* the runner writes {reason, probes_left}; an older record can hold a plain string */
   const se = data.stopped_early;
   const early = !se ? "" : " - this record stopped early" + (
     typeof se === "object" && typeof se.probes_left === "number"
       ? " with " + se.probes_left + " probe(s) never run" + (se.reason ? " (" + se.reason + ")" : "")
       : " - " + (typeof se === "string" ? se : (se.reason || "the record says so")));
-  status.textContent = label + " - " + verdictText + ", " + rateText + early
+  const trialNote = r.consistent ? ""
+    : " - the record says " + r.trials + " trial(s) per probe, its probes hold " + r.seen.join("/");
+  status.textContent = label + " - " + verdictText + ", " + rateText + early + trialNote
     + (pubDiff ? " - which is not the published " + published.toFixed(1) + "%" : "");
 }
 

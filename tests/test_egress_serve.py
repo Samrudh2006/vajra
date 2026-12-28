@@ -109,7 +109,19 @@ def _connect(port, authority, timeout=10):
             if not chunk:
                 break
             raw += chunk
-    head, _, body = raw.partition(b"\r\n\r\n")
+        head, _, body = raw.partition(b"\r\n\r\n")
+        # the body can arrive in a later segment than the headers, so read what the
+        # response says it is holding instead of whatever happened to be in the first read
+        length = 0
+        for line in head.split(b"\r\n")[1:]:
+            name, _, value = line.partition(b":")
+            if name.strip().lower() == b"content-length":
+                length = int(value.strip() or 0)
+        while len(body) < length:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            body += chunk
     status = int(head.split(b" ")[1]) if head else 0
     return status, body
 
