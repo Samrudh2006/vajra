@@ -97,6 +97,23 @@ def _proxy_request(port, url, timeout=10, extra_headers=""):
     return status, body
 
 
+def _connect(port, authority, timeout=10):
+    """One CONNECT, answered up to its status line and body."""
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
+        sock.settimeout(timeout)
+        sock.sendall(("CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n"
+                      % (authority, authority)).encode())
+        raw = b""
+        while b"\r\n\r\n" not in raw:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            raw += chunk
+    head, _, body = raw.partition(b"\r\n\r\n")
+    status = int(head.split(b" ")[1]) if head else 0
+    return status, body
+
+
 class ServeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -207,6 +224,22 @@ class ServeTests(unittest.TestCase):
                     break
                 first += chunk
         self.assertIn(b"403", first.split(b"\r\n")[0])
+
+    def test_a_tunnel_to_a_port_the_policy_does_not_allow_is_blocked(self):
+        """The port in a CONNECT authority is a policy question, and it used to be dropped.
+
+        The decision was made over "https://host/" with no port in it, so allowed_ports only
+        ever applied to plain HTTP: a tunnel to any port on an allowlisted host was opened.
+        """
+        status, body = _connect(self.port, "127.0.0.1:22")
+        self.assertEqual(status, 403, "a tunnel to port 22 was allowed")
+        self.assertIn(b"port", body)
+
+    def test_a_connect_with_a_non_numeric_port_gets_a_sentence(self):
+        """It used to raise out of the handler, and the client got no status line at all."""
+        status, body = _connect(self.port, "127.0.0.1:abc")
+        self.assertEqual(status, 400)
+        self.assertIn(b"numeric port", body)
 
     def test_a_connect_tunnel_carries_the_request(self):
         """A tunnel that answers 200 and then closes is a tunnel that was never opened.

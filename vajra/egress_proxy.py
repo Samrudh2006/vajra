@@ -168,10 +168,26 @@ def make_handler(policy, log_path):
             self._handle("DELETE")
 
         def do_CONNECT(self):
-            host, _, port = self.path.partition(":")
+            host, _, port_text = self.path.partition(":")
             host = (host or "").lower()
-            port = int(port or 443)
-            decision = evaluate_request(policy, "CONNECT", "https://%s/" % host)
+            try:
+                port = int(port_text or 443)
+                if not 0 < port < 65536:
+                    raise ValueError(port)
+            except ValueError:
+                # This used to raise out of the handler: the client got a dropped socket
+                # with no status line at all, so "CONNECT host:abc" looked like a dead proxy.
+                msg = ("bad CONNECT target %r: the authority must be host:port with a "
+                       "numeric port" % self.path).encode()
+                self.send_response(400)
+                self.send_header("Content-Length", str(len(msg)))
+                self.end_headers()
+                self.wfile.write(msg)
+                return
+            # The port travels into the decision: it used to be dropped, so the host gate
+            # passed a tunnel to any port on an allowlisted host and allowed_ports only ever
+            # applied to plain HTTP.
+            decision = evaluate_request(policy, "CONNECT", "https://%s:%d/" % (host, port))
             self._record("CONNECT", self.path, {}, "", decision)
             if decision["action"] == "block":
                 return self._deny(decision)
