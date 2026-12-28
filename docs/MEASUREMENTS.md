@@ -139,12 +139,17 @@ button timed with `performance.now()`, then `performance.getEntriesByType("resou
 | --- | --- |
 | load, navigate to complete | 180 ms warm, 742 ms on a cold profile |
 | the page's own click handler | 0.10 ms median, 1.10 ms worst of 30 |
-| bytes transferred, first load | 102,835, of which 91,592 are the three font files |
-| resources | console.css 844, oracle.js 3,945, catalogue.json 4,182, favicon 2,272, Archivo 29,588, Mono 28,600, Fraunces-600 33,404 |
+| bytes a browser fetched, warm profile | 100,563 of resources plus 11,927 for the document, of which 91,592 are the three font files |
+| resources | console.css 844, oracle.js 3,945, catalogue.json 4,182, Archivo 29,588, Mono 28,600, Fraunces-600 33,404 (a cold profile also fetches favicon.ico, 2,272) |
 
 The oracle runs in the page, so a verdict costs nothing measurable: the 0.10 ms is the whole
-click handler, not a network round trip. The weight is the fonts - 89% of the first load - and
-they are subsets already (`check_font_coverage.py` fails if a page uses a character its subset
-does not carry). Load time moves by hundreds of milliseconds between runs on an unchanged page
-depending on the connection and the cache, so the useful number here is the transferred bytes,
-which is stable, not the milliseconds.
+click handler, not a network round trip. The weight is the fonts - 91% of what a warm browser
+fetches - and they are subsets already (`check_font_coverage.py` fails if a page uses a
+character its subset does not carry).
+
+Two numbers here are easy to confuse and they are not the same measure: what a browser fetched
+in this run moves with the cache (the favicon is fetched once and then not again, and the
+document's transferSize is 0 when it comes from cache), while the budget number in the Page
+weight table above is the repository's own gzip -9 sum, which is why it is the one
+`check_page_weight.py` enforces. Use this table for the shape of the load and that one for the
+number that cannot drift.

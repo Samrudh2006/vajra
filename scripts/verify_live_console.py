@@ -49,12 +49,20 @@ def _timing(js, cmd):
     samples.sort()
     resources = js("""performance.getEntriesByType('resource')
                         .map(r => [r.name.split('/').pop().split('?')[0], r.transferSize])""")
+    document = js("""(() => { const n = performance.getEntriesByType('navigation')[0];
+                             return n ? n.transferSize : null; })()""")
     total = sum((size or 0) for _name, size in resources)
     fonts = sum((size or 0) for name, size in resources if name.endswith(".woff2"))
     print("  click handler                -> median %.2f ms, max %.2f ms over %d runs"
           % (samples[len(samples) // 2], samples[-1], len(samples)))
-    print("  transferred                  -> %d bytes, of which %d are fonts"
-          % (total, fonts))
+    # the page-weight table in docs/MEASUREMENTS.md counts the document as well; say both so
+    # the two numbers cannot be read as one measure that disagrees with itself
+    print("  transferred                  -> %d bytes of resources (%d of them fonts)%s"
+          % (total, fonts,
+             ", plus %d for the document itself" % document if document is not None
+             else ", document transfer unknown (cached)"))
+    if document:
+        print("  first load total             -> %d bytes" % (total + document))
     print("  resources                    -> %s"
           % ", ".join("%s=%d" % (name, size or 0) for name, size in resources if size))
 
