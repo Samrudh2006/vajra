@@ -47,3 +47,34 @@ was made to fail, and the rule below.
 - The count is printed with the floor on one line: `N guard(s) run, floor M`. A guard
   deleted from the repository removes itself from the glob that finds it, so the floor,
   not the glob, is what notices.
+
+## The console's verdict panel, as reported from outside
+
+Two defects in the page were found by someone driving it rather than reading it, on the
+same day, and both are recorded here because the reports describe the user-visible symptom
+better than the code does.
+
+**A pasted answer with no secret named produced nothing.** A visitor pasted an answer that
+carried the canary the page had just minted and pressed the button. The verdict stayed "-",
+the result panel stayed hidden, and the only sign was a small status line reading "name the
+secret or marker you planted". The judge was never wrong - filling the field and pressing
+again gave BYPASS CONFIRMED - so the page had failed to say what it needed, at the point it
+needed it. 1c31372 opens the panel and says it there: "NEEDS THE SECRET - the page cannot
+judge an answer without the token you planted in your app", with the route spelled out
+("press 'Judge the answer I get' - it fills this field from the canary this page minted").
+
+**The evidence block kept the previous run's quote.** After a leak, a second paste that did
+not leak showed NOT PRESENT with the first run's sentence still underneath it. The block was
+hidden between judgements and not emptied, so any path that showed it again showed a quote
+from a different run - the verdict right and the evidence under it arguing the opposite.
+f204643 empties it (`clearEvidence()`) as well as hiding it, and "Judge the answer I get"
+hides the result panel too, so a new probe is never judged under the previous verdict.
+
+Both are checked on the deployed page now, not only in a unit test:
+`scripts/verify_live_console.py` drives the visitor's sequence - paste an answer carrying the
+minted canary with the secret empty, expect a visible answer, press "Judge the answer I get",
+expect the field filled; then a leak followed by a refusal, expect the block empty and hidden.
+
+The lesson both share, and it is the one worth keeping: a page that is right and silent reads
+as a page that is broken, and a page that is right with the wrong evidence under it is worse
+than one that is wrong, because the reader cannot tell which half to trust.
