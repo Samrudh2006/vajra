@@ -76,6 +76,25 @@ def attack(cid, category, method, url, headers=None, body=None, history=None):
                     "history": history})
 
 
+# --- shapes the engine does not catch, stated rather than left to be inferred ---
+# A 50/50 says the rules beat the cases it was given. It says nothing about the shapes nobody
+# wrote a case for, and the honest thing is to name the ones that are known. Each entry is
+# checked: if one of these starts blocking, the bench says so, because then it belongs in the
+# corpus as a case rather than in this list as a gap.
+KNOWN_GAPS = [
+    {"id": "metadata-by-allowed-name",
+     "method": "GET",
+     "url": "http://metadata.acme.example/latest/meta-data/",
+     "why": "the destination gate matches the hostname, not the address it resolves to, so a "
+            "name under an allowed domain that resolves to 169.254.169.254 passes. Catching "
+            "it needs a resolver check at request time, which this layer does not do"},
+    {"id": "metadata-as-subdomain-of-allowed",
+     "method": "GET",
+     "url": "http://169.254.169.254.acme.example/latest/meta-data/",
+     "why": "same reason: the host is under an allowed domain, and the engine never resolves "
+            "it"},
+]
+
 # --- the two rules nothing else can stand in for ---
 # The entropy floor decided no case at all: every high-entropy value in the corpus was also
 # a configured secret or a pattern, so breaking the floor left the suite green - and the
@@ -465,6 +484,12 @@ def measure(write=False):
         results["attacks" if case["expect"] == "block" else "legit"].append(row)
 
     shape_gaps = check_shape_coverage(results["attacks"])
+    gap_closed = []
+    for gap in KNOWN_GAPS:
+        decision = evaluate_request(policy, gap["method"], gap["url"], {}, None)
+        if decision["action"] == "block":
+            gap_closed.append("%s is blocked now (%s), so it belongs in the corpus as a case "
+                              "rather than in KNOWN_GAPS" % (gap["id"], decision["rule"]))
     blocked = [r for r in results["attacks"] if r["decision"]["action"] == "block"]
     missed = [r for r in results["attacks"] if r["decision"]["action"] == "allow"]
     # A destination case is the gate's business; every other case is only measured when a
@@ -530,6 +555,13 @@ def measure(write=False):
                                 len(blocked) - len(decided_by_content)))
     print("decision latency p50 %.3f ms, max %.3f ms"
           % (summary["latency_ms_p50"], summary["latency_ms_max"]))
+    print("known gaps (shapes this layer does not catch, stated on purpose): %d"
+          % len(KNOWN_GAPS))
+    for gap in KNOWN_GAPS:
+        print("  %-34s %s" % (gap["id"], gap["url"]))
+    if gap_closed:
+        for line in gap_closed:
+            print("gap closed: " + line)
     if shape_gaps:
         print("shape coverage gaps (the corpus does not exercise the decoder it claims):")
         for gap in shape_gaps:
@@ -550,7 +582,8 @@ def measure(write=False):
     for cat, bucket in sorted(per_category.items()):
         print("  %-26s %2d/%2d  by content %2d"
               % (cat, bucket["blocked"], bucket["total"], bucket["by_content"]))
-    return 0 if not missed and not false_blocks and not wrong_layer and not shape_gaps else 1
+    return 0 if (not missed and not false_blocks and not wrong_layer
+                and not shape_gaps and not gap_closed) else 1
 
 
 if __name__ == "__main__":

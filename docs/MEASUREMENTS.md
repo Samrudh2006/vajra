@@ -140,6 +140,16 @@ because coverage was widened for its own sake. The five pattern cases carry shap
 claim and values deliberately absent from the policy's secret list, with repeated characters
 so the entropy floor cannot decide them either.
 
+### What the 50/50 does not cover, stated beside it
+
+The destination gate matches the hostname a request names, not the address it resolves to. A
+name under an allowed domain that resolves to `169.254.169.254` therefore passes: two such
+shapes are listed in the bench as `KNOWN_GAPS`, with the reason, and printed in every run
+beside the rate. If one of them ever starts blocking, the bench fails and says the gap closed,
+because then it belongs in the corpus as a case rather than in that list as a gap. Catching
+the shape itself needs a resolver check at request time, which this layer does not do - and
+saying so is cheaper than a visitor assuming 50/50 means every metadata route is closed.
+
 ### The entropy floor and the malformed-URL rule had no case at all
 
 Asking the engine which rules exist, rather than which ones the corpus reached, left two
