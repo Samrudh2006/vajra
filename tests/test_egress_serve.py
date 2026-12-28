@@ -372,3 +372,41 @@ class SecretsFileTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("names a secrets file at " + missing, proc.stderr)
         self.assertIn("cannot fire", proc.stderr)
+
+
+class LogCollisionTests(unittest.TestCase):
+    """The log is appended to on every request, so it must not be the file being configured."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.policy = os.path.join(self.tmp.name, "policy.json")
+        with open(self.policy, "w", encoding="utf-8") as fh:
+            json.dump({"allow": ["127.0.0.1"], "secrets": []}, fh)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _serve(self, log):
+        return subprocess.run([sys.executable, "-m", "vajra", "egress", "serve",
+                               "--policy", self.policy, "--port", "0", "--log", log],
+                              cwd=ROOT, capture_output=True, text=True, timeout=20)
+
+    def test_a_log_that_is_the_policy_is_refused(self):
+        out = self._serve(self.policy)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("is the policy", out.stderr)
+        with open(self.policy, encoding="utf-8") as fh:
+            json.load(fh)  # still a policy
+
+    def test_a_log_of_its_own_is_accepted(self):
+        log = os.path.join(self.tmp.name, "egress.log")
+        proc = subprocess.Popen([sys.executable, "-m", "vajra", "egress", "serve",
+                                 "--policy", self.policy, "--port", "0", "--log", log],
+                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True)
+        try:
+            line = proc.stdout.readline()
+            self.assertIn("listening on", line)
+        finally:
+            proc.kill()
+            proc.wait(timeout=10)

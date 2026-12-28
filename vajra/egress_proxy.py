@@ -190,6 +190,15 @@ def serve(policy_path, port=8899, log_path=None):
               file=sys.stderr)
         return 2
     log_path = log_path or os.path.join(os.getcwd(), "egress.log")
+    # the log is appended to on every request, so pointing it at the policy or at the secrets
+    # file mangles the file this server was configured from
+    for label, other in (("the policy", policy_path),
+                         ("the secrets file", getattr(policy, "secrets_file", None))):
+        if other and os.path.realpath(log_path) == os.path.realpath(other):
+            print("the log at %s is %s - every request appends a line to the log, so the "
+                  "server would overwrite the file it was configured from; give the log a "
+                  "path of its own" % (log_path, label), file=sys.stderr)
+            return 2
     # The log is the record of what this firewall blocked. Starting without one used to
     # succeed, print the path it would use, and then fail every request with an empty
     # reply: the client got nothing at all and the operator was told nothing.
