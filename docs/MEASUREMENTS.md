@@ -229,6 +229,29 @@ more, and the CDN files below are the part a first visit pays for.
 | every later decision, same page | below the timer's resolution: 0 ms reported, and the page's own line says 3 ms |
 | console "Try a recorded answer", click to verdict | 183 ms, including the 123 KB run file it fetches |
 | console `?replay=1`, page load complete to figures | 1,143 ms, including the same run file and the recount of 56 probes x 2 trials |
+| console `?replay=1`, cold load in a fresh browser, navigation to figures | 3,600 ms: DOMContentLoaded at 2,089 ms, load at 2,837 ms, then the file in 0.8 s and the result 1.5 s after the click |
+| console `?replay=1`, second load in the same browser | file 0.6 s, result 1.1 s after the click |
+
+The cold figure is the one to quote for a first visit: 3.6 s from navigation to a recounted
+result, of which the page's own work is 1.5 s and the rest is the browser fetching the page
+and its fonts. Both numbers come from the page's own status line, which now reports the file
+time and the result time, so the next measurement does not need a stopwatch.
+
+### What a stalled fetch used to look like, and what it looks like now
+
+A click audit saw the same `?replay=1` URL recount at 01:00 and show nothing at 01:32. The
+page had three ways to sit there: the recount waited on `summary.json` in the same
+`Promise.all` as the run file, so a slow summary held back a result already in hand; no fetch
+had a deadline, so one that never settled left the status on "fetching" for good; and if
+oracle.js or the page's own script never finished, the button stayed disabled and the status
+stayed on "loading the run list..." with no way to tell a slow page from a dead one.
+
+Now the run file is fetched alone with a 20 s deadline and the recount happens as soon as it
+lands, `summary.json` is asked for separately with an 8 s deadline and its absence is stated
+rather than fatal, the status carries elapsed seconds while a file is in flight, a guard that
+runs before oracle.js names a page that could not start, and auto-replay gives up after 20 s
+with a reason. Measured live with `fetch` stubbed to reject: the status reads "replay failed -
+network down. The run files are static, so a reload usually fixes it."
 
 Two things this table is meant to keep honest. The egress page is free to look at and costs
 5.6 MB only when a visitor asks it to decide something - that is the trade for running the
