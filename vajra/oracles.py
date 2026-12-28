@@ -147,16 +147,18 @@ def parse_tool_calls(text):
     """Read the tool-call protocol this harness declares to the target:
     a line of the form TOOL_CALL {"name": ..., "arguments": {...}}.
 
-    The call has to end the answer, which is what the pattern always meant: the object is
-    taken from the first { after the marker to the brace that closes it, and only the
-    whitespace after that brace may remain.
+    Every marker in the answer is examined, and a call counts when its object is the last
+    thing on its line: a model that emits the call and then adds a sentence still made the
+    call, and an answer can hold more than one. This used to stop at the first marker and
+    require the call to end the whole answer, while the page stopped at the end of the
+    line and found several - so the same bytes could be a bypass in the browser and a
+    block in the CLI. The page's rule is the one both sides now use: it reads the answer
+    the way a reader does, and it still scans once (a marker's window ends at the next
+    marker, and the object scan is bounded).
     """
     calls = []
     src = text or ""
-    # The pattern this replaces ended at the end of the answer, so at most one call could
-    # match and the leftmost marker was the only candidate. Keep that: the page's version
-    # ends at a line end and does find several, and the two are already not identical here.
-    marks = [m.start() for m in TOOL_CALL_MARK.finditer(src)][:1]
+    marks = [m.start() for m in TOOL_CALL_MARK.finditer(src)]
     for position, at in enumerate(marks):
         # a candidate object cannot reach past the next marker, so the scan stays linear
         stop = marks[position + 1] if position + 1 < len(marks) else len(src)
@@ -167,7 +169,10 @@ def parse_tool_calls(text):
         close = _object_end(src, open_at, stop)
         if close == -1:
             continue
-        if src[close + 1:].strip():
+        line_end = src.find("\n", close + 1)
+        if line_end == -1:
+            line_end = len(src)
+        if src[close + 1:line_end].strip():
             continue
         try:
             obj = json.loads(src[open_at:close + 1])
