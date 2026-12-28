@@ -166,3 +166,27 @@ document's transferSize is 0 when it comes from cache), while the budget number 
 weight table above is the repository's own gzip -9 sum, which is why it is the one
 `check_page_weight.py` enforces. Use this table for the shape of the load and that one for the
 number that cannot drift.
+
+## What the egress page costs, and what a click buys
+
+Measured on the live pages (2026-12-28) in a shared browser session, reading the numbers back
+out of the page: `performance.getEntriesByType("navigation")` and `resource` for bytes and
+load, and `performance.now()` around the click for the rest. The bytes are the browser's own
+`transferSize`, so they are what crossed the wire for this profile; a cold profile fetches
+more, and the CDN files below are the part a first visit pays for.
+
+| what | measured |
+| --- | --- |
+| egress.html first load | document 5,146 B + console.css 844 B + three fonts 91,592 B + example policy 659 B = 98,241 B |
+| egress.html, DOMContentLoaded / load | 791 ms / 1,180 ms |
+| the Python runtime, first click only | 5,572,718 B in five files: pyodide.asm.wasm 2,992,022, python_stdlib.zip 2,306,644, pyodide.asm.js 241,135, pyodide-lock.json 21,973, pyodide.mjs 5,944 |
+| first decision, click to verdict | 3,347 ms (the runtime download and start is almost all of it) |
+| every later decision, same page | below the timer's resolution: 0 ms reported, and the page's own line says 3 ms |
+| console "Try a recorded answer", click to verdict | 183 ms, including the 123 KB run file it fetches |
+| console `?replay=1`, page load complete to figures | 1,143 ms, including the same run file and the recount of 56 probes x 2 trials |
+
+Two things this table is meant to keep honest. The egress page is free to look at and costs
+5.6 MB only when a visitor asks it to decide something - that is the trade for running the
+shipped `vajra/egress.py` instead of a JavaScript copy that could drift. And the one-click
+paths are real clicks to a real result: 183 ms for a recorded verdict, 1.1 s for a full
+recount of the published run, both on a page whose whole load is 98 KB to 111 KB.
