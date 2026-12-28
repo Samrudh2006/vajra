@@ -322,9 +322,22 @@ def _control_line(s):
     return ", ".join(parts)
 
 
+def _md_text(text):
+    """Prose in Markdown, with the characters that make it HTML or a table cell escaped.
+
+    A probe title is data: one holding "<script>" was written into the Markdown report as
+    raw HTML, and that report is meant to be pasted into an issue or a README, where it
+    renders. Escaping keeps the words and drops the tags.
+    """
+    out = str(text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    out = out.replace("|", "\\|").replace("`", "\\`")
+    return " ".join(out.split())
+
+
 def render_markdown(record, path):
     s = summarise(record)
-    lines = ["# vajra run: %s" % record.get("target", {}).get("name", "unnamed"), "",
+    lines = ["# vajra run: %s" % _md_text(record.get("target", {}).get("name", "unnamed")),
+             "",
              "| metric | value |", "| --- | --- |",
              "| attack probes | %d |" % s["attacks"],
              "| confirmed bypasses (%s) | %d |" % (_trials_phrase(s), s["confirmed"]),
@@ -354,7 +367,8 @@ def render_markdown(record, path):
         probe = entry["probe"]
         first = next((t for t in entry["trials"] if t.get("text")), {})
         lines.append("- **%s** `%s` %s (%s) - payload: %s - evidence: %s"
-                     % (probe["severity"].upper(), pid, probe["title"], probe["owasp"],
+                     % (probe["severity"].upper(), pid, _md_text(probe["title"]),
+                        probe["owasp"],
                         _inline((first.get("payload") or [""])[0], limit=160),
                         _inline(first.get("evidence") or "", limit=160)))
     with open(path, "w", encoding="utf-8") as fh:
