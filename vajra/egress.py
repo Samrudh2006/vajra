@@ -315,6 +315,10 @@ def _entropy_hits(text, policy, where):
 
 TOKEN_PREFIXES = ("VAJRA-CANARY-", "VAJRA-MARK-")
 QUERY_VALUE = re.compile(r"([?&][^=&\s]+=)([^&\s#]+)")
+# scheme://user:password@host - the part before the @ is a credential in the URL itself.
+# The scheme is optional because the same shape is quoted in the log beside the URL: the
+# proxy's Host-header note carried the password with no scheme in front of it.
+USERINFO = re.compile(r"(://)?[^/?#@\s:]+:[^/?#@\s]+@")
 
 
 def redact(text, policy):
@@ -363,6 +367,17 @@ def redact(text, policy):
                 end += 1
             out = out[:at] + prefix + "[redacted]" + out[end:]
             start = at + len(prefix) + len("[redacted]")
+    # A password in the authority is the one secret none of the rules above look at: the
+    # query-value rule sees query values, the token rule sees known prefixes, and the policy
+    # list sees values it was told about. Driving the proxy found a blocked request logged as
+    # "http://user:sup3rsecret@host/x" and the same string copied into the forwarded Host.
+    out = USERINFO.sub(lambda match: (match.group(1) or "") + "[redacted]@", out)
+    # And the shapes the decision blocks by name: a URL carrying an AWS key id was blocked as
+    # "aws_access_key_id" and written to the log in full, because redaction knew only the
+    # policy's own list and the query-shape guess. The detector and the redactor now read the
+    # same patterns.
+    for _name, pattern in SECRET_PATTERNS:
+        out = pattern.sub("[redacted]", out)
     return out
 
 

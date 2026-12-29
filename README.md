@@ -212,7 +212,10 @@ request line, passes the origin's `Server` and `Date` through, and writes a line
 request it saw - including the ones whose upstream could not be reached. The policy is
 re-read when the file changes, and a policy that cannot be read leaves the previous one in
 force. Whatever fails inside the proxy answers 502 and is logged; a client never gets an
-empty reply.
+empty reply. Every line it writes is redacted first: a password in a URL's authority
+(`http://user:pw@host/`) and every credential shape the rules block are replaced before the
+line is written, and so is the Host-header note beside it, which used to quote the password
+back.
 
 A check needs a policy: with none, there is no allowlist and no known secrets, so the
 host and secret rules cannot fire and every request comes back `allow`. The command says

@@ -136,7 +136,10 @@ def make_handler(policy, log_path, policy_path=None):
                      "rule": decision["rule"], "reason": decision["reason"]}
             note = getattr(self, "_host_note", "")
             if note:
-                entry["note"] = note
+                # The note quotes the Host header the client sent, and that header can carry
+                # the password from a URL's authority: the URL was redacted and the note beside
+                # it was not, so the log kept the password in the field next door.
+                entry["note"] = redact(note, policy)
             try:
                 append_log(log_path, entry)
             except OSError as exc:
@@ -283,7 +286,11 @@ def make_handler(policy, log_path, policy_path=None):
             # header is rewritten to the authority that was decided on, and the original is
             # kept in the log so the mismatch is still visible there.
             parts = urllib.parse.urlsplit(self.path)
-            authority = parts.netloc or ""
+            # The authority of a URL can carry a password - http://user:pw@host/ - and this
+            # value is written into the forwarded Host header. A Host header has no userinfo
+            # field: the origin got "Host: user:pw@127.0.0.1:8080" and the password travelled
+            # to the upstream inside a header nobody meant to put it in.
+            authority = (parts.netloc or "").rsplit("@", 1)[-1]
             header_host = ""
             for name, value in headers.items():
                 if name.lower() == "host":

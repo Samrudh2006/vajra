@@ -133,3 +133,29 @@ field and listing the ones that exist; keys starting with `_` stay comments, bec
 shipped example carries `_note`. `serve` prints `policy_limits`, the sentences `check` has
 always printed, before it starts listening. `tests/test_egress_policy_fields.py` holds both,
 including the end-to-end refusal through `serve` as a subprocess.
+
+## 2026-12-29: the log kept the password, and the Host header carried it upstream
+
+Same pass, one layer in. Two requests sent at a running proxy by hand:
+
+`GET http://127.0.0.1:PORT/x?k=AKIAIOSFODNN7EXAMPLE` came back 403, rule `secret_url`, reason
+"credential material in url: aws_access_key_id" - and the log line held the key in full.
+Redaction knew the policy's own secret list and a query-shape guess; the decision knew
+`SECRET_PATTERNS`. Two lists of what a credential looks like, and the log used the weaker one.
+
+`GET http://user:sup3rsecret@127.0.0.1:PORT/x` was allowed, logged as written, and its
+authority - userinfo and all - was written into the forwarded `Host` header, so the upstream
+received `Host: user:sup3rsecret@host:port`. A Host header has no field for a password.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| redaction and detection used different credential lists | a blocked AWS key id was written to the log in full | this commit |
+| a URL's userinfo was neither redacted nor kept out of Host | the password reached the upstream in a header, and the log | this commit |
+| the Host-header note quoted the client's header | the URL was redacted and the password sat in the note next door | this commit |
+
+`redact` now strips userinfo from a URL and from the same shape quoted in text, then applies
+`SECRET_PATTERNS` - the patterns the decision blocks by name. The forwarded authority drops
+userinfo, and the note is redacted like everything else on the line.
+`tests/test_egress_redaction.py` drives a real proxy and a real upstream and reads the log
+back, because calling `redact` directly would have missed the note.
+
