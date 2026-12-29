@@ -105,6 +105,26 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("cannot read the log at", proc.stderr)
 
+    def test_a_tunnel_is_counted_apart_from_the_requests_inside_it(self):
+        """With interception on, one HTTPS request is two decisions, and the total says so.
+
+        A reader takes the decision count for the traffic. After interception every HTTPS
+        request is a CONNECT decision plus the decision on the request inside the tunnel, so
+        the count doubled without the number of requests changing.
+        """
+        text = "\n".join(json.dumps(entry) for entry in (
+            {"method": "CONNECT", "url": "api.example:443", "action": "allow",
+             "rule": "allow"},
+            {"method": "GET", "url": "https://api.example/one", "action": "allow",
+             "rule": "allow"},
+        ))
+        summary = egress_log.summarise(text)
+        self.assertEqual(summary["decisions"], 2)
+        self.assertEqual(summary["tunnels"], 1)
+        lines = egress_log.format_summary(summary)
+        self.assertIn("1 of them CONNECT tunnel(s)", lines[1])
+        self.assertIn("not the number of requests", lines[1])
+
     def test_the_summary_reads_the_log_serve_actually_writes(self):
         """The fixtures above are my idea of the log. This is the log.
 

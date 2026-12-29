@@ -23,6 +23,7 @@ def summarise(text):
     blocked_hosts = collections.Counter()
     malformed = []
     total = 0
+    tunnels = 0
 
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -39,6 +40,11 @@ def summarise(text):
         action = entry.get("action") or "unknown"
         actions[action] += 1
         rules[entry.get("rule") or "unknown"] += 1
+        # A tunnel is a decision of its own, and with interception on the request inside it is a
+        # second one for the same client request. Counted apart so the total can say so: a
+        # reader who takes the decision count for the request count is out by the tunnels.
+        if (entry.get("method") or "").upper() == "CONNECT":
+            tunnels += 1
         host = entry.get("host")
         if not host:
             # the log records the redacted URL, not a host field, for HTTP requests
@@ -64,6 +70,7 @@ def summarise(text):
 
     return {
         "decisions": total,
+        "tunnels": tunnels,
         "by_action": dict(actions.most_common()),
         "by_rule": dict(rules.most_common()),
         "hosts": dict(hosts.most_common()),
@@ -83,6 +90,13 @@ def format_summary(summary, top=5):
         return out
 
     out = ["%d decision(s)" % summary["decisions"]]
+    if summary.get("tunnels"):
+        # With --intercept every HTTPS request is two decisions: the tunnel, then the request
+        # inside it. Said here, in the first line, because that is the number a reader takes
+        # for the traffic.
+        out.append("  %d of them CONNECT tunnel(s) - with TLS interception on, the request "
+                   "inside a tunnel is a second decision, so this total is not the number of "
+                   "requests" % summary["tunnels"])
     for action, count in summary["by_action"].items():
         out.append("  %-7s %d" % (action, count))
     out.append("by rule:")
