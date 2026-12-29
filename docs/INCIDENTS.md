@@ -334,3 +334,30 @@ suite. `tests/test_budget_and_resume.py` also caught `Exception` and passed, whi
 `BackendError` now, and `tests/test_backend_sentences.py` proves both halves: no sleep is taken
 on a refused connection, and the sentence counts the attempt it made. The module went from
 28.1 s to 0.12 s.
+
+## 2026-12-29: the suite paid five seconds for replies that had already arrived
+
+Six proxy tests read a reply by reading until the socket went quiet, and treated the five-second
+socket timeout as the end of the reply. A reply that keeps the connection open - every refusal
+that does not close - therefore cost five seconds *after* it had already arrived. Every test in
+those classes also paid half a second per server at teardown, because `serve_forever` checks its
+shutdown flag once a second by default.
+
+Nothing here was wrong with the product. What was wrong was that the harness could not tell "the
+reply ended" from "the reply stopped coming", and a test that cannot tell those apart is also a
+test that can pass on a truncated reply.
+
+`tests/http_harness.py` reads the reply the way a client does: headers, then the body
+Content-Length declares, or the close for a reply that declares no length. The idle timeout is a
+backstop, not the signal.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| the reader treated a timeout as the end of the reply | 5 s per test after the reply arrived | this commit |
+| `serve_forever` polled its shutdown flag once a second | 1 s per test at teardown | this commit |
+
+Measured, per module, before and after: `test_egress_redaction` 12.1 s -> 0.10 s (8 tests),
+`test_egress_framing` 9.6 s -> 0.16 s (5 tests), `test_egress_methods` 2.1 s -> 0.29 s.
+`test_egress_serve`, `test_proxy_malformed` and `test_egress_concurrency` still start their
+servers with the default poll interval and still carry their own readers; they cost 4 s between
+them, which is the next pass, not this one.

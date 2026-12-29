@@ -23,6 +23,7 @@ sys.path.insert(0, ROOT)
 
 from vajra.egress import Policy, redact  # noqa: E402
 from vajra.egress_proxy import ThreadedServer, make_handler  # noqa: E402
+from tests.http_harness import read_response, serve_in_background  # noqa: E402
 
 
 class Redact(unittest.TestCase):
@@ -87,7 +88,7 @@ class ProxyLogAndHost(unittest.TestCase):
     def setUp(self):
         self.up = ThreadingHTTPServer(("127.0.0.1", 0), _Upstream)
         self.up_port = self.up.server_address[1]
-        threading.Thread(target=self.up.serve_forever, daemon=True).start()
+        serve_in_background(self.up)
         handle, self.log = tempfile.mkstemp(suffix=".log")
         os.close(handle)
         open(self.log, "w").close()
@@ -95,7 +96,7 @@ class ProxyLogAndHost(unittest.TestCase):
                          "block_ip_literals": False, "allowed_ports": [self.up_port],
                          "secrets": []})
         self.proxy = ThreadedServer(("127.0.0.1", 0), make_handler(policy, self.log))
-        threading.Thread(target=self.proxy.serve_forever, daemon=True).start()
+        serve_in_background(self.proxy)
         self.proxy_port = self.proxy.server_address[1]
 
     def tearDown(self):
@@ -110,16 +111,10 @@ class ProxyLogAndHost(unittest.TestCase):
         sock = socket.create_connection(("127.0.0.1", self.proxy_port), timeout=5)
         sock.sendall(("GET http://%s%s HTTP/1.1\r\nHost: %s\r\n\r\n"
                       % (authority, path, authority)).encode())
-        data = b""
         try:
-            while True:
-                chunk = sock.recv(4096)
-                if not chunk:
-                    break
-                data += chunk
-        except socket.timeout:
-            pass
-        sock.close()
+            data = read_response(sock)
+        finally:
+            sock.close()
         return data
 
     def _lines(self):

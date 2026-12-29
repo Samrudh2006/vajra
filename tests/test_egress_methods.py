@@ -22,6 +22,7 @@ sys.path.insert(0, ROOT)
 
 from vajra.egress import Policy, decide_for_request  # noqa: E402
 from vajra.egress_proxy import ThreadedServer, make_handler  # noqa: E402
+from tests.http_harness import serve_in_background  # noqa: E402
 
 
 class Decision(unittest.TestCase):
@@ -62,14 +63,14 @@ class Agree(unittest.TestCase):
     def setUp(self):
         self.up = ThreadingHTTPServer(("127.0.0.1", 0), _Upstream)
         self.up_port = self.up.server_address[1]
-        threading.Thread(target=self.up.serve_forever, daemon=True).start()
+        serve_in_background(self.up)
         handle, self.log = tempfile.mkstemp(suffix=".log")
         os.close(handle)
         open(self.log, "w").close()
         self.proxy = ThreadedServer(("127.0.0.1", 0), make_handler(
             Policy({"allow": ["127.0.0.1"], "block_ip_literals": False,
                     "allowed_ports": [self.up_port], "secrets": []}), self.log))
-        threading.Thread(target=self.proxy.serve_forever, daemon=True).start()
+        serve_in_background(self.proxy)
         self.port = self.proxy.server_address[1]
 
     def tearDown(self):
