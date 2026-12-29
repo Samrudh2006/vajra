@@ -81,7 +81,9 @@ enforcement-side counterpart.
 
 ## What vajra does not claim
 
-- It does not inspect HTTPS bodies inside a CONNECT tunnel.
+- It does not inspect HTTPS bodies inside a CONNECT tunnel unless the proxy is started with
+  `--intercept` and a CA the client trusts; by default a tunnel is judged on host and port, and
+  even with interception it speaks HTTP/1.1 inside the tunnel, so an h2-only client is not served.
 - Its egress numbers measure a stated corpus, not unseen attacks; the corpus and
   the rules were written together.
 - It does not run an agent sandbox, a kernel-level egress lock, or a container
