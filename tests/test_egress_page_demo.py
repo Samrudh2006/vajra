@@ -118,6 +118,49 @@ class PageDemoSecretTests(unittest.TestCase):
                           "the shown _note mentions secrets_file without saying it belongs to "
                           "the shipped example rather than this policy")
 
+    def test_the_terminal_command_the_page_prints_reproduces_its_verdict(self):
+        """The page hands a visitor a command to repeat the decision locally.
+
+        It named `policy.json`, a file no visitor has: copying it printed "cannot read the
+        policy at policy.json" and exited 1. And against the shipped example it could not
+        have reproduced a secret verdict either, because the example lists no secrets - the
+        demonstration secret is added by the page. So the command names the policy the page
+        shows, saved to a file, and this test writes that policy out and runs the command.
+        """
+        import subprocess
+        import tempfile
+
+        with open(PAGE, encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertNotIn("--policy policy.json", page,
+                         "the page prints a command naming policy.json, which a visitor does "
+                         "not have")
+        self.assertIn("save the policy above", page,
+                      "the page does not say where the policy in the command comes from")
+
+        with open(EXAMPLE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        data["secrets"] = [demo_secret()]
+        data.pop("secrets_file", None)
+        handle, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "vajra", "egress", "check", "--policy", path,
+                 "--url", "https://api.github.com/user?token=" + demo_secret()],
+                cwd=ROOT, capture_output=True, text=True, timeout=120)
+        finally:
+            os.unlink(path)
+        # check exits 1 for a block on purpose, so the command can gate a script.
+        self.assertEqual(proc.returncode, 1,
+                         "the printed command did not exit 1 for a block: %s"
+                         % (proc.stderr + proc.stdout))
+        self.assertIn("block", proc.stdout,
+                      "the command the page prints did not reproduce the page's BLOCK: %r"
+                      % proc.stdout)
+        self.assertIn("secret_url", proc.stdout, proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

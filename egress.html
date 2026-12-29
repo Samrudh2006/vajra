@@ -204,7 +204,8 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
     $("limits").classList.toggle("hidden", limits.length === 0);
     var same = $("same");
     same.textContent = "decided in " + Math.round(ms) + " ms in this tab by vajra/egress.py\n"
-      + "the same call in a terminal: vajra egress check --policy policy.json --url "
+      + "to repeat it in a terminal, save the policy above as my-policy.json, then: "
+      + "vajra egress check --policy my-policy.json --url "
       + shellQuote($("url").value.trim());
     same.classList.remove("hidden");
     $("result").classList.remove("hidden");
