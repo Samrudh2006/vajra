@@ -104,6 +104,18 @@ html[data-theme="dark"]{--paper:#1A1013;--card:#241519;--ink:#F3EFE7;--soft:#DFD
   /* the light green carried over unchanged: #3C5A45 measured 2.43:1 on this ground */
   --green:#7FC79B}
 .navend{display:flex;align-items:center}
+
+/* The fields and panels are painted #fff in the light sheet. Left alone in dark they stay
+   white under pale ink: the console's inputs measured 1.05:1 and could not be read at all.
+   A screenshot caught it; the palette guard measures tokens, and these are literals. */
+html[data-theme="dark"] select,html[data-theme="dark"] input[type=text],
+html[data-theme="dark"] textarea,html[data-theme="dark"] .verdict,
+html[data-theme="dark"] pre.evidence,html[data-theme="dark"] pre.payload,
+html[data-theme="dark"] pre.same,html[data-theme="dark"] .oracle-desc,
+html[data-theme="dark"] .limits,html[data-theme="dark"] button.alt,
+html[data-theme="dark"] .filebtn{background:var(--card);color:var(--ink)}
+html[data-theme="dark"] button{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+html[data-theme="dark"] button.alt{border-color:var(--line2)}
 .sys-theme{margin-left:10px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line2);color:var(--ink);cursor:pointer;font:400 14px/1 var(--mono)}
 </style>
 </head>
