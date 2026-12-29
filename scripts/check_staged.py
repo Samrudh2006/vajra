@@ -90,6 +90,22 @@ def mode_in_index(path: str) -> str | None:
     return out[0] if len(out) >= 1 and out[0] in ("100644", "100755", "120000") else None
 
 
+def git_tracks_modes() -> bool:
+    """Does git here record a file mode at all?
+
+    With core.fileMode=false - which this repo has - `chmod +x` followed by `git add` records
+    nothing, so a guard that says "that mode is not staged" sends the reader to a command that
+    cannot fix it. The mode change needs `git update-index --chmod=+x`, and the message has to
+    say so.
+    """
+    result = subprocess.run(["git", "-C", REPO, "config", "--bool", "core.fileMode"],
+                            capture_output=True, text=True)
+    return result.stdout.strip() != "false"
+
+
+TRACKS_MODES = git_tracks_modes()
+
+
 def mode_worktree(path: str) -> str:
     full = os.path.join(REPO, path)
     return "100755" if os.access(full, os.X_OK) else "100644"
@@ -214,12 +230,16 @@ def main(argv: list[str] | None = None) -> int:
             # comparison. Compare the mode too, or the guard blocks a commit that only sets a
             # file executable - which is exactly how a hook arrives non-executable.
             head_mode = mode_at_head(path)
+            index_mode = mode_in_index(path)
             work_mode = mode_worktree(path)
-            if head_mode and work_mode != head_mode:
-                if mode_in_index(path) != work_mode:
-                    problems.append(
-                        "%s changed mode only (%s -> %s) and that mode is not staged"
-                        % (path, head_mode, work_mode))
+            if head_mode and index_mode and index_mode != head_mode:
+                # The index carries a different mode from HEAD: that is a staged change and the
+                # commit will carry it, whatever the blob says.
+                continue
+            if head_mode and TRACKS_MODES and work_mode != head_mode:
+                problems.append(
+                    "%s changed mode only (%s -> %s) and that mode is not staged"
+                    % (path, head_mode, work_mode))
                 continue
             problems.append(
                 "%s is byte-identical to HEAD, so the commit cannot change it - if you edited "
@@ -235,6 +255,9 @@ def main(argv: list[str] | None = None) -> int:
     note = ""
     if deletions:
         note = ", %d staged deletion(s): %s" % (len(deletions), ", ".join(deletions[:5]))
+    if not TRACKS_MODES:
+        note += ("; mode changes are not tracked in this repo (core.fileMode=false), so chmod "
+                 "alone cannot make a file executable - use git update-index --chmod=+x FILE")
     print("%d file(s) intended, each staged with a different blob or mode than HEAD%s"
           % (len(intended), note))
     return 0
