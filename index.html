@@ -306,6 +306,7 @@ section.hero{display:block;border-top:none;padding-top:0}
 section.hero:before{content:none}
 @media(max-width:820px){section{grid-template-columns:1fr;column-gap:0}section:before{grid-row:auto;padding:0 0 6px}}
 .card,.panel,[class*="card"]{box-shadow:none !important;border-radius:0 !important}
+.syssearch li.none{padding:9px 10px;color:var(--muted);font:400 14px/1.4 var(--sans);border-bottom:1px solid var(--line)}
 </style>
 <style>/* shared motion */
 @media (prefers-reduced-motion: no-preference){
@@ -716,9 +717,33 @@ function show(p){
 <script>
 (function(){
   var root=document.documentElement;
-  var items=[].map.call(document.querySelectorAll("section[id] h2"),function(h){return {t:h.textContent.trim(), id:h.closest("section[id]").id}});
+  // The search matched the heading text alone, so a visitor who typed the word the page itself
+  // uses in its nav - "egress" - got an empty list: that section's heading is "When injection
+  // wins, does the secret leave?" and nothing in it says egress. The id, the kicker above the
+  // heading and the first sentence of the section are searchable now.
+  var items=[].map.call(document.querySelectorAll("section[id] h2"),function(h){
+    var sec=h.closest("section[id]");
+    var kick=sec.querySelector(".kicker"), lede=sec.querySelector("p");
+    var hay=[h.textContent, sec.id, kick?kick.textContent:"", lede?lede.textContent:""]
+      .join(" ").toLowerCase().replace(/\s+/g," ");
+    return {t:h.textContent.trim(), id:sec.id, hay:hay};
+  });
   var dlg=document.getElementById("syssearch"), inp=document.getElementById("syssearch-input"), list=document.getElementById("syssearch-list");
-  function draw(q){list.innerHTML="";items.filter(function(i){return !q||i.t.toLowerCase().indexOf(q.toLowerCase())>-1}).slice(0,10).forEach(function(i){var li=document.createElement("li"),a=document.createElement("a");a.href="#"+i.id;a.innerHTML="<b></b>";a.querySelector("b").textContent=i.t;li.appendChild(a);list.appendChild(li)})}
+  function draw(q){
+    list.innerHTML="";
+    var ql=(q||"").toLowerCase().trim();
+    var hits=items.filter(function(i){return !ql||i.hay.indexOf(ql)>-1}).slice(0,10);
+    if(!hits.length){
+      // an empty list said nothing: a visitor who typed a word the page does not use could not
+      // tell whether the search had failed or the page had nothing to say
+      var none=document.createElement("li");
+      none.className="none";
+      none.textContent="No section on this page mentions \u201c"+q+"\u201d.";
+      list.appendChild(none);
+      return;
+    }
+    hits.forEach(function(i){var li=document.createElement("li"),a=document.createElement("a");a.href="#"+i.id;a.innerHTML="<b></b>";a.querySelector("b").textContent=i.t;li.appendChild(a);list.appendChild(li)});
+  }
   var b=document.getElementById("sys-search-open");
   if(b){b.addEventListener("click",function(){dlg.setAttribute("open","");inp.value="";draw("");inp.focus()})}
   inp.addEventListener("input",function(){draw(inp.value)});

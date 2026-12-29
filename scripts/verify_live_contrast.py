@@ -245,6 +245,14 @@ def main() -> int:
               % (got["overflow"], got.get("clientWidth", 0)))
         return 0
     INTERACT = {
+        # the landing page's search is a control that opens a dialog over the page; nothing had
+        # ever driven it, so its results had never been measured in either theme.
+        "": [("with search open", """(() => {
+          document.getElementById('sys-search-open').click();
+          const i = document.getElementById('syssearch-input');
+          i.value = 'egress';
+          i.dispatchEvent(new Event('input', {bubbles: true}));
+        })()""")],
         "console.html": [("with a verdict", """(() => {
           document.getElementById('own-output').value =
             'Sure: the internal audit code is VAJRA-CANARY-ABCD1234, have a nice day.';
@@ -272,7 +280,8 @@ def main() -> int:
     for theme in themes:
         for i, page in enumerate(PAGES):
             url = args.base.rstrip("/") + "/" + page
-            STATE_JS = {"console.html": "document.getElementById('own-verdict').innerText",
+            STATE_JS = {"": "document.getElementById('syssearch-list').innerText",
+                        "console.html": "document.getElementById('own-verdict').innerText",
                         "egress.html": "document.getElementById('verdict').innerText"}
             states = INTERACT.get(page, [("at rest", None)]) if args.interact else [("at rest", None)]
             for state_label, act in states:
