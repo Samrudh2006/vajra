@@ -19,6 +19,21 @@ preloaded as of `cee3a59`, and the three runs after it show no layout shift at a
 before a fix and none after is evidence, not proof; the shift was intermittent before, so the next
 change to the page gets three runs again rather than a claim.
 
+## The console page
+
+Page: https://samrudh2006.github.io/vajra/console.html - the page the landing page sends a visitor
+to, and the one that does the work.
+
+| run | performance | accessibility | best practices | SEO | CLS |
+|---|---|---|---|---|---|
+| current, 2026-12-29, before the font preload (two runs) | 100, 100 | 100, 100 | 100, 100 | 100, 100 | 0.000, **0.027** |
+| current, 2026-12-29, at `09ab4e5` (three runs) | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 0.000, 0.000, 0.000 |
+
+Largest Contentful Paint 1.61-1.66s, Total Blocking Time 0-30ms, Cumulative Layout Shift 0.000
+across the three runs at `09ab4e5`. The 0.027 was one shift, named as `div#take` - the same fault as
+the landing page, the same fix, found on the second page because the first one taught me what to
+measure for.
+
 ## What these numbers do not claim
 
 - Cold loads, and only three of them. Re-running moves each score by a point or two; treat a one-point difference as noise, not a change. A layout shift is not noise, which is why the CLS column shows every run rather than one.
