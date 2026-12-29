@@ -122,6 +122,17 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         blocked = decide(BLOCK_URL)
         allowed = decide(ALLOW_URL)
 
+        # A visitor who edits the policy is the likeliest person to misspell a field, and the
+        # page's own answer to that used to be a green verdict: an unknown field was ignored,
+        # the allowlist was empty, and every host passed. The drive checks the refusal.
+        js("""document.getElementById('policy').value =
+                 '{"allow_hosts": ["acme.example"], "block_unknown_hosts": true}';""")
+        refused = decide("https://acme.example/x")
+        js("""document.getElementById('policy').value =
+                 JSON.stringify({allow: ['acme.example'], block_unknown_hosts: true,
+                                 secrets: ['DEMO-SECRET-0000-1111-2222-3333']}, null, 1);""")
+        recovered = decide("https://acme.example/x")
+
         # the field and the answer have to be readable together: the page's argument is that a
         # reader can check it at a glance, and a verdict a scroll away from its question is the
         # thing the page is arguing against
@@ -142,6 +153,8 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         print("  the example policy loaded    -> %s" % ("yes" if policy_ready else "NO"))
         print("  a key in the URL             -> %s" % blocked.replace("\n", " ")[:110])
         print("  an allowlisted URL           -> %s" % allowed.replace("\n", " ")[:110])
+        print("  a policy with a typo'd field -> %s" % refused.replace("\n", " ")[:110])
+        print("  the same policy, corrected   -> %s" % recovered.replace("\n", " ")[:110])
         print("  field and verdict together   -> field top %s px, verdict bottom %s px, "
               "viewport %s px"
               % (round(both.get("field_top", -1)), round(both.get("verdict_bottom", -1)),
@@ -156,6 +169,12 @@ def drive(url, shot_path, browser=CHROME, port=9334):
             problems.append("the block did not name the rule that decided it: %r" % blocked[:90])
         if "ALLOW" not in allowed:
             problems.append("an allowlisted URL did not come back ALLOW: %r" % allowed[:90])
+        if "COULD NOT DECIDE" not in refused or "no field named" not in refused:
+            problems.append("a policy with an unknown field was not refused with the field "
+                            "named: %r" % refused[:120])
+        if "ALLOW" not in recovered:
+            problems.append("the corrected policy did not decide the same request: %r"
+                            % recovered[:120])
         if blocked == allowed:
             problems.append("the verdict did not move with the input: %r against %r"
                             % (blocked[:40], allowed[:40]))
@@ -167,8 +186,9 @@ def drive(url, shot_path, browser=CHROME, port=9334):
             for problem in problems:
                 print("FAIL " + problem, file=sys.stderr)
             return 1
-        print("ok  the deployed page decides from the visitor's own input: two inputs, two "
-              "verdicts, the rule named, and the answer on screen with the field")
+        print("ok  the deployed page decides from the visitor's own input: two URLs and two "
+              "policies, four verdicts, the rule named, a typo refused with the field named, "
+              "and the answer on screen with the field")
         return 0
     finally:
         proc.kill()
