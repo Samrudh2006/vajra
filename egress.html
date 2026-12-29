@@ -6,6 +6,11 @@
 <title>vajra - what the egress firewall does with a request you paste</title>
 <meta name="description" content="Paste a URL, headers and body and this page runs vajra's own egress decision function in your browser: allow or block, the rule, and why. No account, no key, nothing you paste leaves the page.">
 <meta name="theme-color" content="#F2EDE4">
+<!-- The faces this page paints with above the fold, fetched before the stylesheet that
+     names them. Measured without them: one layout shift of 0.018, div.panel pushed down
+     when the swap landed after the first paint. -->
+<link rel="preload" as="font" type="font/woff2" href="fonts/subset/Archivo.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/subset/Fraunces-600.woff2" crossorigin>
 <link rel="stylesheet" href="fonts/console.css?v=3d586e66">
 <style>
 :root{
@@ -65,6 +70,10 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
   .wrap{padding:0 18px}
   .topbar .wrap{height:auto;padding:12px 18px;flex-wrap:wrap}
 }
+/* a link inside a sentence is underlined, not colour alone: this page scored 96 on
+   accessibility for link-in-text-block while a link to pyodide.org sat in a note. Last in
+   the sheet and !important, because the a{text-decoration:none} above it wins otherwise. */
+p a,li a,td a,figcaption a,.note a{text-decoration:underline !important;text-underline-offset:2px;text-decoration-thickness:1px}
 </style>
 </head>
 <body>
