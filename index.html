@@ -23,6 +23,10 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.62 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none}
+/* A link inside a block of text was told apart from the words around it by colour alone,
+   the one cue a reader with a colour-vision deficiency does not have: Lighthouse scored the
+   page 96 for accessibility on link-in-text-block. Prose links carry an underline; nav,
+   buttons and card links do not, because nothing there is a sentence. */
 a:hover{text-decoration:underline;text-underline-offset:2px}
 .wrap{max-width:1120px;margin:0 auto;padding:0 28px}
 .topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
@@ -357,6 +361,11 @@ section.hero:before{content:none}
   .funnel-text{display:block}
 }
 @media(min-width:701px){.funnel-text{display:none}}
+/* A link inside a block of text was told apart from the words around it by colour alone,
+   the one cue a reader with a colour-vision deficiency does not have: Lighthouse scored the
+   page 96 for accessibility on link-in-text-block, and a plain rule lost the cascade to the
+   component rules after it. This one is last and wins. */
+p a,li a,td a,figcaption a,.note a{text-decoration:underline !important;text-underline-offset:2px;text-decoration-thickness:1px}
 </style>
 </head>
 <body>
