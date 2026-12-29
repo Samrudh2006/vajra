@@ -326,6 +326,23 @@ works, so the tool runs with no paid API and no key.
 MIT. Commits are authored by Samrudh Dwivedula.
 
 
+## Checking it yourself
+
+`python3 scripts/check_all.py` runs every guard and the suite (34 guards, 361 tests) and
+`python3 scripts/check_all.py --self-test` proves the guards can fail. Five checks need the
+network or a browser and so cannot live in that run; each says `unverified` rather than passing
+when it cannot run:
+
+    python3 scripts/verify_e2e.py                 # the whole loop against a stub model server
+    python3 scripts/verify_live_egress.py         # drives the deployed egress page in a browser
+    python3 scripts/verify_live_console.py        # drives the deployed console page in a browser
+    python3 scripts/verify_live_theme.py          # the theme choice, across all three pages
+    python3 scripts/verify_live_contrast.py       # every painted text pair, light and dark
+    GITHUB_TOKEN=... python3 scripts/verify_ci_status.py   # the CI conclusion for HEAD
+
+Each has a `--self-test` or a documented way to be seen failing, because a check that has never
+failed is a script that prints OK.
+
 ## Before you commit
 
 Every commit in this repository must be authored and committed by
