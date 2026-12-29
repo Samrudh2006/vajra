@@ -38,6 +38,9 @@ way a stranger would, and from checking that a guard can fail:
   the number that comes back moves with the input.
 - Break a guard on purpose and watch it fail before trusting it. Every guard added
   here has been made to fail at least once, and the commit message says how.
+- Ask CI, not the local run. Every commit pushed on the night of 2026-12-29 passed here and
+  the workflow was red on the Windows legs; `scripts/verify_ci_status.py` exists so that
+  question gets asked, and a commit with no run at all counts as unanswered, not green.
 - Follow the README literally, including its reproduce commands. A command that
   mutates the results it reproduces will make the next reader think they broke
   something.

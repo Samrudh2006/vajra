@@ -49,6 +49,23 @@ the three runs at `6ac71d5`. The accessibility 96 was `link-in-text-block` - a l
 distinguished by colour alone - and the 0.018 was `div.panel` pushed down by the font swap. Both were
 fixed on the other pages hours earlier; this page had simply never been run.
 
+## What the browser drives measured, 2026-12-29
+
+Lighthouse scores a page; it does not read the text a page paints. Three drives do, and their
+numbers are recorded here because they are the ones that caught what the scores could not.
+
+| drive | what it measured | result |
+|---|---|---|
+| `verify_live_contrast.py` | every element that paints its own text, background composited from its ancestors, light and dark | **954 elements at 1280x900, 512 at 390x844, 0 under AA** in either theme |
+| `verify_live_contrast.py --interact` | the same, after the visitor's clicks: a console verdict, an egress BLOCK and ALLOW | verdict panels included, 0 under AA |
+| `verify_live_contrast.py --size 390,844` | sideways overflow and controls under 24 px at phone width | **0 px overflow on all three pages**, no visible control under 24 px |
+| `verify_live_theme.py` | the theme button, then the other two pages, then back | the choice follows the visitor in both directions, `aria-pressed` in step |
+| `verify_ci_status.py` | the newest commit with a `ci` run | success on all seven jobs, Windows and macOS included |
+
+The contrast drive has a `--self-test` that plants a pale-on-pale line and a 2200 px box and
+requires both probes to catch them (1.08:1, and 1810 px sideways on a 390 px viewport). A
+measurement that has never failed is not a measurement.
+
 ## What these numbers do not claim
 
 - Cold loads, and only three of them. Re-running moves each score by a point or two; treat a one-point difference as noise, not a change. A layout shift is not noise, which is why the CLS column shows every run rather than one.
