@@ -218,6 +218,14 @@ def make_handler(policy, log_path, policy_path=None):
             """
             try:
                 return self._handle_inner(method)
+            except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                # The client hung up before its reply was written: a browser cancelling, a
+                # scanner, a client that sent a request and left. The decision was already made
+                # and recorded, so recording a second line here made one blocked request read as
+                # one block plus one failure - `vajra egress log` counted both - and printed
+                # ERROR for something the proxy had not got wrong.
+                self.close_connection = True
+                return
             except Exception as exc:
                 try:
                     self._record_error(method, self.path, "proxy_error: %s: %s"

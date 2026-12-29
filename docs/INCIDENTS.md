@@ -217,3 +217,29 @@ says to treat that as an error rather than pick. Identical duplicate lengths sta
 is what the standard permits. `tests/test_egress_framing.py` drives five requests over a socket
 to a real proxy and reads the log back.
 
+## 2026-12-29: the client hung up, and the log called it a proxy failure
+
+A blocked request whose client resets the connection before reading the reply - a browser
+cancel, a port scanner, an impatient client - produced **two** log lines for one request:
+
+    {"action": "block", "rule": "host_not_allowed", "reason": "host evil.example is not on the allowlist"}
+    {"action": "error", "rule": "upstream_error", "reason": "proxy_error: ConnectionResetError: [Errno 104] Connection reset by peer"}
+
+and one line on the operator's terminal: `ERROR: the proxy failed on GET http://evil.example/x:
+ConnectionResetError`. Three such requests gave three blocks and three errors, and `vajra egress
+log` counted all six.
+
+The decision was right and already recorded; what failed was writing the 403 to a socket the
+client had reset. The handler's catch-all treated that as an upstream error, so a firewall that
+had decided every request correctly read as one that was also failing, and the error was
+attributed to an upstream that was never contacted.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| a reset socket during the reply was caught as a proxy failure | one request, two log lines, one ERROR, and a rule named `upstream_error` | this commit |
+
+`_handle` now catches `ConnectionResetError`, `BrokenPipeError` and `ConnectionAbortedError`
+before its catch-all: the client went away, the decision stands, nothing more is written.
+`tests/test_egress_client_reset.py` sends three blocked requests that reset, and asserts three
+lines, all `host_not_allowed`, and no `error` line at all.
+
