@@ -66,6 +66,14 @@ The contrast drive has a `--self-test` that plants a pale-on-pale line and a 220
 requires both probes to catch them (1.08:1, and 1810 px sideways on a 390 px viewport). A
 measurement that has never failed is not a measurement.
 
+`scripts/verify_intercept.py` is not a browser drive and is recorded here because it answers the
+same kind of question with a real client: curl through the proxy with `--intercept`. On 2026-12-30
+it measured two requests reaching the origin through the terminated tunnel, a URL over the policy's
+length limit refused with 403, a POST carrying a secret refused with the origin never seeing it,
+and `curl --http2` offering h2, being told no protocol, and falling back to HTTP/1.1 to get its
+answer - so an h2-capable client works through the proxy and an h2-only one would not. Its
+`--self-test` removes the length limit and requires the long URL to stop being refused.
+
 ## What these numbers do not claim
 
 - Cold loads, and only three of them. Re-running moves each score by a point or two; treat a one-point difference as noise, not a change. A layout shift is not noise, which is why the CLS column shows every run rather than one.
