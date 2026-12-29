@@ -136,7 +136,10 @@ class RefusedConnectionTests(unittest.TestCase):
         finally:
             backends.time.sleep = real_sleep
         self.assertEqual(slept, [], "a refused connection slept %r before giving up" % (slept,))
-        self.assertLess(elapsed, 2.0, elapsed)
+        # The mechanism is the assertion above: no sleep was taken. The clock bound is a
+        # backstop against the old ladder, not a promise about the machine - Windows spends
+        # about 2.1 s refusing a loopback connection, where Linux answers at once.
+        self.assertLess(elapsed, 10.0, elapsed)
         said = str(caught.exception)
         self.assertIn("nothing is listening at", said)
         self.assertIn(str(backend.base_url), said)

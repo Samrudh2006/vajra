@@ -40,9 +40,22 @@ class ClientReset(unittest.TestCase):
         self.proxy.server_close()
         os.unlink(self.log)
 
+    def _logged(self):
+        with open(self.log, encoding="utf-8") as fh:
+            return [line for line in fh if line.strip()]
+
     def _request_then_reset(self):
+        before = len(self._logged())
         sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
         sock.sendall(b"GET http://evil.example/x HTTP/1.1\r\nHost: evil.example\r\n\r\n")
+        # Wait for the decision to be written before resetting. Without this the reset races
+        # the read: on Windows the RST arrives first, the proxy never sees a request, and the
+        # test measured zero lines instead of the fault it is about - a reset socket meeting
+        # the reply the proxy writes after deciding.
+        for _ in range(200):
+            if len(self._logged()) > before:
+                break
+            time.sleep(0.01)
         # SO_LINGER 0 makes close() send RST, so the reply the proxy writes meets a reset
         # socket - the shape that produced the second line
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
