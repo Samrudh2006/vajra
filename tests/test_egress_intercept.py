@@ -158,8 +158,16 @@ class InterceptTests(unittest.TestCase):
         env = dict(os.environ, SSL_CERT_FILE=os.path.join(self.ca, "ca.pem"))
         self.proxy = subprocess.Popen(args, cwd=ROOT, env=env, text=True,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        deadline = time.time() + 20
-        while time.time() < deadline:
+        # A startup print is not a deadline. The first version of this waited twenty seconds for
+        # the address and failed if a line arrived after that, which read on a macOS runner as
+        # "the proxy never printed a listening address" when the line was on its way: a slow
+        # start is a slow start, and the thing worth failing on is a process that has gone. So
+        # the line is read until it comes or the process ends, and a watchdog kills a process
+        # that never answers at all so the test cannot hang.
+        watchdog = threading.Timer(120, self.proxy.kill)
+        watchdog.start()
+        self.addCleanup(watchdog.cancel)
+        while True:
             line = self.proxy.stdout.readline()
             if not line:
                 self.fail("the proxy stopped before it listened: %s"
@@ -167,7 +175,6 @@ class InterceptTests(unittest.TestCase):
             match = re.search(r"127\.0\.0\.1:(\d+)", line)
             if match:
                 return int(match.group(1))
-        self.fail("the proxy never printed a listening address")
 
     def tunnel(self, port, trust_ca=True):
         """A TLS connection to the origin, opened through the proxy with CONNECT."""
