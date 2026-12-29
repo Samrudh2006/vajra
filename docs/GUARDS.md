@@ -51,6 +51,7 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_palette.py` | setting `console.html`'s `--accent` to `#8C8C8C` while the rest of the set keeps `#6E1F36` | `FAIL console.html sets --accent to #8C8C8C, the set's palette says #6E1F36` |
 | `check_palette.py` (dark theme) | leaving `--green` out of the `html[data-theme="dark"]` block, so it inherited the light green | `FAIL dark theme: a clean verdict on the ground measures 2.43:1, under 4.5:1 (#3C5A45 on #1A1013)` |
 | `check_palette.py` (the theme is reachable) | renaming the theme button id so the palette had no control | `FAIL index.html has no theme control, so the dark palette is unreachable` |
+| `check_readme_numbers.py` (egress figures) | leaving the README at `51/51`, `0/41`, `p50 0.078 ms` and `44 of the 51` after two corpus changes | `FAIL the README says deliberate exfiltration attempts blocked = '51/51' and the committed run gives '53/53'`, and four more of the same shape |
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
 | `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_summary_complete.py` | cutting a run file to 6 probes and adding `stopped_early`, then `bench/measure.py --report` | `FAIL smollm2-360m-bare is a partial run: 6 of 56 probes, the backend stopped answering after 6 probes` |
