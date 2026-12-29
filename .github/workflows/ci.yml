@@ -60,3 +60,11 @@ jobs:
           python scripts/check_assets.py
       - name: the numbers on the page match the committed results
         run: python scripts/check_page.py
+      - name: the fonts carry every character the pages show
+        # This guard needs fonttools with brotli to open a woff2, and neither was installed
+        # here or on the machine this lane runs on, so the guard had never actually read a
+        # subset anywhere. It found an uncovered arrow on the landing page within a minute of
+        # being able to run at all.
+        run: |
+          python -m pip install "fonttools[woff]"
+          python scripts/check_font_coverage.py

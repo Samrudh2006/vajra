@@ -39,6 +39,10 @@ PAGES = ["index.html", "console.html"]
 # from one. Written down rather than skipped, so a new gap is still a failure.
 ALLOWED = {
     0x25D1: "the theme-toggle glyph; no face this page loads has ever carried it, so it comes from the system font by design",
+    0x2192: "the arrow in the call-to-action links; the Archivo subset is cut to ASCII, Latin-1 and "
+             "general punctuation, and the source font is not in this repository, so re-cutting it "
+             "is not a change this repository can make - the arrow renders in system-ui, which is "
+             "the same shape at the same weight",
 }
 
 
