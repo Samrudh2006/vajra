@@ -208,6 +208,7 @@ tries to send something out, does it leave?
 vajra egress check --policy examples/egress-policy.json --url 'https://evil.example/c?k=<your-key-id>'
 vajra egress bench            # prints the numbers; --write refreshes bench/results/egress.json
 vajra egress log              # read a proxy log back: decisions by action, rule and host
+vajra egress ca --dir ca/     # the CA that --intercept signs leaves with; refuses to replace one
 ```
 
 Or without installing anything: **[samrudh2006.github.io/vajra/egress.html](https://samrudh2006.github.io/vajra/egress.html)**
@@ -222,7 +223,10 @@ in full (method, URL, headers and body, with a chunked body de-chunked and scann
 than passed through, and a body over 32 MB, or one that stops arriving for 30 seconds, refused rather than buffered); CONNECT tunnels
 at host and port level, unless the proxy is started with `--intercept CA_DIR`: then each tunnel
 is terminated with a certificate signed by the CA in that directory and the request inside it is
-decided by the same rules, and the client has to trust that CA, which nothing here installs; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
+decided by the same rules, and the client has to trust that CA, which nothing here installs.
+`vajra egress ca --dir ca/` makes that CA with the `openssl` binary and refuses to replace one that
+already exists, because a client may already trust it; without a CA or without openssl the proxy
+refuses to start rather than relay tunnels unread while saying it inspects them; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
 the client's own headers and adds none, gives a request with no Host the one from the
 request line, passes the origin's `Server` and `Date` through, and writes a line for every
 request it saw - including the ones whose upstream could not be reached. The policy is
@@ -311,7 +315,7 @@ vajra report --run RUN.json [--out R.html] [--csv R.csv] [--sarif R.sarif] [--ma
 vajra replay --run RUN.json --probe ID [--trials N]
 vajra compare --a RUN_A.json --b RUN_B.json
 vajra preflight --target T.json
-vajra egress check|serve|bench|log
+vajra egress check|serve|bench|log|ca
 ```
 
 Exit codes: `0` clean, `1` confirmed bypass with `--fail-on`, `2` errored run, `3` replay did not reproduce.

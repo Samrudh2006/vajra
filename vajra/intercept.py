@@ -50,6 +50,35 @@ def _signer():
     return found
 
 
+def make_ca(directory):
+    """Make the CA pair an operator trusts, or say why it cannot.
+
+    It is a command rather than an implicit step because it is the one action here that changes
+    what a client will trust. It never overwrites: a CA a machine has already been told to trust
+    is not something to replace on the next run, and a half-replaced pair - new certificate, old
+    key - signs certificates nothing accepts.
+    """
+    cert = os.path.join(directory, "ca.pem")
+    key = os.path.join(directory, "ca-key.pem")
+    for path in (cert, key):
+        if os.path.exists(path):
+            raise InterceptError("there is already a CA at %s - this does not overwrite one, "
+                                 "because a client may already trust it; use another directory, "
+                                 "or delete both files yourself if you mean to replace it"
+                                 % path)
+    signer = _signer()
+    os.makedirs(directory, exist_ok=True)
+    done = subprocess.run(
+        [signer, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+         "-keyout", key, "-out", cert, "-days", "2", "-nodes",
+         "-subj", "/CN=vajra interception CA"], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise InterceptError("openssl could not make a CA in %s: %s"
+                             % (directory, (done.stderr or done.stdout).strip()[:300]))
+    os.chmod(key, 0o600)
+    return cert, key
+
+
 class CertAuthority:
     """A CA directory, and one leaf certificate per host, minted on demand."""
 

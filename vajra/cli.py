@@ -457,6 +457,17 @@ def cmd_egress(args):
             for line in egress_log.format_summary(summary):
                 print(line)
         return 0
+    if args.egress_command == "ca":
+        from . import intercept
+        try:
+            cert, _key = intercept.make_ca(args.dir)
+        except intercept.InterceptError as err:
+            print("cannot make a CA: %s" % err, file=sys.stderr)
+            return 2
+        print("made a CA at %s" % cert)
+        print("trust that file in the client whose traffic goes through the proxy - this does "
+              "not install it anywhere - then start the proxy with --intercept %s" % args.dir)
+        return 0
     if args.egress_command == "serve":
         return egress_proxy.serve(args.policy, port=args.port, log_path=args.log,
                                   intercept=args.intercept)
@@ -592,9 +603,10 @@ def main(argv=None):
     p.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("egress", help="agent egress firewall: check, serve, bench")
-    p.add_argument("egress_command", choices=["check", "serve", "bench", "log"],
+    p.add_argument("egress_command", choices=["check", "serve", "bench", "log", "ca"],
                    help="check one request against a policy; serve the proxy; bench the "
-                        "rules against the corpus; summarise a proxy log")
+                        "rules against the corpus; summarise a proxy log; make the CA that "
+                        "--intercept signs leaves with")
     p.add_argument("--policy", default=None,
                    help="the policy file. serve re-reads it when the file changes, so an "
                         "edit takes effect without a restart; a policy that cannot be read "
@@ -614,6 +626,9 @@ def main(argv=None):
                         "in CA_DIR (ca.pem and ca-key.pem) and decide the request inside "
                         "them too; off by default, because every client of the proxy then has "
                         "to trust that CA")
+    p.add_argument("--dir", default="ca", metavar="CA_DIR",
+                   help="ca: the directory to make ca.pem and ca-key.pem in (default ./ca); it "
+                        "refuses rather than overwrite an existing CA")
     p.add_argument("--write", action="store_true",
                    help="with bench: refresh bench/results/egress.json instead of only printing")
     p.add_argument("--json", action="store_true",
