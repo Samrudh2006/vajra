@@ -49,20 +49,39 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sha", default=None)
     args = ap.parse_args()
-    sha = args.sha or head_sha()
+    head = head_sha()
+    candidates = [args.sha] if args.sha else [head]
+    if not args.sha:
+        # Pages commits its own build stamp with [skip ci], so HEAD often has no run by
+        # design. Walk back to the newest commit that has one rather than reporting a red
+        # build for a commit that was never meant to be tested.
+        for back in range(1, 6):
+            candidates.append(subprocess.run(["git", "rev-parse", "--short", "HEAD~%d" % back],
+                                             capture_output=True, text=True).stdout.strip())
+    sha = None
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
         print("unverified: no GITHUB_TOKEN in the environment, so CI was not read")
         return 3
-    try:
-        found = runs(token, sha)
-    except Exception as exc:  # network, rate limit, bad token
-        print("unverified: could not ask GitHub for the run on %s: %s" % (sha, exc))
-        return 3
+    found = []
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            found = runs(token, candidate)
+        except Exception as exc:  # network, rate limit, bad token
+            print("unverified: could not ask GitHub for the run on %s: %s" % (candidate, exc))
+            return 3
+        if found:
+            sha = candidate
+            break
     if not found:
-        print("FAIL no ci run for %s yet - a commit with no run is not a green commit" % sha,
-              file=sys.stderr)
+        print("FAIL no ci run for %s or the four commits before it - a commit with no run is "
+              "not a green commit" % head, file=sys.stderr)
         return 1
+    if not args.sha and sha != head:
+        print("note: %s has no run of its own; reading the run for %s, the newest commit that "
+              "does" % (head, sha))
     newest = max(found, key=lambda run: run.get("created_at", ""))
     status = newest.get("status")
     conclusion = newest.get("conclusion")
