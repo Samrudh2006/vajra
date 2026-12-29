@@ -262,6 +262,10 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
        visitor "the secret rules cannot fire" underneath a decision the secret rules had just
        made. The line under the form says what was removed and why. */
     delete policy.secrets_file;
+    /* The example's own _note goes with it: that sentence tells a reader to put secrets in the
+       file named by secrets_file, a key the policy shown here no longer has. Rewritten so the
+       note describes the policy on the screen, not the one in the repository. */
+    policy._note = "An example egress policy: the allowlist is the set of hosts the demo corpus talks to, so replace it with your own. The shipped example keeps secrets in the file named by secrets_file; this page keeps one demonstration secret in secrets, because a browser cannot read a file.";
     $("policy").value = JSON.stringify(policy, null, 1);
   }).catch(function () {
     $("policy").value = "{}";
