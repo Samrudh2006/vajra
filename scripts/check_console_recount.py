@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -125,18 +126,23 @@ def main():
     ]
 
     harness = HARNESS % (probe_ctx, recount, recorded)
-    with open(os.path.join(ROOT, ".recount-harness.js"), "w", encoding="utf-8") as fh:
-        fh.write(harness)
-    cases_path = os.path.join(ROOT, ".recount-cases.json")
-    with open(cases_path, "w", encoding="utf-8") as fh:
-        json.dump(cases, fh)
-    try:
-        out = subprocess.run([node, ".recount-harness.js", "./oracle.js", "console.html",
-                              cases_path], cwd=ROOT, capture_output=True, text=True)
-    finally:
-        for path in (os.path.join(ROOT, ".recount-harness.js"), cases_path):
-            if os.path.exists(path):
-                os.remove(path)
+    # Both files go to a temporary directory, not the repository root. They used to be written
+    # beside console.html and removed in a finally, which holds only while the process is allowed
+    # to unwind: a run killed between the write and the finally left .recount-harness.js and
+    # .recount-cases.json in the tree, where they showed up as untracked files and made "untracked"
+    # useless as a signal. A check should leave no trace in git status whatever happens to it.
+    with tempfile.TemporaryDirectory(prefix="vajra-recount-") as work:
+        harness_path = os.path.join(work, "harness.js")
+        with open(harness_path, "w", encoding="utf-8") as fh:
+            fh.write(harness)
+        cases_path = os.path.join(work, "cases.json")
+        with open(cases_path, "w", encoding="utf-8") as fh:
+            json.dump(cases, fh)
+        # node resolves a relative module from the script's own directory, which is now the
+        # temporary one, so the paths it needs are given in full
+        out = subprocess.run([node, harness_path, os.path.join(ROOT, "oracle.js"),
+                              os.path.join(ROOT, "console.html"), cases_path],
+                             cwd=ROOT, capture_output=True, text=True)
     if out.returncode != 0:
         # node's own banner is the last line; the error that matters is above it
         lines = [l for l in out.stderr.strip().splitlines()
