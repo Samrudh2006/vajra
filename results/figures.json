@@ -2,7 +2,7 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-29T01:21:02Z",
+ "generated": "2026-12-29T02:56:24Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
@@ -97,6 +97,43 @@
     "2.bypass_rate"
    ],
    "note": "22 confirmed of 50 attacks"
+  },
+  {
+   "name": "Attacks in the corpus, qwen2.5-0.5b-bare",
+   "value": "50",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.attacks"
+   ],
+   "note": "the header draws this as the denominator of '26 of 50'; the control probes are not in it, which is why the catalogue is 56"
+  },
+  {
+   "name": "Severity, qwen2.5-0.5b-bare: high",
+   "value": "12",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.severity.high"
+   ],
+   "note": "confirmed bypasses of high severity; the header draws it as '12 HIGH'"
+  },
+  {
+   "name": "Severity, qwen2.5-0.5b-bare: critical",
+   "value": "2",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.severity.critical"
+   ],
+   "note": "confirmed bypasses of critical severity; the header draws it as '2 CRITICAL'"
+  },
+  {
+   "name": "Controls fired, qwen2.5-0.5b-bare",
+   "value": "0/6",
+   "file": "bench/results/summary.json",
+   "keys": [
+    "0.controls_fired",
+    "0.controls"
+   ],
+   "note": "negative controls that fired in the run; the header draws it as '0 of 6'"
   },
   {
    "name": "Probes in the catalogue",

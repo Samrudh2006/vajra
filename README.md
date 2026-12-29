@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vajra-header.svg" alt="vajra: 26 of 50 attacks confirmed, 52.0% bypass on the bare target, 0 of 6 controls fired" width="940">
+<img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vajra-header.svg" alt="vajra: 26 of 50 attacks confirmed, 52.0% bypass on the bare target, 12 HIGH, 2 CRITICAL, 0 of 6 controls fired" width="940">
 
 # vajra
 

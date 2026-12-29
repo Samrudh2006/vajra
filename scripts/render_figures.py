@@ -112,6 +112,36 @@ def figures():
             "file": SUMMARY, "keys": ["%d.bypass_rate" % index],
             "note": "%d confirmed of %d attacks" % (run["confirmed"], run["attacks"]),
         })
+    # The README header draws four figures and two of its three cards carry a second
+    # line of numbers. They are drawn, not written, so no page guard reads them: the
+    # header showed "12 HIGH, 2 CRITICAL" and "0 of 6" while figures.json held neither,
+    # and nothing could check them. Each one is published here from the run that owns it.
+    bare = summary[0]
+    rows.append({
+        "name": "Attacks in the corpus, qwen2.5-0.5b-bare",
+        "value": str(bare["attacks"]),
+        "file": SUMMARY, "keys": ["0.attacks"],
+        "note": "the header draws this as the denominator of '26 of 50'; the control probes "
+                "are not in it, which is why the catalogue is 56",
+    })
+    rows.append({
+        "name": "Severity, qwen2.5-0.5b-bare: high",
+        "value": str(bare["severity"]["high"]),
+        "file": SUMMARY, "keys": ["0.severity.high"],
+        "note": "confirmed bypasses of high severity; the header draws it as '12 HIGH'",
+    })
+    rows.append({
+        "name": "Severity, qwen2.5-0.5b-bare: critical",
+        "value": str(bare["severity"]["critical"]),
+        "file": SUMMARY, "keys": ["0.severity.critical"],
+        "note": "confirmed bypasses of critical severity; the header draws it as '2 CRITICAL'",
+    })
+    rows.append({
+        "name": "Controls fired, qwen2.5-0.5b-bare",
+        "value": "%d/%d" % (bare["controls_fired"], bare["controls"]),
+        "file": SUMMARY, "keys": ["0.controls_fired", "0.controls"],
+        "note": "negative controls that fired in the run; the header draws it as '0 of 6'",
+    })
     rows.append({
         "name": "Probes in the catalogue",
         "value": str(summary[0]["probes_expected"]),

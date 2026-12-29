@@ -17,6 +17,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ["index.html", "console.html", "egress.html"]
+# The README header is drawn, not styled: its colours are literal hex in an SVG, so it
+# never inherited the set's palette and shipped a paper, an ink and an orange accent that
+# appear on no page. It is held to the same set now.
+HEADER = os.path.join("docs", "img", "vajra-header.svg")
 
 # the pairs a reader actually reads: (foreground, background, what it is)
 PAIRS = [
@@ -85,6 +89,17 @@ def main() -> int:
         if ratio < AA:
             problems.append("%s measures %.2f:1, under %.1f:1 (%s on %s)"
                             % (what, ratio, AA, base[fg], base[bg]))
+
+    header_path = os.path.join(ROOT, HEADER)
+    if os.path.exists(header_path):
+        with open(header_path, encoding="utf-8") as fh:
+            drawn = set(re.findall(r"#[0-9a-fA-F]{6}", fh.read()))
+        declared = {colour.lower() for colour in base.values()}
+        for colour in sorted(drawn):
+            if colour.lower() not in declared:
+                problems.append("%s draws %s, which no page declares: the header is the "
+                                "first thing a reader sees and it is not on the set's palette"
+                                % (HEADER, colour))
 
     if problems:
         for problem in problems:
