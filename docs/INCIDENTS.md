@@ -255,9 +255,11 @@ held it twice.
 | --- | --- | --- |
 | `resp.read()` buffered the whole upstream body | +69 MB of resident memory for a 50 MB download, and the client waited for the last byte before the first | this commit |
 
-The reply path now passes the origin's own `Content-Length` through and copies the body in
-64 KB pieces, so memory stays flat however large the response is; an origin that sent no length
-(chunked) leaves the client reading to the end of a connection the proxy closes. The same 50 MB
+The reply path now passes the origin's own `Content-Length` through and, above 256 KB, copies
+the body in 64 KB pieces, so memory stays flat however large the response is; an origin that
+sent no length (chunked) leaves the client reading to the end of a connection the proxy closes.
+(Below 256 KB it reads the body in one go - see the follow-up at the end of this entry for why
+that boundary exists and what it measured.) The same 50 MB
 response after the change: 50 MB delivered, **+1 MB** of resident memory, and the first piece
 arrives while the origin is still producing the rest.
 `tests/test_egress_streaming.py` holds both halves: the bytes arrive whole with the origin's
