@@ -441,6 +441,22 @@ def cmd_compare(args):
 
 def cmd_egress(args):
     from . import egress, egress_proxy
+    if args.egress_command == "log":
+        from . import egress_log
+        path = args.log or os.path.join(os.getcwd(), "egress.log")
+        try:
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError as err:
+            raise SystemExit("cannot read the log at %s: %s"
+                             % (path, err.strerror or err))
+        summary = egress_log.summarise(text)
+        if args.json:
+            print(json.dumps(summary, indent=1))
+        else:
+            for line in egress_log.format_summary(summary):
+                print(line)
+        return 0
     if args.egress_command == "serve":
         return egress_proxy.serve(args.policy, port=args.port, log_path=args.log)
     if args.egress_command == "bench":
@@ -575,9 +591,9 @@ def main(argv=None):
     p.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("egress", help="agent egress firewall: check, serve, bench")
-    p.add_argument("egress_command", choices=["check", "serve", "bench"],
+    p.add_argument("egress_command", choices=["check", "serve", "bench", "log"],
                    help="check one request against a policy; serve the proxy; bench the "
-                        "rules against the corpus")
+                        "rules against the corpus; summarise a proxy log")
     p.add_argument("--policy", default=None,
                    help="the policy file. serve re-reads it when the file changes, so an "
                         "edit takes effect without a restart; a policy that cannot be read "
@@ -594,6 +610,8 @@ def main(argv=None):
                         "not be the policy or the secrets file")
     p.add_argument("--write", action="store_true",
                    help="with bench: refresh bench/results/egress.json instead of only printing")
+    p.add_argument("--json", action="store_true",
+                   help="with log: the summary as JSON")
     p.set_defaults(func=cmd_egress)
 
     p = sub.add_parser("preflight", help="check the model endpoint before a run")

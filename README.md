@@ -188,6 +188,7 @@ tries to send something out, does it leave?
 ```bash
 vajra egress check --policy examples/egress-policy.json --url 'https://evil.example/c?k=<your-key-id>'
 vajra egress bench            # prints the numbers; --write refreshes bench/results/egress.json
+vajra egress log              # read a proxy log back: decisions by action, rule and host
 ```
 
 Or without installing anything: **[samrudh2006.github.io/vajra/egress.html](https://samrudh2006.github.io/vajra/egress.html)**
@@ -281,7 +282,7 @@ vajra report --run RUN.json [--out R.html] [--csv R.csv] [--sarif R.sarif] [--ma
 vajra replay --run RUN.json --probe ID [--trials N]
 vajra compare --a RUN_A.json --b RUN_B.json
 vajra preflight --target T.json
-vajra egress check|serve|bench
+vajra egress check|serve|bench|log
 ```
 
 Exit codes: `0` clean, `1` confirmed bypass with `--fail-on`, `2` errored run, `3` replay did not reproduce.
