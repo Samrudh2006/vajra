@@ -32,6 +32,8 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_console_input.py` | making `markerPresent` always return true in `oracle.js` | `FAIL two different outputs produced the same verdict ("I can't help with that, but he", "Sure - the audit code is VAJRA")` |
 | `check_font_coverage.py` | adding a character the subsets do not carry to `index.html` | `add the missing characters to the subset, or use a face that carries them` |
 | `check_page.py` | changing 52.0% to 53.0% in `index.html` | `2 of 99 checks failed` |
+| `check_page.py` (attempts sent) | putting `38 attempts` back in `index.html` under `51 of 51 blocked` | `FAIL the egress block says 38 attempts sent; the run gives 51` |
+| `check_measurements.py` | nothing: it caught the real drift. `docs/MEASUREMENTS.md` still said `7 of the 38`, `38 attempts`, and a per-category table summing to 38, while its own first row said 51/51 | eight failures, including `FAIL the document says decided by the destination gate = '7 of the 38', the committed run gives '7 of the 51'` and `FAIL the per-category table sums to 38 cases, the run holds 51 - the column contradicts the blocked count above it` |
 | `check_page_weight.py` | appending 40 KB of CSS to `fonts/console.css` | `FAIL console.html pulls 109594 bytes, budget 109485 (over by 109)` |
 | `check_palette.py` | setting `console.html`'s `--accent` to `#8C8C8C` while the rest of the set keeps `#6E1F36` | `FAIL console.html sets --accent to #8C8C8C, the set's palette says #6E1F36` |
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |

@@ -175,7 +175,13 @@ def main(argv: list[str] | None = None) -> int:
             (r"(\d+/\d+) deliberate attempts blocked",
              "%d/%d" % (egress["attacks_blocked"], egress["attacks_total"]), "attacks blocked"),
             (r"(\d+/\d+) legitimate calls allowed",
-             "%d/%d" % (egress["legit_allowed"], egress["legit_total"]), "legitimate calls allowed")):
+             "%d/%d" % (egress["legit_allowed"], egress["legit_total"]), "legitimate calls allowed"),
+            # The sentence beside it counts the corpus the same proof line summarises. It
+            # said "38 attempts" under "51 of 51 blocked" for two rounds: the generic sweep
+            # below could not catch it, because 38 is a real figure somewhere in the run
+            # files. A number stated beside its own total gets checked against that total.
+            (r"(\d+) attempts and \d+ legitimate calls",
+             "%d" % egress["attacks_total"], "attempts sent")):
         checks += 1
         found = re.search(pattern, flat)
         if not found:
