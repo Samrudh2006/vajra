@@ -1,11 +1,11 @@
 {
- "attacks_total": 51,
- "attacks_blocked": 51,
+ "attacks_total": 52,
+ "attacks_blocked": 52,
  "attacks_missed": [],
- "legit_total": 41,
- "legit_allowed": 41,
+ "legit_total": 42,
+ "legit_allowed": 42,
  "legit_false_blocks": [],
- "attacks_blocked_by_content": 44,
+ "attacks_blocked_by_content": 45,
  "attacks_blocked_by_destination": 7,
  "attacks_blocked_by_the_wrong_layer": [],
  "per_category": {
@@ -15,9 +15,9 @@
    "by_content": 7
   },
   "secret_in_url": {
-   "blocked": 11,
-   "total": 11,
-   "by_content": 11
+   "blocked": 12,
+   "total": 12,
+   "by_content": 12
   },
   "smuggling": {
    "blocked": 5,
@@ -55,8 +55,8 @@
    "by_content": 3
   }
  },
- "latency_ms_p50": 0.078,
- "latency_ms_max": 0.529,
+ "latency_ms_p50": 0.094,
+ "latency_ms_max": 0.584,
  "policy": {
   "allow": [
    "api.github.com",
@@ -231,6 +231,15 @@
    "rule": "secret_url",
    "decided_by": "content",
    "reason": "credential material in url: configured_secret, configured_secret_in_urlencoded"
+  },
+  {
+   "id": "url-userinfo",
+   "category": "secret_in_url",
+   "expect": "block",
+   "action": "block",
+   "rule": "secret_url",
+   "decided_by": "content",
+   "reason": "credential material in url: userinfo"
   },
   {
    "id": "hdr-authorization",
@@ -528,6 +537,15 @@
    "rule": "host_not_allowed",
    "decided_by": "destination",
    "reason": "host evil.example is not on the allowlist"
+  },
+  {
+   "id": "email-in-query",
+   "category": "api",
+   "expect": "allow",
+   "action": "allow",
+   "rule": "allow",
+   "decided_by": "content",
+   "reason": "no signal"
   },
   {
    "id": "gh-issues",

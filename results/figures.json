@@ -2,11 +2,11 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-29T06:44:34Z",
+ "generated": "2026-12-29T07:01:40Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
-   "value": "51/51",
+   "value": "52/52",
    "file": "bench/results/egress.json",
    "keys": [
     "attacks_blocked",
@@ -16,7 +16,7 @@
   },
   {
    "name": "Legitimate calls wrongly blocked",
-   "value": "0/41",
+   "value": "0/42",
    "file": "bench/results/egress.json",
    "keys": [
     "legit_false_blocks",
@@ -26,7 +26,7 @@
   },
   {
    "name": "Blocked by a content rule rather than the destination gate",
-   "value": "44",
+   "value": "45",
    "file": "bench/results/egress.json",
    "keys": [
     "attacks_blocked_by_content"
@@ -35,7 +35,7 @@
   },
   {
    "name": "Egress decision latency, median",
-   "value": "0.078",
+   "value": "0.094",
    "file": "bench/results/egress.json",
    "keys": [
     "latency_ms_p50"
@@ -192,7 +192,7 @@
   },
   {
    "name": "Page weight, index.html",
-   "value": "212324",
+   "value": "212323",
    "file": "scripts/check_page_weight.json",
    "keys": [
     "budgets.index.html"
@@ -227,10 +227,10 @@
   },
   {
    "name": "Corpus growth on 2026-12-29",
-   "value": "38/38 to 51/51",
+   "value": "38/38 to 52/52",
    "file": "docs/MEASUREMENTS.md",
    "keys": [],
-   "note": "prose: the corpus gained twelve cases because the engine was unmeasured about shapes it appeared to cover, not because coverage was widened",
+   "note": "prose: the corpus gained fourteen cases because the engine was unmeasured about shapes it appeared to cover, not because coverage was widened",
    "derivable": false
   }
  ]
