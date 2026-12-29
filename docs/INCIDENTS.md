@@ -264,3 +264,19 @@ arrives while the origin is still producing the rest.
 length, and the first piece arrives before the origin has finished (it fails on the old code at
 1.20 s).
 
+### The follow-up: what streaming cost the small case, and what was done about it
+
+Streaming every response made the common case slower. Measured with the 300-request proxy bench
+on this machine: the old buffering code added p50 0.363 ms (two runs, p95 0.422/0.425); streaming
+everything added p50 0.377 ms (p95 0.474). Fourteen microseconds per request is small, and the
+published figure had been 0.351 ms, so the change would have made the page's number quietly
+optimistic.
+
+The reply path now branches on the origin's length: up to 256 KB is read in one go as before,
+anything larger is copied through in 64 KB pieces. Measured after: added p50 0.364 and 0.378,
+p95 0.422 and 0.440 - the old cost, with the 50 MB case still at +1 MB of resident memory.
+
+The committed benchmark was then re-run with its own method (300 requests) and rewritten, and
+every figure that follows it moved with it: docs/MEASUREMENTS.md's three proxy rows and the
+landing page's sentence ("0.367 ms more").
+

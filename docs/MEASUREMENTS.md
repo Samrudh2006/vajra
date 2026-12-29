@@ -78,9 +78,9 @@ the same upstream, alternating direct and through the proxy, 300 of each on this
 
 | measurement | value |
 | --- | --- |
-| direct to the upstream | p50 0.177 ms |
-| through the proxy | p50 0.534 ms |
-| added by the proxy | p50 0.351 ms, p95 0.452 ms, max 1.128 ms |
+| direct to the upstream | p50 0.171 ms |
+| through the proxy | p50 0.535 ms |
+| added by the proxy | p50 0.367 ms, p95 0.446 ms, max 0.733 ms |
 
 Loopback, one process, no TLS: this is the proxy's own cost, which is the floor it adds. Over
 a network the added milliseconds sit inside a round trip that is already tens of them, so the
