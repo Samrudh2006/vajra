@@ -21,6 +21,10 @@ reports a bypass when the same payload wins twice.
 
 **Facts page:** https://samrudh2006.github.io/vajra/
 
+The landing page carries one palette in two grounds: a theme button in the header stores the
+choice, states it in `aria-pressed`, and the page follows the system preference when nothing
+is stored. Both grounds are measured for contrast, not just the light one.
+
 ## How the faults in this repository were found
 
 Almost none of them came from reading the code. They came from using the thing the

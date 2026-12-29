@@ -183,6 +183,48 @@ def main() -> int:
                 problems.append("%s paints %s on %s (composited from %s over --line), %.2f:1, "
                                 "under %.1f:1" % (page, colour, painted, fill, ratio, AA))
 
+    # The page carries a second palette, selected by html[data-theme="dark"]. It was styled,
+    # reachable only through devtools, and measured by nothing: a dark palette nobody can reach
+    # and nobody measures is two faults. It is reachable now (a button with aria-pressed in
+    # step, and the system preference when no choice is stored), so it is measured here, pair
+    # by pair, against the same list.
+    dark = dict(base)
+    dark_note = ""
+    with open(os.path.join(ROOT, PAGES[0]), encoding="utf-8") as fh:
+        page_text = fh.read()
+    block = re.search(r'html\[data-theme="dark"\]\{([^}]*)\}', page_text)
+    if block:
+        dark.update(dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{3,8})", block.group(1))))
+        dark_ratios = []
+        for fg, bg, what in PAIRS:
+            if fg not in dark or bg not in dark:
+                problems.append("the dark palette no longer defines %s or %s for %r"
+                                % (fg, bg, what))
+                continue
+            ratio = contrast(dark[fg], dark[bg])
+            dark_ratios.append(ratio)
+            if ratio < AA:
+                problems.append("dark theme: %s measures %.2f:1, under %.1f:1 (%s on %s)"
+                                % (what, ratio, AA, dark[fg], dark[bg]))
+        if dark_ratios:
+            dark_note = (", and the dark theme's %d pair(s) at %.2f:1 or better"
+                         % (len(dark_ratios), min(dark_ratios)))
+    else:
+        problems.append("the page declares no dark palette, so the theme button switches to a "
+                        "palette that does not exist")
+
+    # A palette a visitor cannot reach is not a feature. The control has to be on the page,
+    # say which state it is in, and the page has to read the stored choice before first paint
+    # and fall back to the system preference when there is none.
+    if 'id="sys-theme"' not in page_text:
+        problems.append("index.html has no theme control, so the dark palette is unreachable")
+    if 'aria-pressed' not in page_text:
+        problems.append("the theme control never states its pressed state")
+    if 'prefers-color-scheme: dark' not in page_text.split("</head>")[0]:
+        problems.append("the page never reads the system colour preference before first paint")
+    if 'localStorage.setItem("theme"' not in page_text:
+        problems.append("the theme control does not store the choice it made")
+
     header_path = os.path.join(ROOT, HEADER)
     if os.path.exists(header_path):
         with open(header_path, encoding="utf-8") as fh:
@@ -221,7 +263,8 @@ def main() -> int:
         fill_note = (", and %d text-on-translucent-fill pair(s) at %.2f:1 or better"
                      % (fills_checked, lowest_fill[0]))
     print("ok  one palette across %d pages, every text pair at or above %.1f:1 "
-          "(lowest %.2f:1)%s%s" % (len(PAGES), AA, lowest, fill_note, header_note))
+          "(lowest %.2f:1)%s%s%s" % (len(PAGES), AA, lowest, fill_note, header_note,
+                                     dark_note))
     return 0
 
 

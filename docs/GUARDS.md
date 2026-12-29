@@ -49,6 +49,8 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_measurements.py` (proxy overhead) | moving the document's through-the-proxy p50 from 0.512 to 0.412 and the added cost from 0.339 to 0.239 | `FAIL the document says through the proxy = 'p50 0.412 ms', the run gives 'p50 0.512 ms'` and `FAIL the document says added by the proxy = 'p50 0.239 ms, max 0.504 ms', the run gives 'p50 0.339 ms, max 0.504 ms'` |
 | `check_page_weight.py` | appending 40 KB of CSS to `fonts/console.css` | `FAIL console.html pulls 109594 bytes, budget 109485 (over by 109)` |
 | `check_palette.py` | setting `console.html`'s `--accent` to `#8C8C8C` while the rest of the set keeps `#6E1F36` | `FAIL console.html sets --accent to #8C8C8C, the set's palette says #6E1F36` |
+| `check_palette.py` (dark theme) | leaving `--green` out of the `html[data-theme="dark"]` block, so it inherited the light green | `FAIL dark theme: a clean verdict on the ground measures 2.43:1, under 4.5:1 (#3C5A45 on #1A1013)` |
+| `check_palette.py` (the theme is reachable) | renaming the theme button id so the palette had no control | `FAIL index.html has no theme control, so the dark palette is unreachable` |
 | `check_probe_generator.py` | making `expand()` return a constant | `FAIL two classes produced the same payload` |
 | `check_readme_numbers.py` | changing 26/50 to 27/50, then 52.0% to 53.0%, in the README's results table | `FAIL qwen2.5-0.5b-bare: the README says confirmed=27 and the committed run says 26` |
 | `check_summary_complete.py` | cutting a run file to 6 probes and adding `stopped_early`, then `bench/measure.py --report` | `FAIL smollm2-360m-bare is a partial run: 6 of 56 probes, the backend stopped answering after 6 probes` |
