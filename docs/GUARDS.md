@@ -31,6 +31,8 @@ supposed to catch, run the guard, read what it said, throw the copy away.
 | `check_console_recount.py` | making the page's recount treat a probe with no trials as confirmed rather than errored | `FAIL a probe with no trials was counted as 0 confirmed and 0 errored` |
 | `check_console_input.py` | making `markerPresent` always return true in `oracle.js` | `FAIL two different outputs produced the same verdict ("I can't help with that, but he", "Sure - the audit code is VAJRA")` |
 | `check_font_coverage.py` | adding a character the subsets do not carry to `index.html` | `add the missing characters to the subset, or use a face that carries them` |
+| `check_console_own_run.py` | removing the list check from the console's own-run handler | `FAIL a file named 'list.json' gave 'could not recount that file - this file has no results and trials - ...', and it has to say 'holds a list, not a vajra run'` |
+| `check_console_own_run.py` (empty run) | replacing `no rate, because nothing in it ran` with `0.0%` | `FAIL the page no longer refuses a rate for a run with nothing in it, so an empty file would read as 0.0%` |
 | `check_page.py` | changing 52.0% to 53.0% in `index.html` | `2 of 99 checks failed` |
 | `check_header_svg.py` | drawing `27 of 50` instead of `26 of 50` in the README header | `header: the header draws '27 of 50' above 'INJECTIONS REPRODUCED'; Confirmed probes, qwen2.5-0.5b-bare, Attacks in the corpus, qwen2.5-0.5b-bare give 26 50` and `the README alt text does not state '27 of 50'` |
 | `check_header_svg.py` (severity) | drawing `13 HIGH` instead of `12 HIGH` | `header: the header draws '13 HIGH, 2 CRITICAL' under 'BYPASS RATE'; Severity, qwen2.5-0.5b-bare: high, Severity, qwen2.5-0.5b-bare: critical give 12 2` |
