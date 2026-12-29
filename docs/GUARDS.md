@@ -89,3 +89,4 @@ with this file:
 - `check_commit_identity.py` checked commits and the identity a new commit would use,
   but not that `.githooks/pre-commit` exists. The README had been telling a clone to
   enable that directory for as long as it had been missing.
+| check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
