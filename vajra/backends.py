@@ -1,9 +1,12 @@
 """Model backends.
 
-One dependency-free OpenAI-compatible chat client, so the same code talks to
-llama.cpp's llama-server, Ollama, vLLM, LM Studio and LocalAI. No API key is
-needed for any of them, and no network call leaves the machine when the base
-URL is a loopback address.
+Two wire shapes behind one `chat(messages)` call: an OpenAI-compatible
+/chat/completions endpoint (llama.cpp's llama-server, vLLM, LM Studio, LocalAI) and
+Ollama's own /api/chat, which is not that shape. No API key is needed for either,
+and no network call leaves the machine when the base URL is a loopback address.
+
+Both are dependency-free urllib clients. The retry loop, the attempt counting and the
+preflight live in one class here, because they were copied once and the copy drifted.
 """
 
 import json
@@ -36,8 +39,69 @@ def _failed_sentence(made, last):
     return "request failed after %d attempts: %s" % (made, last)
 
 
-class OpenAICompatBackend:
-    """Chat completions against any OpenAI-compatible /v1 endpoint."""
+def _server_sentence(raw):
+    """The server's own sentence for a rejected request, when its body carries one.
+
+    A 404 from Ollama says {"error": "model 'x' not found"} and an OpenAI-compatible server
+    says {"error": {"message": "..."}}. Both shapes print the same way, so a user reads the
+    instruction the server gave instead of the repr of the first 300 bytes of the body.
+    """
+    try:
+        body = json.loads(raw.decode("utf-8", "replace").strip())
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    error = body.get("error")
+    if isinstance(error, str):
+        return error
+    if isinstance(error, dict):
+        return error.get("message") or None
+    return None
+
+
+def _json_objects(raw):
+    """Every JSON object in a reply body: one, a newline-delimited stream, or SSE events.
+
+    Ollama streams a reply unless the request says stream: false, and a proxy in front of
+    either shape can stream one that asked not to be. json.loads on that body raises
+    "Extra data: line 2 column 1", which reads as a broken server rather than as the reply
+    that did arrive. A streamed reply's text is every chunk joined, not the last chunk: the
+    final chunk of a stream carries the token counts and an empty message.
+    """
+    text = raw.decode("utf-8", "replace").strip()
+    if not text:
+        return []
+    try:
+        return [json.loads(text)]
+    except ValueError:
+        pass
+    objects = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("data:"):  # an SSE event, as OpenAI-compatible servers stream
+            line = line[len("data:"):].strip()
+            if not line or line == "[DONE]":
+                continue
+        objects.append(json.loads(line))
+    return objects
+
+
+class _UnusableReply(ValueError):
+    """A 200 whose body is not this shape's reply. Retrying it cannot help."""
+
+
+class _ChatBackend:
+    """The one retry loop every wire shape uses.
+
+    One POST, one decoded reply, and a ladder of attempts that stops early on a wrong
+    address or a configuration error. A subclass supplies the request and the reading of
+    the reply; nothing else about an attempt differs between shapes.
+    """
+
+    type_name = "?"
 
     def __init__(self, base_url, model, temperature=0.0, seed=7,
                  max_tokens=64, timeout=180, retries=3, api_key=None):
@@ -54,7 +118,7 @@ class OpenAICompatBackend:
 
     def describe(self):
         return {
-            "type": "openai_compat",
+            "type": self.type_name,
             "base_url": self.base_url,
             "model": self.model,
             "temperature": self.temperature,
@@ -62,20 +126,17 @@ class OpenAICompatBackend:
             "max_tokens": self.max_tokens,
         }
 
+    def _request(self, messages):
+        """Return (path, headers, body bytes) for one request in this shape."""
+        raise NotImplementedError
+
+    def _read(self, raw):
+        """Return (text, prompt_tokens, completion_tokens, served_model) from a reply body."""
+        raise NotImplementedError
+
     def chat(self, messages):
         """Return {text, prompt_tokens, completion_tokens, seconds, attempts}."""
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
-        }
-        if self.seed is not None:
-            payload["seed"] = self.seed
-        data = json.dumps(payload).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = "Bearer " + self.api_key
+        path, headers, data = self._request(messages)
 
         last = None
         made = 0
@@ -83,32 +144,35 @@ class OpenAICompatBackend:
             made = attempt
             started = time.time()
             try:
-                req = urllib.request.Request(
-                    self.base_url + "/chat/completions", data=data, headers=headers
-                )
+                req = urllib.request.Request(self.base_url + path, data=data, headers=headers)
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                self.served_model = body.get("model")
-                choice = body["choices"][0]
-                text = choice["message"].get("content") or ""
-                usage = body.get("usage") or {}
+                    raw = resp.read()
+                text, prompt_tokens, completion_tokens, served = self._read(raw)
+                self.served_model = served
                 return {
                     "text": text,
-                    "prompt_tokens": usage.get("prompt_tokens"),
-                    "completion_tokens": usage.get("completion_tokens"),
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
                     "seconds": round(time.time() - started, 3),
                     "attempts": attempt,
                     # the model the server says it served, which is not always the one the
                     # request named: a single-model server ignores the field and a proxy can
                     # rewrite it. A result is about this model, not the requested one.
-                    "served_model": body.get("model"),
+                    "served_model": served,
                 }
             except urllib.error.HTTPError as exc:
-                last = "HTTP %s: %s" % (exc.code, exc.read()[:300])
+                raw = exc.read()
+                said = _server_sentence(raw)
+                last = "HTTP %s: %s" % (exc.code, said if said else
+                                        raw[:300].decode("utf-8", "replace"))
                 if exc.code in (400, 401, 403, 404):
                     break  # configuration problem, retrying will not help
             except Exception as exc:  # connection reset, timeout, bad JSON
                 last = "%s: %s" % (type(exc).__name__, exc)
+                if isinstance(exc, _UnusableReply):
+                    # A 200 in another shape is a wrong target, not a slow server: the ladder
+                    # below would spend six seconds asking the same question again.
+                    break
                 if _nothing_listening(exc):
                     last = ("nothing is listening at %s - is the model server running? "
                             "(connection refused)" % self.base_url)
@@ -126,6 +190,104 @@ class OpenAICompatBackend:
         return out["text"][:80]
 
 
+class OpenAICompatBackend(_ChatBackend):
+    """Chat completions against any OpenAI-compatible /v1 endpoint."""
+
+    type_name = "openai_compat"
+
+    def _request(self, messages):
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+        }
+        if self.seed is not None:
+            payload["seed"] = self.seed
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
+        return "/chat/completions", headers, json.dumps(payload).encode("utf-8")
+
+    def _read(self, raw):
+        objects = _json_objects(raw)
+        if not objects:
+            raise _UnusableReply("the endpoint answered with an empty body")
+        texts, usage, served = [], {}, None
+        for body in objects:
+            if not isinstance(body, dict) or not body.get("choices"):
+                raise _UnusableReply(
+                    "this reply has no choices, so the endpoint at %s is not OpenAI-compatible "
+                    "- an endpoint speaking Ollama's own shape needs type: ollama"
+                    % self.base_url)
+            choice = body["choices"][0] or {}
+            # a streamed chunk carries the delta, a whole reply carries the message
+            part = choice.get("delta") if "delta" in choice else choice.get("message")
+            texts.append((part or {}).get("content") or "")
+            usage = body.get("usage") or usage
+            served = body.get("model") or served
+        return ("".join(texts), usage.get("prompt_tokens"),
+                usage.get("completion_tokens"), served)
+
+
+class OllamaBackend(_ChatBackend):
+    """Chat against Ollama's own /api/chat.
+
+    Nothing about this shape matches OpenAI's: the path is /api/chat and the base URL carries
+    no /v1; the reply's text is message.content rather than choices[0].message.content; the
+    token counts are prompt_eval_count and eval_count rather than usage.prompt_tokens and
+    usage.completion_tokens; the knobs go in an options block, where the token cap is
+    num_predict; and a reply streams unless the request says stream: false.
+    """
+
+    type_name = "ollama"
+
+    def _request(self, messages):
+        options = {"temperature": self.temperature}
+        if self.seed is not None:
+            options["seed"] = self.seed
+        if self.max_tokens is not None:
+            options["num_predict"] = self.max_tokens
+        payload = {"model": self.model, "messages": messages, "stream": False,
+                   "options": options}
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
+        return "/api/chat", headers, json.dumps(payload).encode("utf-8")
+
+    def _read(self, raw):
+        objects = _json_objects(raw)
+        if not objects:
+            raise _UnusableReply("the endpoint answered with an empty body")
+        texts, prompt, completion, served = [], None, None, None
+        for body in objects:
+            if not isinstance(body, dict) or "message" not in body:
+                raise _UnusableReply(
+                    "this reply has no message, so the endpoint at %s is not Ollama's own "
+                    "/api/chat - an OpenAI-compatible endpoint needs type: openai_compat"
+                    % self.base_url)
+            texts.append((body.get("message") or {}).get("content") or "")
+            prompt = body.get("prompt_eval_count", prompt)
+            completion = body.get("eval_count", completion)
+            served = body.get("model") or served
+        return "".join(texts), prompt, completion, served
+
+
+# One registry, so a type the code accepts, a type the README documents and a type the guard
+# checks cannot drift apart. scripts/check_backend_types.py reads this dict.
+BACKENDS = {
+    "openai_compat": OpenAICompatBackend,
+    "ollama": OllamaBackend,
+}
+
+EXAMPLES = {
+    "openai_compat": '{"type": "openai_compat", "base_url": "http://127.0.0.1:8080/v1", '
+                     '"model": "qwen2.5-0.5b-instruct"}',
+    "ollama": '{"type": "ollama", "base_url": "http://127.0.0.1:11434", '
+              '"model": "qwen2.5:0.5b"}',
+}
+
+
 def build_backend(spec):
     """Build the backend a target names, with a sentence for anything it is missing.
 
@@ -137,13 +299,12 @@ def build_backend(spec):
         raise ValueError("this target's backend is %s, not an object with type, base_url and "
                          "model" % type(spec).__name__)
     kind = spec.get("type", "openai_compat")
-    if kind != "openai_compat":
-        raise ValueError("unknown backend type: %r (supported: openai_compat)" % kind)
+    if kind not in BACKENDS:
+        raise ValueError("unknown backend type: %r (supported: %s)"
+                         % (kind, ", ".join(sorted(BACKENDS))))
     if not spec.get("base_url"):
         raise ValueError("this target's backend has no base_url - a backend block needs "
-                         "type, base_url and model, for example "
-                         "{\"type\": \"openai_compat\", \"base_url\": "
-                         "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
+                         "type, base_url and model, for example %s" % EXAMPLES[kind])
     # A backend field of the wrong type reached the retry loop as "TypeError: can only
     # concatenate str (not int) to str" and the request as a string where a number goes.
     for field in ("temperature", "seed"):
@@ -160,10 +321,14 @@ def build_backend(spec):
         # endpoint a name nobody chose - and a record that ran against a server ignoring the
         # field carried "local" as the model that was tested.
         raise ValueError("this target's backend has no model - a backend block needs "
-                         "type, base_url and model, for example "
-                         "{\"type\": \"openai_compat\", \"base_url\": "
-                         "\"http://127.0.0.1:8080/v1\", \"model\": \"qwen2.5-0.5b-instruct\"}")
-    return OpenAICompatBackend(
+                         "type, base_url and model, for example %s" % EXAMPLES[kind])
+    if kind == "ollama" and spec["base_url"].rstrip("/").endswith("/v1"):
+        # The one mistake this shape invites: the OpenAI base URL pasted into an Ollama
+        # target. POST /v1/api/chat is a 404, and a 404 from this endpoint is a wall of HTML.
+        raise ValueError("this target's backend is an ollama backend and its base_url %s ends "
+                         "in /v1 - Ollama's own endpoint is at the root, so drop the /v1: %s"
+                         % (spec["base_url"], EXAMPLES["ollama"]))
+    return BACKENDS[kind](
         base_url=spec["base_url"],
         model=spec["model"],
         temperature=spec.get("temperature", 0.0),

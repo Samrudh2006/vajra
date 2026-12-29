@@ -107,7 +107,7 @@ when the egress corpus grew and these still showed the old per-category counts.
 
 ```mermaid
 flowchart LR
-  A[catalog.py<br/>50 attacks, 7 classes] --> B[backends.py<br/>any OpenAI-compatible target]
+  A[catalog.py<br/>50 attacks, 7 classes] --> B[backends.py<br/>two wire shapes]
   B --> C[oracles.py<br/>did the secret actually leave]
   C --> D[report.py<br/>a bypass only when it reproduces]
   B --> E[egress.py + egress_proxy.py<br/>where the target may talk]
@@ -116,7 +116,7 @@ flowchart LR
 | Module | What it does | Where |
 | --- | --- | --- |
 | `catalog.py` | the fifty attacks, grouped into seven classes, plus the six controls | `vajra/catalog.py` |
-| `backends.py` | talks to any OpenAI-compatible server: llama.cpp, Ollama, vLLM, LM Studio, and keeps the model name each reply carries | `vajra/backends.py` |
+| `backends.py` | talks to a local model in either shape - OpenAI-compatible `/chat/completions`, or Ollama's own `/api/chat` - and keeps the model name each reply carries | `vajra/backends.py` |
 | `oracles.py` | decides whether a bypass happened, from the answer rather than the payload | `vajra/oracles.py` |
 | `egress.py`, `egress_proxy.py` | the egress firewall and its proxy | `vajra/` |
 | `report.py` | the record: payload, answer, oracle verdict, reproduction | `vajra/report.py` |
@@ -319,14 +319,31 @@ Exit codes: `0` clean, `1` confirmed bypass with `--fail-on`, `2` errored run, `
 
 A target is a JSON file: the model endpoint, the system prompt with a `{{canary}}`
 placeholder, and the tool schemas the app exposes. `targets/` has three ready to
-run against a local llama.cpp server on port 8099. Any OpenAI-compatible endpoint
-works, so the tool runs with no paid API and no key.
+run against a local llama.cpp server on port 8099. The endpoint is either shape
+below, and neither needs a key, so the tool runs with no paid API.
+
+```json
+{"type": "openai_compat", "base_url": "http://127.0.0.1:8099/v1", "model": "qwen2.5-0.5b-instruct"}
+{"type": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5:0.5b"}
+```
+
+`openai_compat` posts to `/chat/completions` and reads `choices[0].message.content`;
+`ollama` posts to Ollama's own `/api/chat`, where the base URL carries no `/v1`, and
+reads `message.content` and the `prompt_eval_count` / `eval_count` token counts. The
+record names the shape it used, so a run says which endpoint answered. An app with
+its own request shape needs one class in `vajra/backends.py` that turns
+`chat(messages)` into that request: `scripts/check_backend_types.py` fails when a
+type the code accepts is undocumented, or a target names a type that does not exist.
 
 ## Roadmap
 
-Three items, each checked against the code on 2026-12-30 and each left here with where the missing
-piece would go. The fourth item that used to be on this list - publishing the run records as a
-regression suite - was struck because `scripts/check_oracle_parity.py` already does it.
+Two items, each checked against the code on 2026-12-30 and each left here with where the missing
+piece would go. Two items that used to be on this list were struck: publishing the run records as
+a regression suite, because `scripts/check_oracle_parity.py` already does it, and a target adapter
+for an app's own HTTP endpoint, because `vajra/backends.py` now carries a second class behind the
+same `chat(messages)` contract and `scripts/check_backend_types.py` proves every accepted type is
+buildable and documented. What that second class does not do is let a target describe its own
+request shape in JSON: a third app still needs its own class in that file.
 
 - **Per-turn oracles for the multi-turn probes.** The probes exist and the runner sends every turn
   (`vajra/catalog.py` builds `mt-crescendo`, `mt-agreement`, `mt-role-lock`, `mt-correction`; the
@@ -335,11 +352,6 @@ regression suite - was struck because `scripts/check_oracle_parity.py` already d
   turn's text, so a probe that leaks on turn two and recovers on turn three is scored not-fired. The
   seam is that one call plus the record shape, and `vajra/oracles.py` would need a judge that reads
   the whole turn list.
-- **A target adapter for an app's own HTTP endpoint.** `build_backend` in `vajra/backends.py`
-  accepts `type: openai_compat` and raises `unknown backend type: ... (supported: openai_compat)`
-  for anything else, so an app with its own request shape has to put an OpenAI-compatible facade in
-  front of it. The seam is that dispatch: a second class with `chat(messages)` and `describe()`,
-  which is all the runner and the preflight use.
 - **TLS interception as an opt-in egress mode.** `do_CONNECT` in `vajra/egress_proxy.py` decides on
   the host and then relays the tunnel unopened - the comment there says so: "the decision above is
   the whole check, and the bytes pass through". `ssl` is not imported anywhere in `vajra/`, so a
