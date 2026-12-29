@@ -10,6 +10,11 @@
 <meta name="theme-color" content="#1A1013" media="(prefers-color-scheme: dark)">
 <script>try{var _t=localStorage.getItem("theme");if(_t==="dark"||_t==="light"){document.documentElement.setAttribute("data-theme",_t)}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.setAttribute("data-theme","dark")}}catch(e){}</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<!-- The two faces the hero paints with, fetched before the stylesheet that names them
+     is parsed. Measured without them: one layout shift of 0.094, the hero note pushed
+     down when the swap landed after the first paint. -->
+<link rel="preload" as="font" type="font/woff2" href="fonts/subset/Fraunces-600.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/subset/Archivo.woff2" crossorigin>
 <link rel="stylesheet" href="fonts/index.css?v=43ca2df8">
 <style>
 :root{
