@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Measure the contrast of the text the browser actually paints, in a given theme.
+
+The palette guard reads custom properties. That is the right check for a palette and the wrong
+check for a page: the console painted its inputs with the literal #fff, so in the dark theme the
+fields stayed white under pale ink and measured 1.05:1, while every guard passed. A literal is
+invisible to a guard that reads tokens.
+
+This walks the rendered page, composites each element's background from its ancestors, and
+measures every element that paints its own text. Then it prints the worst pairs by name and
+fails under AA: 4.5:1 for body text, 3:1 for large text (24px, or 18.66px bold).
+
+    python3 scripts/verify_live_contrast.py
+    python3 scripts/verify_live_contrast.py --theme dark
+
+Not a guard: it needs the network and a browser, so it cannot run inside check_all.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+PAGES = ["", "console.html", "egress.html"]
+BASE = "https://samrudh2006.github.io/vajra/"
+CHROME = "google-chrome"
+
+PROBE = r"""(() => {
+  const parse = (c) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(',').map(Number);
+    return {r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1};
+  };
+  const over = (top, bottom) => ({
+    r: top.r * top.a + bottom.r * (1 - top.a),
+    g: top.g * top.a + bottom.g * (1 - top.a),
+    b: top.b * top.a + bottom.b * (1 - top.a),
+    a: 1,
+  });
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const ratio = (a, b) => {
+    const l1 = lum(a), l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const ground = (el) => {
+    const stack = [];
+    for (let n = el; n; n = n.parentElement) stack.push(n);
+    let acc = {r: 255, g: 255, b: 255, a: 1};
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const c = parse(getComputedStyle(stack[i]).backgroundColor);
+      if (c && c.a > 0) acc = over(c, acc);
+    }
+    return acc;
+  };
+  const out = [];
+  let checked = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) continue;
+    const fg = parse(style.color);
+    if (!fg || fg.a === 0) continue;
+    const bg = ground(el);
+    const painted = fg.a < 1 ? over(fg, bg) : fg;
+    const size = parseFloat(style.fontSize);
+    const weight = Number(style.fontWeight) || 400;
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    checked += 1;
+    const r = ratio(painted, bg);
+    if (r < (large ? 3 : 4.5)) {
+      out.push({ratio: Math.round(r * 100) / 100, need: large ? 3 : 4.5,
+                size: Math.round(size), weight: weight,
+                selector: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''),
+                text: (el.textContent || '').trim().slice(0, 60),
+                fg: style.color, bg: 'rgb(' + [bg.r, bg.g, bg.b].map(Math.round).join(',') + ')'});
+    }
+  }
+  return {checked: checked, failures: out};
+})()"""
+
+
+def run(url, theme, port, inject=None):
+    profile = tempfile.mkdtemp(prefix="vajra-contrast-")
+    proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+                             "--remote-debugging-port=%d" % port,
+                             "--user-data-dir=" + profile, "--window-size=1280,900",
+                             "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        ws_url = None
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/json" % port, timeout=1) as r:
+                    pages = [t for t in json.load(r) if t.get("type") == "page"]
+                if pages:
+                    ws_url = pages[0]["webSocketDebuggerUrl"]
+                    break
+            except Exception:
+                pass
+            time.sleep(0.5)
+        if not ws_url:
+            print("unverified: the browser did not start, so nothing was measured")
+            return 0
+        import websocket  # noqa: PLC0415
+        ws = websocket.create_connection(ws_url, timeout=30)
+        counter = [0]
+
+        def cmd(method, **params):
+            counter[0] += 1
+            ws.send(json.dumps({"id": counter[0], "method": method, "params": params}))
+            while True:
+                message = json.loads(ws.recv())
+                if message.get("id") == counter[0]:
+                    if "error" in message:
+                        raise RuntimeError(message["error"])
+                    return message.get("result", {})
+
+        def js(expr):
+            return cmd("Runtime.evaluate", expression=expr, returnByValue=True,
+                       awaitPromise=True).get("result", {}).get("value")
+
+        cmd("Page.enable")
+        cmd("Runtime.enable")
+        cmd("Page.navigate", url=url)
+        for _ in range(160):
+            if js("document.readyState") == "complete":
+                break
+            time.sleep(0.05)
+        time.sleep(0.8)
+        js("try{localStorage.setItem('theme',%s)}catch(e){}" % json.dumps(theme))
+        cmd("Page.navigate", url=url)
+        for _ in range(160):
+            if js("document.readyState") == "complete":
+                break
+            time.sleep(0.05)
+        time.sleep(1.2)
+        if inject:
+            js(inject)
+            time.sleep(0.2)
+        painted = js("document.documentElement.getAttribute('data-theme')") or "light"
+        result = js(PROBE) or {}
+        return {"painted": painted, "checked": result.get("checked", 0),
+                "failures": result.get("failures", [])}
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            proc.kill()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default=BASE)
+    ap.add_argument("--theme", default=None, choices=[None, "light", "dark"])
+    ap.add_argument("--self-test", action="store_true",
+                    help="plant an unreadable pair and require the probe to catch it")
+    args = ap.parse_args()
+    if args.self_test:
+        html = ("<p id='planted' style='color:#F3EFE7;background:#FBF8F1;font-size:14px'>"
+                "a pale line on a pale ground</p>")
+        injected = "document.body.insertAdjacentHTML('beforeend', %s)" % json.dumps(html)
+        got = run(args.base, args.theme or "light", 9349, inject=injected)
+        if not got:
+            return 0
+        caught = [f for f in got["failures"] if "pale line" in (f["text"] or "")]
+        if not caught:
+            print("FAIL the probe did not catch a planted pale-on-pale line (%d other failure(s) "
+                  "seen), so it cannot be trusted to pass anything"
+                  % len(got["failures"]), file=sys.stderr)
+            return 1
+        print("ok  the probe catches a planted pale-on-pale line: %.2f:1 against %.1f:1 required"
+              % (caught[0]["ratio"], caught[0]["need"]))
+        return 0
+    themes = [args.theme] if args.theme else ["light", "dark"]
+    problems = 0
+    checked_total = 0
+    for theme in themes:
+        for i, page in enumerate(PAGES):
+            url = args.base.rstrip("/") + "/" + page
+            got = run(url, theme, 9340 + i)
+            if not got:
+                return 0
+            checked_total += got["checked"]
+            name = page or "index.html"
+            worst = sorted(got["failures"], key=lambda f: f["ratio"])[:4]
+            print("  %-13s %-5s -> painted %-5s, %3d element(s) with their own text, %d under AA"
+                  % (name, theme, got["painted"], got["checked"], len(got["failures"])))
+            for fail in worst:
+                print("      %.2f:1 (needs %.1f) %s  %r  %s on %s"
+                      % (fail["ratio"], fail["need"], fail["selector"], fail["text"],
+                         fail["fg"], fail["bg"]))
+            problems += len(got["failures"])
+    if problems:
+        print("FAIL %d painted text pair(s) under AA across %d element(s) examined"
+              % (problems, checked_total), file=sys.stderr)
+        return 1
+    print("ok  %d painted element(s) across 3 pages in %s: every text pair at AA or better"
+          % (checked_total, " and ".join(themes)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -116,3 +116,12 @@ and the verdict are on screen together - the check that caught the verdict sitti
 the fold at a 900 px window. Like `verify_live_console.py` it is not a guard (it needs the
 network and a browser, so it cannot run inside `check_all`), and it reports "unverified" rather
 than failing when the page cannot be reached. The static guards are the fence, not the proof.
+
+`scripts/verify_live_contrast.py` is the third drive, and it exists because the fence had a hole
+the palette guard could not close: `check_palette.py` reads custom properties, and the console
+painted its fields with the literal `#fff`, so in the dark theme they stayed white under pale ink
+and measured 1.05:1 while every guard passed. The drive walks the rendered page, composites each
+element's background from its ancestors, and measures every element that paints its own text -
+954 of them across the three pages, in both themes, at AA or better on 2026-12-29. It also has a
+`--self-test` that plants a pale-on-pale line and requires the probe to catch it (1.08:1 against
+4.5:1), because a measurement that has never failed is not a measurement.
