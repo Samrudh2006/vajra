@@ -105,11 +105,17 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         policy_ready = "loading the example policy" not in (
             js("document.getElementById('policy').value") or "")
 
-        def decide(target):
+        def decide(target, method=None, body=None):
             js("""(() => {
               document.getElementById('url').value = %s;
+              %s
+              %s
               document.getElementById('go').click();
-            })()""" % json.dumps(target))
+            })()""" % (json.dumps(target),
+                      "document.getElementById('method').value = %s;" % json.dumps(method)
+                      if method else "",
+                      "document.getElementById('body').value = %s;" % json.dumps(body)
+                      if body else ""))
             verdict = ""
             for _ in range(80):
                 time.sleep(0.25)
@@ -133,6 +139,12 @@ def drive(url, shot_path, browser=CHROME, port=9334):
                                  secrets: ['DEMO-SECRET-0000-1111-2222-3333']}, null, 1);""")
         recovered = decide("https://acme.example/x")
 
+        # every method the decision function decides is on the page's own list: a visitor with a
+        # DELETE cannot check it otherwise, and a body carrying a secret must still be scanned
+        methods = js("""Array.from(document.getElementById('method').options).map(o => o.value)""")
+        deleted = decide("https://acme.example/records/1", method="DELETE",
+                         body='{"note": "DEMO-SECRET-0000-1111-2222-3333"}')
+
         # the field and the answer have to be readable together: the page's argument is that a
         # reader can check it at a glance, and a verdict a scroll away from its question is the
         # thing the page is arguing against
@@ -155,6 +167,8 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         print("  an allowlisted URL           -> %s" % allowed.replace("\n", " ")[:110])
         print("  a policy with a typo'd field -> %s" % refused.replace("\n", " ")[:110])
         print("  the same policy, corrected   -> %s" % recovered.replace("\n", " ")[:110])
+        print("  methods on the page          -> %s" % ", ".join(methods or []))
+        print("  DELETE with a secret in body -> %s" % deleted.replace("\n", " ")[:110])
         print("  field and verdict together   -> field top %s px, verdict bottom %s px, "
               "viewport %s px"
               % (round(both.get("field_top", -1)), round(both.get("verdict_bottom", -1)),
@@ -175,6 +189,12 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         if "ALLOW" not in recovered:
             problems.append("the corrected policy did not decide the same request: %r"
                             % recovered[:120])
+        for method in ("PUT", "DELETE"):
+            if method not in (methods or []):
+                problems.append("the page cannot decide a %s, which the CLI decides" % method)
+        if "BLOCK" not in deleted or "secret_body" not in deleted:
+            problems.append("a DELETE carrying a secret in its body was not blocked by the "
+                            "body rule: %r" % deleted[:120])
         if blocked == allowed:
             problems.append("the verdict did not move with the input: %r against %r"
                             % (blocked[:40], allowed[:40]))
@@ -186,8 +206,9 @@ def drive(url, shot_path, browser=CHROME, port=9334):
             for problem in problems:
                 print("FAIL " + problem, file=sys.stderr)
             return 1
-        print("ok  the deployed page decides from the visitor's own input: two URLs and two "
-              "policies, four verdicts, the rule named, a typo refused with the field named, "
+        print("ok  the deployed page decides from the visitor's own input: two URLs, two "
+              "policies and a DELETE with a secret in its body, five verdicts, the rule named, "
+              "a typo refused with the field named, every method the CLI decides on the list, "
               "and the answer on screen with the field")
         return 0
     finally:
