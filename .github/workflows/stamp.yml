@@ -1,0 +1,27 @@
+name: stamp
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: write build.json for this commit
+        run: python3 scripts/stamp_build.py --json-file
+      - name: commit it, without triggering another run
+        run: |
+          git config user.name "Venkata Satya Samrudh Dwivedula"
+          git config user.email "samrudhdwivedula12@gmail.com"
+          if git diff --quiet build.json; then echo "build.json already names this build"; exit 0; fi
+          git add build.json
+          git commit -m "Record the build the site was made from [skip ci]"
+          git push

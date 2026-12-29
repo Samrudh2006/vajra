@@ -35,10 +35,29 @@ def head_sha() -> str:
                           text=True, check=True).stdout.strip()
 
 
+
+def write_json(sha: str) -> int:
+    """Write build.json with the sha of the commit the site was built from.
+
+    This repo's Pages source is still "deploy from a branch", which the workflow cannot
+    change (the token has no admin scope), so the served tree is whatever is committed. A
+    workflow writes this file with the pushed sha and commits it, which makes the served
+    build nameable from one request to /build.json.
+    """
+    import json
+    path = os.path.join(ROOT, "build.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"build": sha, "source": "stamp_build.py"}, fh, indent=1)
+        fh.write("\n")
+    print("wrote build.json with build %s" % sha[:12])
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sha", default=None)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--json-file", action="store_true")
     args = ap.parse_args(argv)
 
     if args.check:
@@ -55,6 +74,8 @@ def main(argv=None) -> int:
         return 0 if seen == len(PAGES) else 1
 
     sha = args.sha or os.environ.get("GITHUB_SHA") or head_sha()
+    if args.json_file:
+        return write_json(sha)
     if not re.fullmatch(r"[0-9a-f]{7,40}", sha or ""):
         print("FAIL no usable sha: %r" % (sha,), file=sys.stderr)
         return 1
