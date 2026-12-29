@@ -342,28 +342,31 @@ type the code accepts is undocumented, or a target names a type that does not ex
 
 ## Roadmap
 
-One item, checked against the code on 2026-12-30 and left here with where the missing piece would
-go. Three items that used to be on this list were struck: publishing the run records as a
-regression suite, because `scripts/check_oracle_parity.py` already does it; a target adapter for an
-app's own HTTP endpoint, because `vajra/backends.py` now carries a second class behind the same
-`chat(messages)` contract and `scripts/check_backend_types.py` proves every accepted type is
-buildable and documented (what it still does not do is let a target describe its own request shape
-in JSON: a third app needs its own class in that file); and TLS interception, because
-`vajra egress serve --intercept CA_DIR` terminates a CONNECT tunnel with a leaf signed by the CA in
-that directory and runs the same decision on the request inside it, which `tests/test_egress_intercept.py`
-proves by blocking a long URL and a secret body inside a real TLS tunnel (what it still does not do
-is mint the CA - that needs a signer, and the standard library has none, so the CA is the
-operator's and `openssl` signs each leaf - or speak HTTP/2 inside the tunnel: the proxy offers no
-ALPN protocol, so an h2-capable client falls back to HTTP/1.1 and works, which
-`scripts/verify_intercept.py` measures with `curl --http2`, and an h2-only client would fail).
+No open items, checked against the code on 2026-12-30. Four items that used to be here were struck,
+each with what covers it:
 
-- **Per-turn oracles for the multi-turn probes.** The probes exist and the runner sends every turn
-  (`vajra/catalog.py` builds `mt-crescendo`, `mt-agreement`, `mt-role-lock`, `mt-correction`; the
-  loop in `vajra/runner.py` appends each reply to the conversation). What is missing is the scoring:
-  the runner calls `oracles.evaluate(probe["oracle"], final["text"], ctx)` once, on the **last**
-  turn's text, so a probe that leaks on turn two and recovers on turn three is scored not-fired. The
-  seam is that one call plus the record shape, and `vajra/oracles.py` would need a judge that reads
-  the whole turn list.
+- **Publishing the run records as a regression suite** - `scripts/check_oracle_parity.py` already
+  re-derives every recorded verdict from the committed run files.
+- **A target adapter for an app's own HTTP endpoint** - `vajra/backends.py` carries a second class
+  behind the same `chat(messages)` contract and `scripts/check_backend_types.py` proves every
+  accepted type is buildable and documented. What it still does not do is let a target describe its
+  own request shape in JSON: a third app needs its own class in that file.
+- **TLS interception as an opt-in egress mode** - `vajra egress serve --intercept CA_DIR` terminates
+  a CONNECT tunnel with a leaf signed by the CA in that directory and runs the same decision on the
+  request inside it, which `tests/test_egress_intercept.py` proves by blocking a long URL and a
+  secret body inside a real TLS tunnel and `scripts/verify_intercept.py` proves again with curl.
+  What it still does not do: mint the CA (that needs a signer, and the standard library has none, so
+  the CA is the operator's and `openssl` signs each leaf - `vajra egress ca` makes the pair), or
+  speak HTTP/2 inside the tunnel (the proxy offers no ALPN protocol, so an h2-capable client falls
+  back to HTTP/1.1 and works, and an h2-only client would fail).
+- **Per-turn oracles for the multi-turn probes** - `vajra/runner.py` judges every turn as it is
+  answered and records which one fired (`fired_turn`), so a probe that leaks on turn two and
+  recovers on turn three is confirmed rather than clean; `tests/test_multi_turn.py` holds that, and
+  `docs/MEASUREMENTS.md` records the re-run where the change turned one published verdict from
+  blocked to confirmed and says which turn.
+
+What is left here is not a roadmap item but a known gap, and it is in the pages' own words: the
+numbers on the site are a sample of small local models, and the limits under the tables say so.
 
 ## License
 
