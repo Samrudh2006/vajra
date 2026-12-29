@@ -1,11 +1,14 @@
-"""A local enforcing proxy: HTTP forward proxy plus CONNECT host gating.
+"""A local enforcing proxy: HTTP forward proxy, CONNECT host gating, optional TLS interception.
 
 Run it, point the agent's HTTP(S)_PROXY at it, and every plain-HTTP request is
-inspected by vajra.egress before it leaves; CONNECT tunnels are allowed or
-refused on hostname alone. HTTPS bodies are not inspected - that needs TLS
-interception, which this tool does not do.
+inspected by vajra.egress before it leaves. CONNECT tunnels are allowed or refused
+on hostname alone unless interception is turned on with `--intercept`, which
+terminates the tunnel with a certificate this tool signs and decides the request
+inside it too. Interception is off by default because it needs a CA the client
+trusts, and that step is the operator's.
 
   vajra egress serve --port 8899 --policy policy.json
+  vajra egress serve --port 8899 --policy policy.json --intercept ca/
 """
 
 import http.client
@@ -14,6 +17,7 @@ import json
 import os
 import socket
 import socketserver
+import ssl
 import sys
 import threading
 import urllib.error
@@ -21,6 +25,7 @@ import urllib.parse
 import urllib.request
 
 from .egress import redact, Policy, PolicyError, decide_for_request, policy_limits
+from .intercept import CertAuthority, InterceptError
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -106,7 +111,7 @@ def append_log(log_path, entry):
                 fh.write(line)
 
 
-def make_handler(policy, log_path, policy_path=None):
+def make_handler(policy, log_path, policy_path=None, authority=None):
     def _policy_stamp(path):
         if not path:
             return None
@@ -286,6 +291,13 @@ def make_handler(policy, log_path, policy_path=None):
 
         def _handle_inner(self, method):
             self._reload_policy()
+            # Inside an intercepted tunnel the request line is in origin form - a path, not a
+            # URL - so the decision function would have no host to look up. The authority the
+            # tunnel was opened to is put back in front of it here, which is what makes the
+            # request inside the tunnel go through the same rules as a plain one.
+            tunnel = getattr(self, "_tunnel_authority", None)
+            if tunnel and not self.path.lower().startswith(("http://", "https://")):
+                self.path = tunnel + (self.path if self.path.startswith("/") else "/" + self.path)
             transfer = (self.headers.get("Transfer-Encoding") or "").lower()
             length, framing_problem = _framing_length(
                 self.headers.get_all("Content-Length") or [], transfer)
@@ -437,6 +449,46 @@ def make_handler(policy, log_path, policy_path=None):
                 self.end_headers()
                 self.wfile.write(msg)
 
+        def _intercept_tunnel(self, authority, host, port):
+            """Terminate the tunnel, then decide each request inside it.
+
+            The tunnel used to be relayed unopened, so the hostname was the whole check: a
+            request to an allowlisted host could carry any URL, any header and any body past a
+            firewall whose log line said "allow". Here the tunnel is terminated with a
+            certificate minted for that host, and each request inside it goes through the same
+            handler a plain-HTTP request does - so the URL, the headers and the body are all
+            decided, and the log records what was decided.
+            """
+            self.wfile.flush()
+            try:
+                context = authority.context_for(host)
+            except InterceptError as exc:
+                self._record_error("CONNECT", self.path, "interception: %s" % exc)
+                self.close_connection = True
+                return
+            try:
+                tunnel = context.wrap_socket(self.connection, server_side=True)
+            except (ssl.SSLError, OSError) as exc:
+                # A client that does not trust the CA gets a handshake failure, and the log
+                # has to say so: the request never reached the rules, and a silent close
+                # would read as a network fault.
+                self._record_error("CONNECT", self.path,
+                                   "tls handshake failed inside the tunnel: %s" % exc)
+                self.close_connection = True
+                return
+            self.connection = tunnel
+            self.rfile = tunnel.makefile("rb", -1)
+            self.wfile = tunnel.makefile("wb", 0)
+            self._tunnel_authority = "https://%s:%d" % (host, port)
+            try:
+                while True:
+                    self.close_connection = False
+                    self.handle_one_request()
+                    if self.close_connection:
+                        break
+            finally:
+                self.close_connection = True
+
         def do_GET(self):
             self._handle("GET")
 
@@ -505,6 +557,8 @@ def make_handler(policy, log_path, policy_path=None):
                 return
             self.send_response(200, "Connection established")
             self.end_headers()
+            if authority is not None:
+                return self._intercept_tunnel(authority, host, port)
 
             def pump(src, dst):
                 try:
@@ -535,7 +589,7 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def serve(policy_path, port=8899, log_path=None):
+def serve(policy_path, port=8899, log_path=None, intercept=None):
     try:
         try:
             policy = Policy.load(policy_path)
@@ -575,8 +629,25 @@ def serve(policy_path, port=8899, log_path=None):
               "is the record of what was blocked" % (log_path, exc.strerror or exc),
               file=sys.stderr)
         return 2
+    # The CA is built before the socket is bound: a mode that starts listening and only then
+    # discovers it cannot mint a certificate would answer CONNECT with a 200 and then close,
+    # which is exactly the tunnel-that-was-never-opened failure this file already has a
+    # comment about.
+    authority = None
+    if intercept:
+        try:
+            authority = CertAuthority(intercept)
+        except InterceptError as err:
+            print("cannot intercept TLS: %s" % err, file=sys.stderr)
+            return 2
     server = ThreadedServer(("127.0.0.1", port), make_handler(policy, log_path,
-                                                              policy_path=policy_path))
+                                                              policy_path=policy_path,
+                                                              authority=authority))
+    if authority is not None:
+        print("TLS interception is on: every CONNECT tunnel is terminated with a certificate "
+              "signed by %s, so every client of this proxy has to trust that certificate, and "
+              "the request inside the tunnel is decided by the same policy as a plain one"
+              % authority.cert, flush=True)
     # the bound port, not the one that was asked for: with --port 0 the OS picks one, and
     # a message naming 0 leaves the caller with no address to connect to
     print("vajra egress listening on http://127.0.0.1:%d (log %s)"

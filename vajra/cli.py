@@ -458,7 +458,8 @@ def cmd_egress(args):
                 print(line)
         return 0
     if args.egress_command == "serve":
-        return egress_proxy.serve(args.policy, port=args.port, log_path=args.log)
+        return egress_proxy.serve(args.policy, port=args.port, log_path=args.log,
+                                  intercept=args.intercept)
     if args.egress_command == "bench":
         import subprocess
         script = os.path.join(os.path.dirname(os.path.dirname(
@@ -608,6 +609,11 @@ def main(argv=None):
     p.add_argument("--log", default=None,
                    help="serve: one JSON line per decision, default ./egress.log; it must "
                         "not be the policy or the secrets file")
+    p.add_argument("--intercept", default=None, metavar="CA_DIR",
+                   help="serve: terminate CONNECT tunnels with a certificate signed by the CA "
+                        "in CA_DIR (ca.pem and ca-key.pem) and decide the request inside "
+                        "them too; off by default, because every client of the proxy then has "
+                        "to trust that CA")
     p.add_argument("--write", action="store_true",
                    help="with bench: refresh bench/results/egress.json instead of only printing")
     p.add_argument("--json", action="store_true",

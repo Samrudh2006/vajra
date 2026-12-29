@@ -157,8 +157,9 @@ html[data-theme="dark"] button.alt{border-color:var(--line2)}
 
   <p class="note"><strong>What it can and cannot inspect.</strong> Scheme, host, port, path, query, headers,
   body, DNS labels, and the percent-decoded, base64-decoded and hex-decoded forms of each. It cannot read the
-  body of an HTTPS request inside a CONNECT tunnel: that needs TLS interception and a trusted local CA, which
-  vajra does not install, so a tunnel is judged at host and port level. The default policy here is the example
+  body of an HTTPS request inside a CONNECT tunnel unless the proxy runs with <span class="mono">--intercept CA_DIR</span>,
+  which terminates the tunnel with a certificate signed by a CA you supply; vajra installs nothing into any trust
+  store, so the client has to trust that CA, and without the flag a tunnel is judged at host and port level. The default policy here is the example
   shipped with the tool, not one written for your app - a decision against it is about that policy. That example
   takes its secrets from a file a browser cannot read, so this page adds one demonstration secret to the policy it
   shows: paste <span class="mono">DEMO-SECRET-0000-1111-2222-3333</span> into the URL or a header to watch the

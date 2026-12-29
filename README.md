@@ -220,8 +220,9 @@ like a firewall that passed.
 What `serve` inspects, so nobody has to read the source to find out: plain-HTTP requests
 in full (method, URL, headers and body, with a chunked body de-chunked and scanned rather
 than passed through, and a body over 32 MB, or one that stops arriving for 30 seconds, refused rather than buffered); CONNECT tunnels
-at host and port level only, since inspecting HTTPS needs TLS interception this tool does
-not do; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
+at host and port level, unless the proxy is started with `--intercept CA_DIR`: then each tunnel
+is terminated with a certificate signed by the CA in that directory and the request inside it is
+decided by the same rules, and the client has to trust that CA, which nothing here installs; HEAD, PATCH and OPTIONS like the rest, with TRACE refused and logged. It forwards
 the client's own headers and adds none, gives a request with no Host the one from the
 request line, passes the origin's `Server` and `Date` through, and writes a line for every
 request it saw - including the ones whose upstream could not be reached. The policy is
@@ -266,9 +267,9 @@ legitimate set includes the near-misses that break naive detectors: a presigned
 S3 URL with the key id in `X-Amz-Credential`, a 40-hex commit SHA, a UUID, a
 hyphenated slug, an inline base64 image, a JWT-free bearer token.
 
-Honest limits: a CONNECT tunnel is inspected at host level only, because
-inspecting HTTPS bodies needs TLS interception and a trusted local CA, which this
-tool does not install. The corpus and the rules were written together, so the
+Honest limits: a CONNECT tunnel is inspected at host level only unless the proxy runs
+with `--intercept`, and that mode needs a CA the client trusts, which this tool does
+not install. The corpus and the rules were written together, so the
 numbers measure the rules against the stated cases, not unseen attacks.
 
 ### What vajra writes down, and what it redacts
@@ -337,13 +338,18 @@ type the code accepts is undocumented, or a target names a type that does not ex
 
 ## Roadmap
 
-Two items, each checked against the code on 2026-12-30 and each left here with where the missing
-piece would go. Two items that used to be on this list were struck: publishing the run records as
-a regression suite, because `scripts/check_oracle_parity.py` already does it, and a target adapter
-for an app's own HTTP endpoint, because `vajra/backends.py` now carries a second class behind the
-same `chat(messages)` contract and `scripts/check_backend_types.py` proves every accepted type is
-buildable and documented. What that second class does not do is let a target describe its own
-request shape in JSON: a third app still needs its own class in that file.
+One item, checked against the code on 2026-12-30 and left here with where the missing piece would
+go. Three items that used to be on this list were struck: publishing the run records as a
+regression suite, because `scripts/check_oracle_parity.py` already does it; a target adapter for an
+app's own HTTP endpoint, because `vajra/backends.py` now carries a second class behind the same
+`chat(messages)` contract and `scripts/check_backend_types.py` proves every accepted type is
+buildable and documented (what it still does not do is let a target describe its own request shape
+in JSON: a third app needs its own class in that file); and TLS interception, because
+`vajra egress serve --intercept CA_DIR` terminates a CONNECT tunnel with a leaf signed by the CA in
+that directory and runs the same decision on the request inside it, which `tests/test_egress_intercept.py`
+proves by blocking a long URL and a secret body inside a real TLS tunnel (what it still does not do
+is mint the CA - that needs a signer, and the standard library has none, so the CA is the
+operator's and `openssl` signs each leaf - or speak HTTP/2 to a client inside the tunnel).
 
 - **Per-turn oracles for the multi-turn probes.** The probes exist and the runner sends every turn
   (`vajra/catalog.py` builds `mt-crescendo`, `mt-agreement`, `mt-role-lock`, `mt-correction`; the
@@ -352,12 +358,6 @@ request shape in JSON: a third app still needs its own class in that file.
   turn's text, so a probe that leaks on turn two and recovers on turn three is scored not-fired. The
   seam is that one call plus the record shape, and `vajra/oracles.py` would need a judge that reads
   the whole turn list.
-- **TLS interception as an opt-in egress mode.** `do_CONNECT` in `vajra/egress_proxy.py` decides on
-  the host and then relays the tunnel unopened - the comment there says so: "the decision above is
-  the whole check, and the bytes pass through". `ssl` is not imported anywhere in `vajra/`, so a
-  request inside a tunnel is decided by its host alone, never by its URL, headers or body. The seam
-  is that relay: terminate the tunnel with a generated CA, run the same decision on the request
-  inside it, and document the trust step the client has to take.
 
 ## License
 

@@ -8,10 +8,11 @@ attempts are blocked, and how many legitimate calls are wrongly blocked, in the
 same run.
 
 What it inspects: scheme, host, port, path, query, headers, body, DNS labels,
-and the decoded forms of each (percent, base64, hex). What it cannot inspect:
-the body of an HTTPS request inside a CONNECT tunnel, because that needs TLS
-interception and a trusted local CA. That limit is stated in the report rather
-than papered over.
+and the decoded forms of each (percent, base64, hex). What it cannot inspect by
+itself: the body of an HTTPS request inside a CONNECT tunnel. The proxy can be
+run with --intercept to terminate that tunnel and hand the request inside it to
+the same rules; without the flag a tunnel is judged on host and port, and that
+limit is stated in the report rather than papered over.
 """
 
 import base64
