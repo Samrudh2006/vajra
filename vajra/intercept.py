@@ -75,7 +75,11 @@ def make_ca(directory):
     if done.returncode != 0:
         raise InterceptError("openssl could not make a CA in %s: %s"
                              % (directory, (done.stderr or done.stdout).strip()[:300]))
-    os.chmod(key, 0o600)
+    if os.name == "posix":
+        # A private key is readable by its owner only. Windows has no mode bits to express this -
+        # chmod there only toggles read-only, and the file's access comes from the profile's ACL -
+        # so the call is made where it means something rather than pretending it worked.
+        os.chmod(key, 0o600)
     return cert, key
 
 

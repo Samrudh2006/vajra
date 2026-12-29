@@ -38,8 +38,12 @@ class MakeCaTests(unittest.TestCase):
         key = os.path.join(self.dir, "ca-key.pem")
         self.assertTrue(os.path.isfile(cert))
         self.assertTrue(os.path.isfile(key))
-        self.assertEqual(os.stat(key).st_mode & 0o777, 0o600,
-                         "the CA key was left readable by anyone else")
+        if os.name == "posix":
+            # Windows has no mode bits to express 0600: chmod there only toggles read-only, and
+            # the file's access comes from the profile's ACL, so this is asserted where it means
+            # something instead of asserting a number Windows cannot produce.
+            self.assertEqual(os.stat(key).st_mode & 0o777, 0o600,
+                             "the CA key was left readable by anyone else")
         subject = subprocess.run([OPENSSL, "x509", "-in", cert, "-noout", "-subject"],
                                  capture_output=True, text=True)
         self.assertIn("vajra interception CA", subject.stdout)
