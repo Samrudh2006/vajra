@@ -58,9 +58,23 @@ def _refs(page: str) -> list:
             continue
         # the cache-busting token is not part of the path
         found.append(ref.split("#", 1)[0].split("?", 1)[0])
-    # fetched by the page's own script, not by a tag
+    # A <picture> serves one of two files, never both: the phone source below 640px, the img
+    # above it. The budget counts the heavier of the two, so a page cannot hide a second copy
+    # of every screenshot from the number while a phone still downloads it.
+    phone = []
+    for tag in re.findall(r"<source\b[^>]*>", page, re.I):
+        match = re.search(r'srcset\s*=\s*"([^"]+)"', tag)
+        if match:
+            phone.append(match.group(1).split("#", 1)[0].split("?", 1)[0])
     if "catalogue.json" in page:
         found.append("catalogue.json")
+    if phone:
+        wide = sum(os.path.getsize(os.path.join(ROOT, r)) for r in found
+                   if os.path.exists(os.path.join(ROOT, r)))
+        narrow = sum(os.path.getsize(os.path.join(ROOT, r)) for r in phone
+                     if os.path.exists(os.path.join(ROOT, r)))
+        if narrow > wide:
+            found = found + phone
     return found
 
 

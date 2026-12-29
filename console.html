@@ -81,6 +81,17 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
   .fig:nth-child(2n){border-right:0}
   h1{font-size:30px}
   .wrap{padding:0 18px}
+  /* Five columns do not fit a phone. Class, severity and the fired output are dropped at
+     this width rather than cut off at the right edge: a row that scrolls sideways is the
+     fault, and the probe name plus its trial count is what a reader checks the count with. */
+  #t-confirmed th:nth-child(2),#t-confirmed td:nth-child(2),
+  #t-confirmed th:nth-child(3),#t-confirmed td:nth-child(3),
+  #t-confirmed th:nth-child(5),#t-confirmed td:nth-child(5),
+  #t-mismatch th:nth-child(2),#t-mismatch td:nth-child(2),
+  #t-mismatch th:nth-child(3),#t-mismatch td:nth-child(3),
+  #t-mismatch th:nth-child(5),#t-mismatch td:nth-child(5){display:none}
+  #t-confirmed,#t-mismatch{width:100%;table-layout:fixed}
+  #t-confirmed th,#t-confirmed td,#t-mismatch th,#t-mismatch td{overflow-wrap:anywhere}
 }
 </style>
 </head>
