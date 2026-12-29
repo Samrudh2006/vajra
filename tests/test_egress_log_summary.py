@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -117,11 +118,14 @@ class SummaryTests(unittest.TestCase):
         policy = {"allow": ["127.0.0.1"], "block_unknown_hosts": True,
                   "block_ip_literals": False, "allowed_ports": [80, 443],
                   "secrets": ["DEMO-SECRET-0000-1111-2222-3333"]}
-        policy_path = tempfile.mkstemp(suffix=".json")[1]
+        # A directory of its own, not mkstemp: on Windows the handle mkstemp returns keeps
+        # the file open, and unlinking it raises WinError 32 - which is how this test
+        # failed its first Windows run, before it had read a single line of the log.
+        workdir = tempfile.mkdtemp()
+        policy_path = os.path.join(workdir, "policy.json")
+        log_path = os.path.join(workdir, "egress.log")
         with open(policy_path, "w", encoding="utf-8") as fh:
             json.dump(policy, fh)
-        log_path = tempfile.mkstemp(suffix=".log")[1]
-        os.unlink(log_path)
         proc = subprocess.Popen(
             [sys.executable, "-m", "vajra", "egress", "serve", "--port", "0",
              "--policy", policy_path, "--log", log_path],
@@ -142,10 +146,11 @@ class SummaryTests(unittest.TestCase):
         finally:
             proc.terminate()
             proc.wait(timeout=20)
-            os.unlink(policy_path)
-        with open(log_path, encoding="utf-8") as fh:
-            summary = egress_log.summarise(fh.read())
-        os.unlink(log_path)
+        try:
+            with open(log_path, encoding="utf-8") as fh:
+                summary = egress_log.summarise(fh.read())
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
         self.assertEqual(summary["decisions"], 2)
         self.assertEqual(summary["by_action"], {"block": 2})
         self.assertEqual(summary["blocked_hosts"], {"evil.example": 2},
