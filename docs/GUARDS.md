@@ -159,8 +159,8 @@ is the one that does this here: fontTools imports without brotli and only fails 
 woff2, so on a machine without brotli the guard used to die with an ImportError that every run
 printed as a FAIL. A permanent red line is the worst state a check can be in - it teaches
 everyone to skip the line - so it now exits 3, `check_all` prints it as `unverified`, and the
-final count names it: "34 guard(s) run, floor 34, 1 unverified on this machine". A failure and
-an unverified guard are different facts and are counted separately.
+final count names it - "N guard(s) run, floor M, K unverified on this machine". A failure and an
+unverified guard are different facts and are counted separately.
 
 `scripts/verify_live_contrast.py` is the third drive, and it exists because the fence had a hole
 the palette guard could not close: `check_palette.py` reads custom properties, and the console

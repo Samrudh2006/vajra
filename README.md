@@ -328,8 +328,9 @@ MIT. Commits are authored by Samrudh Dwivedula.
 
 ## Checking it yourself
 
-`python3 scripts/check_all.py` runs every guard and the suite (34 guards, 361 tests) and
-`python3 scripts/check_all.py --self-test` proves the guards can fail. Five checks need the
+`python3 scripts/check_all.py` runs every guard and the suite, and prints how many of each it
+ran and how many could not run here; `python3 scripts/check_all.py --self-test` proves the
+guards can fail. Five checks need the
 network or a browser and so cannot live in that run; each says `unverified` rather than passing
 when it cannot run:
 
