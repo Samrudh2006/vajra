@@ -43,6 +43,31 @@ class Redact(unittest.TestCase):
         self.assertEqual(redact(url, self.policy), url)
 
 
+class Decision(unittest.TestCase):
+    """A password in the authority is credential egress in the URL, so it is blocked."""
+
+    def setUp(self):
+        from vajra.egress import decide_for_request
+        self.decide = decide_for_request
+        self.policy = Policy({"allow": ["api.github.com"], "secrets": []})
+
+    def test_userinfo_in_the_url_is_blocked(self):
+        decision, _ = self.decide(self.policy, "GET", "https://user:sup3rsecret@api.github.com/x",
+                                  {}, "")
+        self.assertEqual(decision["action"], "block")
+        self.assertEqual(decision["rule"], "secret_url")
+        self.assertIn("userinfo", decision["reason"])
+
+    def test_a_username_with_no_password_still_counts(self):
+        decision, _ = self.decide(self.policy, "GET", "https://user@api.github.com/x", {}, "")
+        self.assertEqual(decision["rule"], "secret_url")
+
+    def test_an_ordinary_url_is_still_allowed(self):
+        decision, _ = self.decide(self.policy, "GET",
+                                  "https://api.github.com/repos/Samrudh2006/vajra", {}, "")
+        self.assertEqual(decision["action"], "allow")
+
+
 class _Upstream(BaseHTTPRequestHandler):
     seen_host = None
 
@@ -109,9 +134,10 @@ class ProxyLogAndHost(unittest.TestCase):
         self.assertNotIn("AKIAIOSFODNN7EXAMPLE", json.dumps(line))
 
     def test_a_password_in_the_authority_never_reaches_the_upstream(self):
-        self._get("/x", authority="user:sup3rsecret@127.0.0.1:%d" % self.up_port)
-        self.assertIsNotNone(_Upstream.seen_host)
-        self.assertNotIn("sup3rsecret", _Upstream.seen_host)
+        _Upstream.seen_host = None
+        reply = self._get("/x", authority="user:sup3rsecret@127.0.0.1:%d" % self.up_port)
+        self.assertIn(b"403", reply.split(b"\r\n")[0])
+        self.assertIsNone(_Upstream.seen_host, "the request reached the upstream")
         self.assertNotIn("sup3rsecret", json.dumps(self._lines()))
 
 

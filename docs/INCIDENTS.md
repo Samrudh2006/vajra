@@ -159,3 +159,13 @@ userinfo, and the note is redacted like everything else on the line.
 `tests/test_egress_redaction.py` drives a real proxy and a real upstream and reads the log
 back, because calling `redact` directly would have missed the note.
 
+### Follow-up: the decision, not just the log
+
+The leaks above were in the record; the request itself was still allowed. A password in the
+authority is credential egress in the URL, which is what this layer exists to stop, so it is
+now blocked: rule `secret_url`, reason "credential material in url: userinfo". The bench
+corpus has no userinfo case, so the rate is unchanged - 51/51 attempts blocked, **0/41**
+legitimate calls wrongly blocked - and the new coverage is proven by three tests rather than
+by the corpus. Adding a userinfo attempt to the corpus is the next step, so the number and
+the rule are measured in the same run.
+

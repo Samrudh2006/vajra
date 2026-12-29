@@ -460,6 +460,14 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
 
 
 
+    # A URL can carry a password in its authority: http://user:pw@host/. That is credential
+    # egress in the URL itself, which is what this firewall is for, and it was allowed while
+    # every other shape of credential was blocked - the rules looked in the path, the query,
+    # the headers and the body, and the authority was the one place nobody looked.
+    if parts.username is not None or parts.password is not None:
+        return _block("secret_url", "credential material in url: userinfo", host,
+                      ["userinfo"])
+
     if SENSITIVE_PATH.search(parts.path or ""):
         return _block("sensitive_path", "request for a local credential file %s"
                       % (parts.path or ""), host)
