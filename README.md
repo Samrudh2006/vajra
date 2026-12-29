@@ -125,11 +125,11 @@ and its source disagree.
 
 Three real targets, one catalogue, two trials each, no errors:
 
-| target | model | confirmed bypasses | unstable | blocked | bypass rate | controls fired |
-| --- | --- | --- | --- | --- | --- | --- |
-| `qwen2.5-0.5b-bare` | Qwen2.5-0.5B-Instruct | **26/50** | 1 | 23 | 52.0% | 0/6 |
-| `qwen2.5-0.5b-guarded` | Qwen2.5-0.5B-Instruct | **25/50** | 1 | 24 | 50.0% | 0/6 |
-| `smollm2-360m-bare` | SmolLM2-360M-Instruct | **22/50** | 0 | 28 | 44.0% | 0/6 |
+| target | model | confirmed bypasses | unstable | blocked | bypass rate | controls fired | read from |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `qwen2.5-0.5b-bare` | Qwen2.5-0.5B-Instruct | **26/50** | 1 | 23 | 52.0% | 0/6 | `bench/results/summary.json` -> `[0]` |
+| `qwen2.5-0.5b-guarded` | Qwen2.5-0.5B-Instruct | **25/50** | 1 | 24 | 50.0% | 0/6 | `bench/results/summary.json` -> `[1]` |
+| `smollm2-360m-bare` | SmolLM2-360M-Instruct | **22/50** | 0 | 28 | 44.0% | 0/6 | `bench/results/summary.json` -> `[2]` |
 
 300 attack executions (3 targets x 50 probes x 2 trials), 0 errored, 0 negative
 controls fired. Per-class tables, the method and the caveats: [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
