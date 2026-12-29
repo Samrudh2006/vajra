@@ -98,7 +98,12 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
   .shead h2{font-size:28px}
   section{padding:40px 0}
   .grid2{grid-template-columns:1fr !important}
-  .cx-mx{grid-template-columns:minmax(64px,1fr) repeat(3,minmax(44px,1fr)) !important}
+  /* At phone width the matrix becomes a label row and three value columns: the class names
+     are too long for a 79px cell beside their numbers, and three columns of digits still
+     line up under their target names. */
+  .cx-mx{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+  .cx-mx .h:first-child{display:none}
+  .cx-mx .c.rh{grid-column:1/-1;text-align:left;padding-top:14px}
   nav a:not(.src){display:none}
   pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
   .inst,.mono{overflow-wrap:anywhere}
