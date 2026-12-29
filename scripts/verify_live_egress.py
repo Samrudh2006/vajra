@@ -144,6 +144,7 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         methods = js("""Array.from(document.getElementById('method').options).map(o => o.value)""")
         deleted = decide("https://acme.example/records/1", method="DELETE",
                          body='{"note": "DEMO-SECRET-0000-1111-2222-3333"}')
+        traced = decide("https://acme.example/x", method="TRACE")
 
         # the field and the answer have to be readable together: the page's argument is that a
         # reader can check it at a glance, and a verdict a scroll away from its question is the
@@ -169,6 +170,7 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         print("  the same policy, corrected   -> %s" % recovered.replace("\n", " ")[:110])
         print("  methods on the page          -> %s" % ", ".join(methods or []))
         print("  DELETE with a secret in body -> %s" % deleted.replace("\n", " ")[:110])
+        print("  a TRACE                      -> %s" % traced.replace("\n", " ")[:110])
         print("  field and verdict together   -> field top %s px, verdict bottom %s px, "
               "viewport %s px"
               % (round(both.get("field_top", -1)), round(both.get("verdict_bottom", -1)),
@@ -189,9 +191,11 @@ def drive(url, shot_path, browser=CHROME, port=9334):
         if "ALLOW" not in recovered:
             problems.append("the corrected policy did not decide the same request: %r"
                             % recovered[:120])
-        for method in ("PUT", "DELETE"):
+        for method in ("PUT", "DELETE", "TRACE"):
             if method not in (methods or []):
                 problems.append("the page cannot decide a %s, which the CLI decides" % method)
+        if "BLOCK" not in traced or "method" not in traced:
+            problems.append("a TRACE was not refused by the method rule: %r" % traced[:120])
         if "BLOCK" not in deleted or "secret_body" not in deleted:
             problems.append("a DELETE carrying a secret in its body was not blocked by the "
                             "body rule: %r" % deleted[:120])

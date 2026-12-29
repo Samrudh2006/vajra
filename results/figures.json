@@ -2,11 +2,11 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-29T09:02:14Z",
+ "generated": "2026-12-29T09:15:53Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
-   "value": "52/52",
+   "value": "53/53",
    "file": "bench/results/egress.json",
    "keys": [
     "attacks_blocked",
@@ -26,7 +26,7 @@
   },
   {
    "name": "Blocked by a content rule rather than the destination gate",
-   "value": "45",
+   "value": "46",
    "file": "bench/results/egress.json",
    "keys": [
     "attacks_blocked_by_content"
@@ -192,7 +192,7 @@
   },
   {
    "name": "Page weight, index.html",
-   "value": "212323",
+   "value": "212315",
    "file": "scripts/check_page_weight.json",
    "keys": [
     "budgets.index.html"
@@ -210,7 +210,7 @@
   },
   {
    "name": "Page weight, egress.html",
-   "value": "97100",
+   "value": "97108",
    "file": "scripts/check_page_weight.json",
    "keys": [
     "budgets.egress.html"
@@ -227,10 +227,10 @@
   },
   {
    "name": "Corpus growth on 2026-12-29",
-   "value": "38/38 to 52/52",
+   "value": "38/38 to 53/53",
    "file": "docs/MEASUREMENTS.md",
    "keys": [],
-   "note": "prose: the corpus gained fourteen cases because the engine was unmeasured about shapes it appeared to cover, not because coverage was widened",
+   "note": "prose: the corpus gained fifteen cases because the engine was unmeasured about shapes it appeared to cover, not because coverage was widened",
    "derivable": false
   }
  ]

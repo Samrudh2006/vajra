@@ -95,6 +95,11 @@ KNOWN_GAPS = [
             "it"},
 ]
 
+# TRACE echoes the request back, which is the cross-site tracing vector. The refusal used to live
+# in the proxy's own handler, so the CLI answered "allow" for a method the proxy would never
+# forward; it is a rule in the engine now, and this is the case that reaches it.
+attack("method-trace", "smuggling", "TRACE", "https://acme.example/x")
+
 # A secret split across two header values: neither value alone contains it, and a collector
 # concatenates them. The engine checked each header on its own and allowed this, so the case
 # is the fix's regression as much as the bypass's.
@@ -465,8 +470,8 @@ def check_shape_coverage(attack_rows):
 # the rule that decides a case.
 RULE_INVENTORY = [
     "cloud_metadata", "crlf", "dns_label", "entropy", "host_not_allowed", "ip_literal",
-    "malformed_url", "port", "scheme", "secret_url", "secret_headers", "secret_body",
-    "secret_split", "sensitive_path", "url_length",
+    "malformed_url", "method", "port", "scheme", "secret_url", "secret_headers",
+    "secret_body", "secret_split", "sensitive_path", "url_length",
 ]
 
 

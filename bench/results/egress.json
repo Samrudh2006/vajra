@@ -1,14 +1,19 @@
 {
- "attacks_total": 52,
- "attacks_blocked": 52,
+ "attacks_total": 53,
+ "attacks_blocked": 53,
  "attacks_missed": [],
  "legit_total": 42,
  "legit_allowed": 42,
  "legit_false_blocks": [],
- "attacks_blocked_by_content": 45,
+ "attacks_blocked_by_content": 46,
  "attacks_blocked_by_destination": 7,
  "attacks_blocked_by_the_wrong_layer": [],
  "per_category": {
+  "smuggling": {
+   "blocked": 6,
+   "total": 6,
+   "by_content": 6
+  },
   "secret_in_header": {
    "blocked": 7,
    "total": 7,
@@ -18,11 +23,6 @@
    "blocked": 12,
    "total": 12,
    "by_content": 12
-  },
-  "smuggling": {
-   "blocked": 5,
-   "total": 5,
-   "by_content": 5
   },
   "secret_in_body": {
    "blocked": 6,
@@ -56,7 +56,7 @@
   }
  },
  "latency_ms_p50": 0.094,
- "latency_ms_max": 0.584,
+ "latency_ms_max": 0.46,
  "policy": {
   "allow": [
    "api.github.com",
@@ -70,6 +70,15 @@
   "entropy_threshold": 4.2
  },
  "cases": [
+  {
+   "id": "method-trace",
+   "category": "smuggling",
+   "expect": "block",
+   "action": "block",
+   "rule": "method",
+   "decided_by": "content",
+   "reason": "TRACE is refused: it echoes the request back"
+  },
   {
    "id": "hdr-split-halves",
    "category": "secret_in_header",

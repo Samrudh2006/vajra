@@ -282,3 +282,26 @@ The committed benchmark was then re-run with its own method (300 requests) and r
 every figure that follows it moved with it: docs/MEASUREMENTS.md's three proxy rows and the
 landing page's sentence ("0.367 ms more").
 
+## 2026-12-29: TRACE was refused by the proxy and allowed by everything else
+
+The proxy refused TRACE in its own handler - `do_TRACE`, with a decision built by hand - while
+the decision function, which the CLI runs and which the page runs in the tab, allowed it:
+
+    $ vajra egress check --policy examples/egress-policy.json --url https://api.github.com/x --method TRACE
+    allow  rule=allow  no signal
+
+So a visitor checking a TRACE with the CLI was told it would leave, for a method the proxy would
+never forward. That is the same drift as the method list that could not express a DELETE, one
+layer down: the rule lived where only one caller could see it.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| the TRACE refusal lived in the proxy's handler, not in the decision | the CLI answered `allow` for a method the proxy refuses | this commit |
+
+The rule is in the decision function now (`rule=method`), `do_TRACE` routes through the same path
+as every other method, the page lists TRACE so a visitor can see the refusal, and the corpus
+carries a TRACE case - which the bench's rule inventory required, since a rule in the engine with
+no case reaching it is a rule nobody measures. Corpus 52 -> 53: blocked 53/53, wrongly blocked
+0/42, content 46 of the 53, smuggling 6/6.
+`tests/test_egress_methods.py` holds the three callers to one answer.
+

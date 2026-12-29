@@ -477,6 +477,13 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
 
 
 
+    # TRACE echoes the request back, which is the cross-site tracing vector. The proxy refused
+    # it in its own handler, so the CLI - which runs this same function - answered "allow" for a
+    # method the proxy would never forward, and the page would have too. The rule lives here now
+    # and all three reach it.
+    if (method or "").upper() == "TRACE":
+        return _block("method", "TRACE is refused: it echoes the request back", host)
+
     # A URL can carry a password in its authority: http://user:pw@host/. That is credential
     # egress in the URL itself, which is what this firewall is for, and it was allowed while
     # every other shape of credential was blocked - the rules looked in the path, the query,

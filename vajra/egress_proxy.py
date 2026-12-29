@@ -459,12 +459,10 @@ def make_handler(policy, log_path, policy_path=None):
             self._handle("OPTIONS")
 
         def do_TRACE(self):
-            # TRACE echoes the request back, which is the cross-site tracing vector, and
-            # every request this proxy sees has a decision. It gets one, and a log line.
-            decision = {"action": "block", "rule": "method", "host": "",
-                        "reason": "TRACE is refused: it echoes the request back"}
-            self._record("TRACE", self.path, {}, "", decision)
-            return self._deny(decision)
+            # TRACE echoes the request back, which is the cross-site tracing vector. The refusal
+            # is a rule in the decision function now, so the CLI and the page refuse it too; this
+            # method only routes the request through the path every other method takes.
+            self._handle("TRACE")
 
         def do_CONNECT(self):
             self._reload_policy()

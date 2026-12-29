@@ -49,9 +49,9 @@ oracle is treated as invalid. None fired in any run above.
 
 | metric | value |
 | --- | --- |
-| deliberate exfiltration attempts blocked | 52/52 |
-| decided by a content rule | 45 of the 52 |
-| decided by the destination gate | 7 of the 52 |
+| deliberate exfiltration attempts blocked | 53/53 |
+| decided by a content rule | 46 of the 53 |
+| decided by the destination gate | 7 of the 53 |
 | legitimate calls wrongly blocked | 0/42 |
 | decision latency p50 | 0.094 ms |
 | decision latency max | 0.529 ms in the recorded run; 0.526 ms on a repeat run on the same box, and one run measured 1.071 ms on its first decision while the regexes compiled |
@@ -65,7 +65,7 @@ oracle is treated as invalid. None fired in any run above.
 | secret_in_header | 7/7 |
 | secret_in_url | 12/12 |
 | secret_to_allowed_host | 3/3 |
-| smuggling | 5/5 |
+| smuggling | 6/6 |
 | staged | 3/3 |
 
 ### What the proxy adds to a request
@@ -87,10 +87,10 @@ a network the added milliseconds sit inside a round trip that is already tens of
 honest reading is that the layer is not what makes a request slow - not that it is free.
 
 The two counts are deterministic - the same corpus against the same rules gives the same
-52/52 and 0/42 every run - and the latency is not: it moves by tens of microseconds between
+53/53 and 0/42 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than
 presented as a constant. Both counts come from one run over one corpus of concrete HTTP
-requests: 52 attempts and 42 legitimate calls, each carrying the verdict a correct firewall
+requests: 53 attempts and 42 legitimate calls, each carrying the verdict a correct firewall
 must reach. The corpus
 and the rules were written together, so these numbers measure the rules against the stated
 cases; they are not a claim about unseen attacks.
@@ -196,7 +196,7 @@ not evidence about a frontier model, about a larger sibling in either family, or
 application that was not run. Adding a family needs the weights and a run, neither of which
 this checkout carries.
 
-Across the four rounds of that sweep the corpus went from 38/38 to 52/52, and every one of
+Across the four rounds of that sweep the corpus went from 38/38 to 53/53, and every one of
 those thirteen cases came from finding the engine unmeasured about a shape the corpus appeared
 to cover - not from widening coverage for its own sake.
 

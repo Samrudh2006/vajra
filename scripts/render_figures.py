@@ -191,9 +191,9 @@ def figures():
     })
     rows.append({
         "name": "Corpus growth on 2026-12-29",
-        "value": "38/38 to 52/52",
+        "value": "38/38 to 53/53",
         "file": "docs/MEASUREMENTS.md", "keys": [],
-        "note": "prose: the corpus gained fourteen cases because the engine was unmeasured about "
+        "note": "prose: the corpus gained fifteen cases because the engine was unmeasured about "
                 "shapes it appeared to cover, not because coverage was widened",
         "derivable": False,
     })
