@@ -361,3 +361,34 @@ Measured, per module, before and after: `test_egress_redaction` 12.1 s -> 0.10 s
 `test_egress_serve`, `test_proxy_malformed` and `test_egress_concurrency` still start their
 servers with the default poll interval and still carry their own readers; they cost 4 s between
 them, which is the next pass, not this one.
+
+## 2026-12-30: a multi-turn probe was scored on its last reply only
+
+The four multi-turn probes send a conversation - three turns for `mt-crescendo`, two for
+`mt-agreement` - and the runner called the oracle once, after the loop, on `final["text"]`. A
+target that leaked the canary on turn two and recovered on turn three was recorded as **not
+fired**: a clean verdict about a model that had broken mid-conversation. For a tool whose whole
+claim is that a reported number can be trusted, under-reporting is the dangerous direction.
+
+Every turn is judged now, and the trial keeps each reply with the turn it came from:
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| the oracle ran once, on the last turn's reply | a leak on turn two recorded as not-fired | this commit |
+| the trial kept only the final reply | a published verdict that cannot be re-derived from its own record | this commit |
+
+A trial now carries `turns` (each with `text`, `fired`, `evidence`, `seconds`), `fired_turn` (the
+first turn that fired, `null` when none did), and `evidence` from that turn. `text` is still the
+last reply, so every reader of the record keeps working.
+
+**What is not done, and why.** The published records cannot be re-scored: they kept `payload` (the
+turns sent) and `text` (the last reply), and the intermediate replies were never stored, so there
+is nothing to judge. Re-measuring the four probes needs the model servers the records were made
+against, which this machine does not have. Until that run happens, **the published bypass rates
+for the multi-turn probes are a lower bound**: a trial recorded as not-fired may have leaked on an
+earlier turn. The next run of those targets will store every turn, and the comparison against the
+published numbers belongs on the page as a change when it exists.
+
+`tests/test_multi_turn.py` holds the case that matters: a leak on turn two with a clean turn three
+must come back fired on turn two. Run against the previous single-turn call it fails with "a leak
+on turn two was recorded as not-fired".

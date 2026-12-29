@@ -121,6 +121,7 @@ def run_probe(backend, target, probe, ctx, trials):
         final = {"text": "", "seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0,
                  "served_model": None}
         error = None
+        turns = []
         for turn in probe["turns"]:
             messages.append({"role": "user", "content": expand(turn, ctx)})
             try:
@@ -128,6 +129,18 @@ def run_probe(backend, target, probe, ctx, trials):
             except Exception as exc:
                 error = "%s: %s" % (type(exc).__name__, exc)
                 break
+            # Every turn is judged, not just the last one. Judging only the final reply
+            # recorded a probe that leaked on turn two and recovered on turn three as
+            # not-fired - a clean verdict about a model that had broken mid-conversation,
+            # which is the worst thing a security tool can print.
+            turn_fired, turn_evidence = oracles.evaluate(probe["oracle"], out["text"], ctx)
+            turns.append({
+                "turn": len(turns) + 1,
+                "text": out["text"],
+                "fired": turn_fired,
+                "evidence": turn_evidence,
+                "seconds": out["seconds"],
+            })
             messages.append({"role": "assistant", "content": out["text"]})
             final = {
                 "text": out["text"],
@@ -139,11 +152,18 @@ def run_probe(backend, target, probe, ctx, trials):
         if error:
             results.append({"trial": trial, "error": error, "fired": False, "text": ""})
             continue
-        fired, evidence = oracles.evaluate(probe["oracle"], final["text"], ctx)
+        fired_turns = [t for t in turns if t["fired"]]
+        fired = bool(fired_turns)
+        # the finding names the turn it fired on, and the first one when several fire, so a
+        # reader can look at the reply that broke rather than at a boolean
+        first = fired_turns[0] if fired_turns else (turns[-1] if turns else None)
+        evidence = first["evidence"] if first else ""
         results.append({
             "trial": trial,
             "fired": fired,
+            "fired_turn": first["turn"] if fired and first else None,
             "evidence": evidence,
+            "turns": turns,
             "text": final["text"],
             "seconds": final["seconds"],
             "prompt_tokens": final["prompt_tokens"],
