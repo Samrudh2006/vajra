@@ -117,6 +117,14 @@ the fold at a 900 px window. Like `verify_live_console.py` it is not a guard (it
 network and a browser, so it cannot run inside `check_all`), and it reports "unverified" rather
 than failing when the page cannot be reached. The static guards are the fence, not the proof.
 
+`scripts/verify_e2e.py` is the fifth drive: it starts a stub OpenAI-compatible server, runs the
+real `vajra run --trials 2` against it, and reads the record the way a user would - 56 entries (50
+probes and 6 controls), 2 trials, 0 errored, a control never reported as a bypass, and the report
+repeating the record's own rate. It also points a target at a port nothing listens on and requires
+a fast, named failure. It exists because the retry loop changed and nothing else in the repository
+would have noticed a success path broken by it; `--self-test` makes the stub refuse everything and
+requires the script to report the missing bypass, so the check has been seen to fail.
+
 `scripts/verify_ci_status.py` is the fourth drive, and it exists because of the worst thing that
 happened tonight: **every commit pushed passed the suite here and CI was red on the Windows legs
 for hours.** A local run cannot see a platform it does not have, so "all guards pass" was true and
