@@ -6,3 +6,6 @@ egress.log
 build/
 *.egg-info/
 dist/
+
+# local page measurement harness (headless Chrome, not part of the build)
+.audit/
