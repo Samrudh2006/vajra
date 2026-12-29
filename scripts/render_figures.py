@@ -118,6 +118,13 @@ def figures():
     # and nothing could check them. Each one is published here from the run that owns it.
     bare = summary[0]
     rows.append({
+        "name": "Trials per probe, qwen2.5-0.5b-bare",
+        "value": str(bare["trials"]),
+        "file": SUMMARY, "keys": ["0.trials"],
+        "note": "the header draws this as '2 TRIALS' under the reproduced count; a finding "
+                "needs the same payload to fire in every trial",
+    })
+    rows.append({
         "name": "Attacks in the corpus, qwen2.5-0.5b-bare",
         "value": str(bare["attacks"]),
         "file": SUMMARY, "keys": ["0.attacks"],

@@ -1,0 +1,11 @@
+{
+ "docs/img/vajra-header.svg": [
+  "Confirmed probes, qwen2.5-0.5b-bare",
+  "Attacks in the corpus, qwen2.5-0.5b-bare",
+  "Trials per probe, qwen2.5-0.5b-bare",
+  "Bypass rate, qwen2.5-0.5b-bare",
+  "Severity, qwen2.5-0.5b-bare: high",
+  "Severity, qwen2.5-0.5b-bare: critical",
+  "Controls fired, qwen2.5-0.5b-bare"
+ ]
+}
