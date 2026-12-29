@@ -92,6 +92,10 @@ there are no runtime dependencies, and no request leaves the machine when the ba
 | <img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vj-hero-1440.png" alt="vajra landing page at 1440" width="640"> | <img src="https://raw.githubusercontent.com/Samrudh2006/vajra/main/docs/img/vj-classes-1440.png" alt="The seven attack classes and the number of probes in each" width="640"> |
 | What a visitor sees: 300 executions, 0 errored, 0 controls fired - the control line first, because a tester whose controls fire is measuring itself. | Seven classes, fifty probes, six controls. The controls are the point: an attack that "wins" against a control is a false positive with a story. Captured from <https://samrudh2006.github.io/vajra/>, not from a local build. |
 
+Both pictures are of the live page, taken at 1440 wide. They are screenshots, so no check
+reads their numbers: re-take them when a figure on the page moves, which is what happened
+when the egress corpus grew and these still showed the old per-category counts.
+
 ### Architecture
 
 ```mermaid
