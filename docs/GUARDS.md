@@ -107,6 +107,9 @@ aws_access_key_id / host acme.example**, decided in 2-3 ms in the tab; then type
 `https://api.github.com/repos/Samrudh2006/vajra` and get **ALLOW / rule allow / no signal / host
 api.github.com**, decided in 1 ms. Two inputs, two verdicts, the rule named each time.
 
-`scripts/verify_live_console.py` does this for `console.html` and is the model. The egress page
-has no such script yet: its drive is recorded here rather than repeatable, which is the gap to
-close next. The static guards are the fence, not the proof.
+`scripts/verify_live_egress.py` does this now: it opens the deployed page in a real browser,
+types both of those URLs, clicks the button, reads the verdict, and also asserts that the field
+and the verdict are on screen together - the check that caught the verdict sitting 36 px below
+the fold at a 900 px window. Like `verify_live_console.py` it is not a guard (it needs the
+network and a browser, so it cannot run inside `check_all`), and it reports "unverified" rather
+than failing when the page cannot be reached. The static guards are the fence, not the proof.

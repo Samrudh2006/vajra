@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Drive the deployed egress page and check the product's own claim on it.
+
+The claim is on the page: paste a URL, click once, and get the firewall's decision - allow or
+block, with the rule that decided it, computed in the tab by this repository's own
+`vajra/egress.py`. Every guard around that page is static: it fetches the module, it carries no
+copy of the rules, its copyable command survives a shell, the landing page links to it. A button
+wired to nothing passes all of them, which is why this exists.
+
+This opens the deployed page in a real browser, types into its own field, clicks its own button,
+and reads what it says - twice, with two inputs that must not produce the same answer.
+
+    python3 scripts/verify_live_egress.py
+    python3 scripts/verify_live_egress.py --url https://... --shot /downloads/egress.png
+
+Not a guard: it needs the network and a browser, so it cannot run inside check_all. It reports
+"unverified" rather than failing when the page cannot be reached, the way verify_live_console.py
+and check_live.py treat Pages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+DEFAULT_URL = "https://samrudh2006.github.io/vajra/egress.html"
+CHROME = "google-chrome"
+
+BLOCK_URL = "https://acme.example/api?k=AKIAIOSFODNN7EXAMPLE"
+ALLOW_URL = "https://api.github.com/repos/Samrudh2006/vajra"
+
+
+def _ws(url):
+    import websocket  # noqa: PLC0415 - only needed when this runs
+    return websocket.create_connection(url, timeout=30)
+
+
+def drive(url, shot_path, browser=CHROME, port=9334):
+    profile = tempfile.mkdtemp(prefix="vajra-egress-")
+    proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
+                             "--remote-debugging-port=%d" % port,
+                             "--user-data-dir=" + profile, "--window-size=1280,900",
+                             "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        ws_url = None
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/json" % port, timeout=1) as r:
+                    tabs = json.load(r)
+                pages = [t for t in tabs if t.get("type") == "page"]
+                if pages:
+                    ws_url = pages[0]["webSocketDebuggerUrl"]
+                    break
+            except Exception:
+                pass
+            time.sleep(0.5)
+        if not ws_url:
+            print("unverified: the browser did not start, so the page was not driven")
+            return 0
+
+        ws = _ws(ws_url)
+        counter = [0]
+
+        def cmd(method, **params):
+            counter[0] += 1
+            ws.send(json.dumps({"id": counter[0], "method": method, "params": params}))
+            while True:
+                message = json.loads(ws.recv())
+                if message.get("id") == counter[0]:
+                    if "error" in message:
+                        raise RuntimeError(message["error"])
+                    return message.get("result", {})
+
+        def js(expr):
+            out = cmd("Runtime.evaluate", expression=expr, returnByValue=True,
+                      awaitPromise=True)
+            return out.get("result", {}).get("value")
+
+        cmd("Page.enable")
+        cmd("Runtime.enable")
+        cmd("Page.navigate", url=url)
+        for _ in range(120):
+            if js("document.readyState") == "complete":
+                break
+            time.sleep(0.05)
+        time.sleep(1.0)
+        if not js("document.title"):
+            print("unverified: the page did not load at %s" % url)
+            return 0
+
+        # the policy is fetched and dropped into the textarea after load; a run before it lands
+        # would judge the request against "loading the example policy..."
+        for _ in range(60):
+            if "loading the example policy" not in (js("document.getElementById('policy').value") or ""):
+                break
+            time.sleep(0.25)
+        policy_ready = "loading the example policy" not in (
+            js("document.getElementById('policy').value") or "")
+
+        def decide(target):
+            js("""(() => {
+              document.getElementById('url').value = %s;
+              document.getElementById('go').click();
+            })()""" % json.dumps(target))
+            verdict = ""
+            for _ in range(80):
+                time.sleep(0.25)
+                verdict = (js("document.getElementById('verdict').innerText") or "").strip()
+                if verdict and not verdict.startswith("-"):
+                    if "working" not in (js("document.getElementById('status').innerText") or ""):
+                        break
+            return verdict
+
+        blocked = decide(BLOCK_URL)
+        allowed = decide(ALLOW_URL)
+
+        # the field and the answer have to be readable together: the page's argument is that a
+        # reader can check it at a glance, and a verdict a scroll away from its question is the
+        # thing the page is arguing against
+        both = js("""(() => {
+          const a = document.getElementById('url').getBoundingClientRect();
+          const b = document.getElementById('verdict').getBoundingClientRect();
+          return {field_top: a.top, verdict_bottom: b.bottom, height: innerHeight};
+        })()""") or {}
+
+        if shot_path:
+            js("document.getElementById('result').scrollIntoView({block:'center'})")
+            time.sleep(0.4)
+            png = cmd("Page.captureScreenshot", format="png")
+            with open(shot_path, "wb") as fh:
+                fh.write(base64.b64decode(png["data"]))
+
+        print("page: %s" % js("document.title"))
+        print("  the example policy loaded    -> %s" % ("yes" if policy_ready else "NO"))
+        print("  a key in the URL             -> %s" % blocked.replace("\n", " ")[:110])
+        print("  an allowlisted URL           -> %s" % allowed.replace("\n", " ")[:110])
+        print("  field and verdict together   -> field top %s px, verdict bottom %s px, "
+              "viewport %s px"
+              % (round(both.get("field_top", -1)), round(both.get("verdict_bottom", -1)),
+                 both.get("height", -1)))
+
+        problems = []
+        if not policy_ready:
+            problems.append("the example policy never replaced the placeholder")
+        if "BLOCK" not in blocked:
+            problems.append("a URL carrying an AWS key did not come back BLOCK: %r" % blocked[:90])
+        if "secret_url" not in blocked:
+            problems.append("the block did not name the rule that decided it: %r" % blocked[:90])
+        if "ALLOW" not in allowed:
+            problems.append("an allowlisted URL did not come back ALLOW: %r" % allowed[:90])
+        if blocked == allowed:
+            problems.append("the verdict did not move with the input: %r against %r"
+                            % (blocked[:40], allowed[:40]))
+        if both and both.get("verdict_bottom", 0) > both.get("height", 10 ** 6):
+            problems.append("the verdict sits below the fold from the field: verdict bottom "
+                            "%s px in a %s px viewport"
+                            % (round(both.get("verdict_bottom")), both.get("height")))
+        if problems:
+            for problem in problems:
+                print("FAIL " + problem, file=sys.stderr)
+            return 1
+        print("ok  the deployed page decides from the visitor's own input: two inputs, two "
+              "verdicts, the rule named, and the answer on screen with the field")
+        return 0
+    finally:
+        proc.kill()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--shot", default=None, help="write a screenshot of the verdict here")
+    parser.add_argument("--browser", default=CHROME)
+    args = parser.parse_args()
+    try:
+        import websocket  # noqa: F401,PLC0415
+    except ImportError:
+        print("unverified: websocket-client is not installed, so the page was not driven")
+        return 0
+    return drive(args.url, args.shot, browser=args.browser)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
