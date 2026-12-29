@@ -104,5 +104,53 @@ class BackendSentenceTests(unittest.TestCase):
         self.assertNotIn("Traceback", out.stderr)
 
 
+class RefusedConnectionTests(unittest.TestCase):
+    """A closed port is a wrong address, not a slow server.
+
+    It took the retry ladder anyway: 2 s, then 4 s, then 8 s, per request, and a run asks
+    twice (preflight, then the first trial). Pointing vajra at the wrong port therefore sat
+    for 28 seconds before saying "connection refused", and the line it finally printed named
+    three attempts when the first one had already been conclusive.
+    """
+
+    def _closed_port(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        return port
+
+    def test_a_refused_connection_does_not_wait(self):
+        from vajra import backends
+        backend = backends.OpenAICompatBackend(
+            "http://127.0.0.1:%d/v1" % self._closed_port(), "m", timeout=5)
+        slept = []
+        real_sleep = backends.time.sleep
+        backends.time.sleep = slept.append
+        try:
+            started = backends.time.monotonic()
+            with self.assertRaises(backends.BackendError) as caught:
+                backend.chat([{"role": "user", "content": "hi"}])
+            elapsed = backends.time.monotonic() - started
+        finally:
+            backends.time.sleep = real_sleep
+        self.assertEqual(slept, [], "a refused connection slept %r before giving up" % (slept,))
+        self.assertLess(elapsed, 2.0, elapsed)
+        said = str(caught.exception)
+        self.assertIn("nothing is listening at", said)
+        self.assertIn(str(backend.base_url), said)
+
+    def test_the_sentence_counts_the_attempts_it_made(self):
+        from vajra import backends
+        backend = backends.OpenAICompatBackend(
+            "http://127.0.0.1:%d/v1" % self._closed_port(), "m", timeout=5, retries=3)
+        with self.assertRaises(backends.BackendError) as caught:
+            backend.chat([{"role": "user", "content": "hi"}])
+        said = str(caught.exception)
+        self.assertIn("first attempt", said)
+        self.assertNotIn("after 3", said)
+
+
 if __name__ == "__main__":
     unittest.main()

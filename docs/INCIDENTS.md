@@ -305,3 +305,32 @@ no case reaching it is a rule nobody measures. Corpus 52 -> 53: blocked 53/53, w
 0/42, content 46 of the 53, smuggling 6/6.
 `tests/test_egress_methods.py` holds the three callers to one answer.
 
+
+## 2026-12-29: a wrong port cost 28 seconds, and the failure line counted attempts it never made
+
+Pointing a target at a port nothing listens on is the most ordinary mistake there is. The
+backend retried it anyway - 2 s, 4 s, 8 s - and `vajra run` asks twice before the first trial
+(preflight, then the probe), so a refused connection sat for 28 seconds before printing
+anything. The line it printed then said "request failed after 3 attempt(s)" while the first
+attempt had already been conclusive:
+
+    request failed after 3 attempt(s): URLError: <urlopen error [Errno 111] Connection refused>
+
+A timeout is worth retrying; a refused connection is not. The host answered and the port is
+closed, and nothing is going to open it in the next ten seconds. It now stops on the first
+attempt and names the address:
+
+    request failed on the first attempt: nothing is listening at http://127.0.0.1:8099/v1 -
+    is the model server running? (connection refused)
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| a refused connection took the retry ladder | 28 s of waiting on a wrong port, twice per run | this commit |
+| the failure line named `self.retries`, not the attempts made | "after 3 attempt(s)" when one request had been made | this commit |
+
+Found while measuring the test suite, where one test waited out the ladder: 28.1 s of a 78 s
+suite. `tests/test_budget_and_resume.py` also caught `Exception` and passed, which is why the
+28 seconds were invisible - any failure in that path was swallowed. The catch is narrowed to
+`BackendError` now, and `tests/test_backend_sentences.py` proves both halves: no sleep is taken
+on a refused connection, and the sentence counts the attempt it made. The module went from
+28.1 s to 0.12 s.

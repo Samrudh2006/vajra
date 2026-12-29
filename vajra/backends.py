@@ -16,6 +16,26 @@ class BackendError(RuntimeError):
     """A request that could not be completed after retries."""
 
 
+def _nothing_listening(exc):
+    """True when the connection was refused, which is a wrong address, not a slow server.
+
+    urlopen wraps the socket error, so the reason is checked as well as the exception.
+    """
+    seen = [exc, getattr(exc, "reason", None)]
+    return any(isinstance(item, ConnectionRefusedError) for item in seen)
+
+
+def _failed_sentence(made, last):
+    """The failure line counts the attempts it actually made.
+
+    It used to name self.retries, so a refused connection that stopped on the first attempt
+    was reported as "after 3 attempt(s)" - a number no request had been made that many times.
+    """
+    if made == 1:
+        return "request failed on the first attempt: %s" % last
+    return "request failed after %d attempts: %s" % (made, last)
+
+
 class OpenAICompatBackend:
     """Chat completions against any OpenAI-compatible /v1 endpoint."""
 
@@ -58,7 +78,9 @@ class OpenAICompatBackend:
             headers["Authorization"] = "Bearer " + self.api_key
 
         last = None
+        made = 0
         for attempt in range(1, self.retries + 1):
+            made = attempt
             started = time.time()
             try:
                 req = urllib.request.Request(
@@ -87,9 +109,16 @@ class OpenAICompatBackend:
                     break  # configuration problem, retrying will not help
             except Exception as exc:  # connection reset, timeout, bad JSON
                 last = "%s: %s" % (type(exc).__name__, exc)
+                if _nothing_listening(exc):
+                    last = ("nothing is listening at %s - is the model server running? "
+                            "(connection refused)" % self.base_url)
+                    # The host answered and the port is closed. Nothing is coming up on that
+                    # port between two seconds from now and ten, so the ladder is pure wait:
+                    # a run against a wrong port used to sit 14 seconds per request and ask
+                    # twice (preflight, then the first trial) before saying so.
+                    break
             time.sleep(min(2 ** attempt, 8))
-        raise BackendError("request failed after %d attempt(s): %s"
-                           % (self.retries, last))
+        raise BackendError(_failed_sentence(made, last))
 
     def preflight(self):
         """One tiny request so a dead endpoint fails before a run starts."""

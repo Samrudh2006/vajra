@@ -76,10 +76,15 @@ class BudgetTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(record, fh)
         said = []
+        # The backend for this target is not running here, so the run fails - but it has to
+        # fail the way it is supposed to. A bare "except Exception: pass" hid every other
+        # failure in that path, including the retry ladder that used to sit 28 seconds on a
+        # refused connection before saying anything at all.
+        from vajra.backends import BackendError
         try:
             runner.run(TARGET, resume=path, out_path=self.out, progress=said.append,
                        max_seconds=1)
-        except Exception:
+        except BackendError:
             pass  # the backend is not running here; the message is what is under test
         joined = " ".join(said)
         self.assertIn("no longer in the catalogue", joined, joined)
