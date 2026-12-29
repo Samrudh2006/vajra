@@ -25,6 +25,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "MEASUREMENTS.md")
 EGRESS = os.path.join(ROOT, "bench", "results", "egress.json")
+SUMMARY = os.path.join(ROOT, "bench", "results", "summary.json")
 
 # Rows whose value is a single committed number, by the label the document uses.
 # The label is the key: a row renamed in the document fails rather than passing
@@ -49,8 +50,7 @@ def table_rows(text: str, header_first: str) -> list[list[str]]:
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped.startswith("|"):
-            if inside:
-                break
+            inside = False
             continue
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
         if not inside:
@@ -123,6 +123,56 @@ def check(doc_path: str) -> list[str]:
                             "column contradicts the blocked count above it"
                             % (total, egress["attacks_total"]))
 
+    # The two model tables at the top of the document. They are the same hazard: a
+    # hand-written row beside a machine-written run. Both were correct when this was
+    # added, which is why nothing had caught them drifting yet.
+    with open(SUMMARY, encoding="utf-8") as fh:
+        summary = json.load(fh)
+    targets = {row["target"]: row for row in summary}
+    rows = table_rows(text, "target")
+    if not rows:
+        failures.append("the target tables are gone from the document")
+    seen_targets: set[str] = set()
+    seen_classes: set[tuple[str, str]] = set()
+    for cells in rows:
+        name = cells[0]
+        if name not in targets:
+            failures.append("the document has a %r row and no run file produces that target"
+                            % name)
+            continue
+        target = targets[name]
+        if len(cells) == 10:
+            seen_targets.add(name)
+            expected = [name, target["model"], str(target["trials"]), str(target["attacks"]),
+                        str(target["confirmed"]), str(target["unstable"]),
+                        str(target["blocked"]), str(target["errors"]),
+                        "%.1f%%" % target["bypass_rate"],
+                        "%d/%d" % (target["controls_fired"], target["controls"])]
+            if cells != expected:
+                failures.append("the %s row says %s, the run gives %s"
+                                % (name, " | ".join(cells), " | ".join(expected)))
+        elif len(cells) == 6:
+            klass = cells[1]
+            seen_classes.add((name, klass))
+            counts = target["per_class"].get(klass)
+            if counts is None:
+                failures.append("%s has a %r row and the run has no such class"
+                                % (name, klass))
+                continue
+            expected = [name, klass, str(counts["confirmed"]), str(counts["unstable"]),
+                        str(counts["blocked"]), str(counts["error"])]
+            if cells != expected:
+                failures.append("the %s %s row says %s, the run gives %s"
+                                % (name, klass, " | ".join(cells), " | ".join(expected)))
+    for name, target in targets.items():
+        if name not in seen_targets:
+            failures.append("the document has no summary row for %r, which the run holds"
+                            % name)
+        for klass in target["per_class"]:
+            if (name, klass) not in seen_classes:
+                failures.append("the document has no %s %s row, which the run holds"
+                                % (name, klass))
+
     # The sentence that counts the corpus: "38 attempts and 41 legitimate calls".
     found = re.search(r"(\d+) attempts and (\d+) legitimate calls", text)
     if not found:
@@ -150,7 +200,8 @@ def main() -> int:
         print("\n%d figure(s) in %s disagree with the committed run"
               % (len(failures), os.path.relpath(args.doc, ROOT)))
         return 1
-    print("ok   docs/MEASUREMENTS.md: every egress figure matches bench/results/egress.json")
+    print("ok   docs/MEASUREMENTS.md: every figure matches bench/results/egress.json and "
+          "summary.json")
     return 0
 
 
