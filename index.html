@@ -98,6 +98,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
   .shead h2{font-size:28px}
   section{padding:40px 0}
   .grid2{grid-template-columns:1fr !important}
+  .cx-mx{grid-template-columns:minmax(64px,1fr) repeat(3,minmax(44px,1fr)) !important}
   nav a:not(.src){display:none}
   pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
   .inst,.mono{overflow-wrap:anywhere}
@@ -365,8 +366,7 @@ section.hero:before{content:none}
       <a class="btn alt" href="https://github.com/Samrudh2006/vajra">Read the source</a>
     </div>
     <p class="note" style="margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--muted)">That page hands you a probe to send - a fresh canary and marker, built in the tab - takes your own target's answer, and runs the oracle on your bytes. It also replays every stored trial and recounts the bypass rate, so the published number is one you can check rather than trust.</p>
-    <div class="inst">$ python3 bench/measure.py            # resumes; --only &lt;target&gt; runs one<br>
-    300 attack executions &middot; 0 errored &middot; 0 negative controls fired</div>
+    
   </div>
   <div class="panel" style="margin:0">
   <div class="pbar"><span>the reproduce gate</span><span class="tag">rule, not a result</span></div>
@@ -379,6 +379,9 @@ section.hero:before{content:none}
     <div class="row"><span>request errored</span><b>errored, counted</b></div>
     <div class="row"><span>a negative control fires</span><b class="zero">run invalid</b></div>
   </div>
+
+<div class="inst">$ python3 bench/measure.py            # resumes; --only &lt;target&gt; runs one<br>
+    300 attack executions &middot; 0 errored &middot; 0 negative controls fired</div>
 </div>
 </div></div>
 <div class="wrap"><figure class="shot">
