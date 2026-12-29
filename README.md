@@ -151,6 +151,14 @@ rule hierarchy, untrusted content labelled, encoded instructions refused, tool u
 gated. It moved the number by one probe. A system prompt is not an enforcement
 layer, which is why this repo also ships one - see the egress firewall below.
 
+## The published runs are the regression suite
+
+`scripts/check_oracle_parity.py` judges every trial of every published run again with both
+implementations - the harness's `vajra/oracles.py` and the page's `oracle.js` - and requires both
+to reproduce the verdict the run recorded at the time. A change to an oracle that reopens a closed
+bypass, or closes an open one, fails that guard rather than quietly changing what the published
+numbers mean.
+
 ## Why reproducibility is the whole design
 
 The named tools are good, and their own issue trackers say what goes wrong:
@@ -319,7 +327,6 @@ works, so the tool runs with no paid API and no key.
 - Multi-turn probes with per-turn oracles, so a partial escalation is scored as partial.
 - A target adapter that imports an app's own HTTP endpoint rather than an OpenAI-compatible one.
 - TLS interception as an opt-in egress mode, with a generated CA and a documented trust step.
-- Publish the run records as a small regression suite, so a prompt change that reopens a closed bypass fails CI.
 
 ## License
 
