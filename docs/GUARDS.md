@@ -128,6 +128,16 @@ a fast, named failure. It exists because the retry loop changed and nothing else
 would have noticed a success path broken by it; `--self-test` makes the stub refuse everything and
 requires the script to report the missing bypass, so the check has been seen to fail.
 
+`scripts/verify_intercept.py` drives the intercepting proxy with curl, because the test for it speaks
+to the proxy with a socket this repository wrote: that proves the proxy's own behaviour, not that a
+client a stranger actually has can use it. curl sends its own CONNECT, its own TLS handshake and its
+own headers, and it trusts only the CA it is handed with --cacert. The drive requires an allowed URL
+to come back from the origin through the tunnel, a URL over the policy's length limit to be refused,
+a secret in a POST body to be refused with the origin never seeing it, and the request inside the
+tunnel to be named in the log. `--self-test` removes the length limit and requires the long URL to
+stop being refused, so the case has been seen to fail; without curl or openssl it exits 3 and says
+`unverified`.
+
 `scripts/verify_ci_status.py` is the fourth drive, and it exists because of the worst thing that
 happened tonight: **every commit pushed passed the suite here and CI was red on the Windows legs
 for hours.** A local run cannot see a platform it does not have, so "all guards pass" was true and

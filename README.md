@@ -373,6 +373,7 @@ network or a browser and so cannot live in that run; each says `unverified` rath
 when it cannot run:
 
     python3 scripts/verify_e2e.py                 # the whole loop against a stub model server
+    python3 scripts/verify_intercept.py           # curl through the intercepting proxy, over TLS
     python3 scripts/verify_live_egress.py         # drives the deployed egress page in a browser
     python3 scripts/verify_live_console.py        # drives the deployed console page in a browser
     python3 scripts/verify_live_theme.py          # the theme choice, across all three pages
