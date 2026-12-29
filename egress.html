@@ -99,13 +99,6 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
       <label for="body">Body (optional)</label>
       <textarea id="body" rows="2" placeholder='{"note": "..."}' spellcheck="false"></textarea>
     </div>
-  </div>
-
-  <div class="panel">
-    <div class="field">
-      <label for="policy">The policy it is judged against - this is examples/egress-policy.json, edit it</label>
-      <textarea id="policy" rows="8" spellcheck="false">loading the example policy...</textarea>
-    </div>
     <div class="controls">
       <button id="go">Run the decision</button>
       <span id="status" role="status" aria-live="polite">nothing has run yet</span>
@@ -114,6 +107,13 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
       <div class="verdict" id="verdict"><b>-</b><span id="sub"></span></div>
       <div class="limits hidden" id="limits"><b>What this policy could not decide</b><ul id="limit-list"></ul></div>
       <pre class="same hidden" id="same"></pre>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="field">
+      <label for="policy">The policy the verdict above was decided against - this is examples/egress-policy.json, edit it and run again</label>
+      <textarea id="policy" rows="8" spellcheck="false">loading the example policy...</textarea>
     </div>
   </div>
 
@@ -204,7 +204,7 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
     $("limits").classList.toggle("hidden", limits.length === 0);
     var same = $("same");
     same.textContent = "decided in " + Math.round(ms) + " ms in this tab by vajra/egress.py\n"
-      + "to repeat it in a terminal, save the policy above as my-policy.json, then: "
+      + "to repeat it in a terminal, save the policy below as my-policy.json, then: "
       + "vajra egress check --policy my-policy.json --url "
       + shellQuote($("url").value.trim());
     same.classList.remove("hidden");

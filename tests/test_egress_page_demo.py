@@ -135,8 +135,14 @@ class PageDemoSecretTests(unittest.TestCase):
         self.assertNotIn("--policy policy.json", page,
                          "the page prints a command naming policy.json, which a visitor does "
                          "not have")
-        self.assertIn("save the policy above", page,
+        # The policy sits below the verdict now, so the sentence has to say below. The check is
+        # that the page says where the policy is AND that the field is where the sentence says:
+        # the command is meant to be followed by a reader looking at the page in front of them.
+        self.assertIn("save the policy below", page,
                       "the page does not say where the policy in the command comes from")
+        self.assertLess(page.index('id="verdict"'), page.index('id="policy"'),
+                        "the verdict is below the policy field, so the sentence points the "
+                        "wrong way")
 
         with open(EXAMPLE, encoding="utf-8") as fh:
             data = json.load(fh)
