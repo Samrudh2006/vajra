@@ -280,6 +280,28 @@ class InterceptTests(unittest.TestCase):
         self.assertIn(b"nested_connect", reply)
         self.assertEqual(_Origin.seen, [])
 
+    def test_two_requests_on_one_tunnel_are_both_answered(self):
+        """A browser keeps the tunnel open and sends several requests on it.
+
+        Every other case here closes the connection after one request, which would pass even if
+        the loop answered one request per tunnel and left the next one waiting for a reply that
+        never comes - which is the shape a browser has.
+        """
+        port = self.start_proxy()
+        sock, tls = self.tunnel(port)
+        try:
+            first = self.ask(tls, b"GET /one HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            second = self.ask(tls, b"GET /two HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                                  b"Connection: close\r\n\r\n")
+        finally:
+            tls.close()
+            sock.close()
+        self.assertIn(b"200", first.split(b"\r\n")[0], first[:200])
+        self.assertIn(b"origin says hi", first)
+        self.assertIn(b"200", second.split(b"\r\n")[0], second[:200])
+        self.assertIn(b"origin says hi", second)
+        self.assertEqual([path for _method, path, _body in _Origin.seen], ["/one", "/two"])
+
     def test_the_log_names_the_url_that_was_decided(self):
         port = self.start_proxy()
         sock, tls = self.tunnel(port)
