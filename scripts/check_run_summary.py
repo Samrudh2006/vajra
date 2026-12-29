@@ -31,6 +31,15 @@ def main() -> int:
         record = json.load(open(path, encoding="utf-8"))
         rows = record.get("results") or {}
         block = record.get("summary")
+        # A latency measurement has no probe rows to recount, so a summary block here
+        # would be a block of zeroes dressed as a count. It says so with its own "kind",
+        # and it has to have no rows at all: a probe run that claimed to be a latency
+        # measurement would be skipping the check it most needs.
+        if record.get("kind") == "latency":
+            if record.get("results"):
+                failures.append("%s says it is a latency measurement and holds probe rows, "
+                                "so it is a run file skipping its own summary" % name)
+            continue
         if not block:
             failures.append("%s has no summary block, so anything citing it is the witness "
                             "of its own figure" % name)

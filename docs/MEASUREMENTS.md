@@ -68,6 +68,24 @@ oracle is treated as invalid. None fired in any run above.
 | smuggling | 5/5 |
 | staged | 3/3 |
 
+### What the proxy adds to a request
+
+The 0.078 ms above is the decision function alone. A request through `vajra egress serve`
+also pays for an accept, a header parse, a log append and a forwarded connection, and the
+claim on the landing page - that the layer "can sit in front of an app without slowing it" -
+is a claim about the server. `bench/egress_proxy_bench.py` measures that: the same request to
+the same upstream, alternating direct and through the proxy, 300 of each on this machine.
+
+| measurement | value |
+| --- | --- |
+| direct to the upstream | p50 0.177 ms |
+| through the proxy | p50 0.534 ms |
+| added by the proxy | p50 0.351 ms, p95 0.452 ms, max 1.128 ms |
+
+Loopback, one process, no TLS: this is the proxy's own cost, which is the floor it adds. Over
+a network the added milliseconds sit inside a round trip that is already tens of them, so the
+honest reading is that the layer is not what makes a request slow - not that it is free.
+
 The two counts are deterministic - the same corpus against the same rules gives the same
 51/51 and 0/41 every run - and the latency is not: it moves by tens of microseconds between
 runs on an unchanged machine, so the max is recorded with a second run beside it rather than

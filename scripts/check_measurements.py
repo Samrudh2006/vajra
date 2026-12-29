@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "MEASUREMENTS.md")
 EGRESS = os.path.join(ROOT, "bench", "results", "egress.json")
 SUMMARY = os.path.join(ROOT, "bench", "results", "summary.json")
+PROXY = os.path.join(ROOT, "bench", "results", "proxy_overhead.json")
 
 # Rows whose value is a single committed number, by the label the document uses.
 # The label is the key: a row renamed in the document fails rather than passing
@@ -173,6 +174,29 @@ def check(doc_path: str) -> list[str]:
                 failures.append("the document has no %s %s row, which the run holds"
                                 % (name, klass))
 
+    # The proxy's own cost, measured by bench/egress_proxy_bench.py. The landing page says
+    # the layer "can sit in front of an app without slowing it", which is a claim about the
+    # server, so the server's number is checked against the run that produced it.
+    with open(PROXY, encoding="utf-8") as fh:
+        proxy = json.load(fh)
+    rows = table_rows(text, "measurement")
+    if not rows:
+        failures.append("the proxy-overhead table is gone from the document")
+    stated = {}
+    for cells in rows:
+        if len(cells) >= 2:
+            stated[cells[0]] = cells[1]
+    for label, expected in (
+            ("direct to the upstream", "p50 %g ms" % proxy["direct_ms_p50"]),
+            ("through the proxy", "p50 %g ms" % proxy["through_proxy_ms_p50"]),
+            ("added by the proxy", "p50 %g ms, p95 %g ms, max %g ms"
+             % (proxy["added_ms_p50"], proxy["added_ms_p95"], proxy["added_ms_max"]))):
+        if label not in stated:
+            failures.append("the document no longer states %r" % label)
+        elif not stated[label].startswith(expected):
+            failures.append("the document says %s = %r, the run gives %r"
+                            % (label, stated[label], expected))
+
     # The sentence that counts the corpus: "38 attempts and 41 legitimate calls".
     found = re.search(r"(\d+) attempts and (\d+) legitimate calls", text)
     if not found:
@@ -200,8 +224,8 @@ def main() -> int:
         print("\n%d figure(s) in %s disagree with the committed run"
               % (len(failures), os.path.relpath(args.doc, ROOT)))
         return 1
-    print("ok   docs/MEASUREMENTS.md: every figure matches bench/results/egress.json and "
-          "summary.json")
+    print("ok   docs/MEASUREMENTS.md: every figure matches bench/results/egress.json, "
+          "summary.json and proxy_overhead.json")
     return 0
 
 
