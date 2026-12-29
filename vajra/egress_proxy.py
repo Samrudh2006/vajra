@@ -51,6 +51,29 @@ _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
         "proxy-connection")
 
 
+# One append at a time. Windows refuses the second of two opens of the same file made
+# at the same moment, and the handler below catches that OSError, tells an stderr nobody
+# may be reading, and answers the request anyway - so two requests arriving together
+# could leave one of them out of the record. CI found it: "the log holds 3 line(s) for
+# 4 requests" on a commit that touched no proxy code. The log is the record of what this
+# firewall blocked, so it is the last thing that may go missing.
+_LOG_LOCK = threading.Lock()
+
+
+def append_log(log_path, entry):
+    """Write one whole line, with the appends serialised and one retry on a failed open."""
+    line = json.dumps(entry) + "\n"
+    with _LOG_LOCK:
+        try:
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(line)
+        except OSError:
+            # A sharing violation is momentary: the other writer is closing. One retry
+            # covers it, and a second failure is raised for the caller to report.
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(line)
+
+
 def make_handler(policy, log_path, policy_path=None):
     def _policy_stamp(path):
         if not path:
@@ -115,8 +138,7 @@ def make_handler(policy, log_path, policy_path=None):
             if note:
                 entry["note"] = note
             try:
-                with open(log_path, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(entry) + "\n")
+                append_log(log_path, entry)
             except OSError as exc:
                 # a request that cannot be logged still gets its decision, but the operator
                 # is told on every one: a firewall silently running without its record is
@@ -142,8 +164,7 @@ def make_handler(policy, log_path, policy_path=None):
             entry = {"method": method, "url": redact(url, policy), "action": "error",
                      "rule": "upstream_error", "reason": reason}
             try:
-                with open(log_path, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(entry) + "\n")
+                append_log(log_path, entry)
             except OSError as exc:
                 print("WARNING: could not write the egress log at %s: %s"
                       % (log_path, exc.strerror or exc), file=sys.stderr, flush=True)
