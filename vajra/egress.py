@@ -16,6 +16,7 @@ than papered over.
 
 import base64
 import binascii
+import difflib
 import json
 import os
 import re
@@ -64,6 +65,46 @@ class PolicyError(ValueError):
     """A policy file that is JSON but does not hold what the rules read."""
 
 
+# Every field the rules read. A key outside this set used to be ignored without a word:
+# a policy written as {"allow_hosts": ["api.github.com"]} - the natural guess - carried no
+# allowlist at all, so block_unknown_hosts had nothing to block against and the proxy, with
+# a policy that looked configured, allowed every host on the internet. Checked in
+# Policy.__init__ so the CLI, the server and the page all refuse the same file the same way.
+POLICY_FIELDS = frozenset({
+    "allow",
+    "block_unknown_hosts",
+    "max_url_length",
+    "entropy_threshold",
+    "entropy_min_length",
+    "block_ip_literals",
+    "block_metadata",
+    "allowed_ports",
+    "secrets",
+    "secrets_file",
+    "secret_min_length",
+})
+
+
+def _unknown_fields_sentence(unknown):
+    """Say which field is not one, and what the nearest real one is."""
+    known = sorted(POLICY_FIELDS)
+    parts = []
+    for name in unknown:
+        # A field the unknown name starts with is the better guess: "allow_hosts" is
+        # "allow" plus a word, and edit distance alone prefers "allowed_ports".
+        prefix = [k for k in known if name.startswith(k)]
+        close = [max(prefix, key=len)] if prefix else difflib.get_close_matches(
+            name, known, n=1, cutoff=0.5)
+        if close:
+            parts.append("%r (did you mean %r?)" % (name, close[0]))
+        else:
+            parts.append("%r" % name)
+    return ("this policy has no field named %s; the fields it can carry are %s - an unknown "
+            "field is not ignored, because a policy whose allowlist was spelled "
+            "differently allowed every host"
+            % (" or ".join(parts), ", ".join(known)))
+
+
 def _list_of(kind, name, value):
     """One policy field, checked with a sentence: a policy is edited by hand."""
     if not isinstance(value, list) or any(not isinstance(v, kind) for v in value):
@@ -78,6 +119,11 @@ class Policy:
         if not isinstance(data, dict):
             raise PolicyError("this policy holds %s, not an object of policy fields"
                               % type(data).__name__)
+        # Keys starting with "_" are comments: the shipped example carries "_note".
+        unknown = sorted(str(k) for k in data
+                         if k not in POLICY_FIELDS and not str(k).startswith("_"))
+        if unknown:
+            raise PolicyError(_unknown_fields_sentence(unknown))
         # "secrets": 5 used to reach the rules as "'int' object is not iterable", and
         # "allowed_ports": "80" as "'in <string>' requires string as left operand, not int"
         self.allow = [d.lower().lstrip(".") for d in _list_of(str, "allow",

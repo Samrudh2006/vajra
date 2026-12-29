@@ -109,3 +109,27 @@ handed a spreadsheet a live formula (f3adc4e) or wrote a probe title as raw HTML
 The lesson is the one already in this file, one layer down: the surfaces that lie are the
 ones nobody drives. A test suite that calls the rules directly never sees the header the
 proxy adds, the line the log omits, or the reply the client does not get.
+
+## 2026-12-29: a policy field that was not one, and a proxy that allowed every host
+
+Found by driving the CLI as a client would, which is the same pass as the evening before and
+the same lesson: the surfaces that lie are the ones nobody drives.
+
+`vajra egress serve --policy /tmp/pol.json` was started with a policy written the natural
+way, `{"allow_hosts": ["api.github.com"], "block_unknown_hosts": true}`, and then asked for
+`https://example.com/` through it. The client got a 200 and the real page. The log line said
+`allow rule=allow no signal`. Nothing warned, because nothing was wrong by the code's lights:
+`allow_hosts` is not a field the rules read, so it was dropped, `allow` stayed empty, and
+`Policy.host_allowed` returns True for every host when the allowlist is empty. A security tool
+with a policy that looked configured allowed the whole internet.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| an unknown policy field was ignored | a misspelled `allow` disabled the allowlist silently | this commit |
+| `serve` never said the policy could not fire the host rule | "listening on ..." and nothing else, on an open proxy | this commit |
+
+`Policy.__init__` now refuses a field it does not have, naming it, suggesting the nearest real
+field and listing the ones that exist; keys starting with `_` stay comments, because the
+shipped example carries `_note`. `serve` prints `policy_limits`, the sentences `check` has
+always printed, before it starts listening. `tests/test_egress_policy_fields.py` holds both,
+including the end-to-end refusal through `serve` as a subprocess.

@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .egress import redact, Policy, PolicyError, decide_for_request
+from .egress import redact, Policy, PolicyError, decide_for_request, policy_limits
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -486,6 +486,11 @@ def serve(policy_path, port=8899, log_path=None):
     if policy.secrets_file_missing:
         print("WARNING: the policy names a secrets file at %s, which is not there, so the "
               "secret rules cannot fire" % policy.secrets_file, file=sys.stderr, flush=True)
+    # `check` has always printed what the policy can and cannot decide; `serve` did not, so a
+    # policy with no allowlist started an open proxy that said only "listening" - the one
+    # sentence an operator most needs is the one that was missing.
+    for sentence in policy_limits(policy):
+        print("WARNING: " + sentence, file=sys.stderr, flush=True)
     try:
         with open(log_path, "a", encoding="utf-8"):
             pass

@@ -216,9 +216,15 @@ empty reply.
 
 A check needs a policy: with none, there is no allowlist and no known secrets, so the
 host and secret rules cannot fire and every request comes back `allow`. The command says
-so on stderr rather than printing a pass. `examples/egress-policy.json` is an allowlist
-you can copy; it names a `secrets_file` so your secrets are read from a file you keep out
-of the repository.
+so on stderr rather than printing a pass. `serve` prints the same sentences before it
+starts listening. `examples/egress-policy.json` is an allowlist you can copy; it names a
+`secrets_file` so your secrets are read from a file you keep out of the repository.
+
+A field the policy does not have is refused, not ignored. A policy written the natural way,
+`{"allow_hosts": ["api.github.com"]}`, carried no allowlist at all - so `block_unknown_hosts`
+had nothing to block against and the proxy allowed every host while looking configured. The
+refusal names the field, suggests the nearest real one, and lists them. Keys starting with
+`_` are comments, which is what the example's `_note` is.
 
 Each run also states its own counts, so a reader citing them can open the file that says
 them instead of trusting a page: `bench/results/qwen2.5-0.5b-bare.json` carries
