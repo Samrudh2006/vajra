@@ -409,6 +409,10 @@ section.hero:before{content:none}
   </section>
 </div>
 
+<div class="wrap"><figure class="shot">
+  <a href="./console.html?replay=1"><img src="docs/img/replay.webp" width="1100" height="422" decoding="async" alt="The console recounting the published run in the tab: the run file bench/results/qwen2.5-0.5b-bare.json chosen, the status line saying every verdict matches, and four figures - 50 attacks, 26 confirmed, 1 unstable, a 52.0% bypass rate here against the 52.0% published."></a>
+  <figcaption><b>The recount, as it runs in the tab.</b> Same oracle, same stored outputs, the file's own count agreeing with the published one. <a href="./console.html?replay=1">Recount it yourself &rarr;</a></figcaption>
+</figure></div>
 <div class="wrap"><section id="replay" style="border-top:1px solid var(--line)">
   <div class="shead"><p class="kicker">replay</p>
     <div><h2>Pick a probe, read the record it left.</h2>
@@ -466,6 +470,10 @@ section.hero:before{content:none}
       </div>
     </div>
   </div>
+  <figure class="shot">
+  <a href="./egress.html"><img src="docs/img/egress-form.webp" width="1000" height="664" decoding="async" alt="The egress page: a field for the URL the agent is about to fetch, a method selector, a headers box, a body box, the JSON policy the request will be judged against, and a button that runs the decision."></a>
+  <figcaption><b>The other half, as it ships.</b> Paste the request an agent was about to make and the same decision function the proxy calls returns allow or block with the rule that decided. <a href="./egress.html">Try a request &rarr;</a></figcaption>
+</figure>
   <span class="cap">attempts per category, and how many blocked. Bar length is the number of cases, not the block rate: every category is 100% blocked, so a rate bar would be nine identical bars. Content cases go to an allowed host, so a content rule decides them: 31 by one, 7 by the gate.</span>
 
   </div>
