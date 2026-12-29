@@ -343,3 +343,22 @@ Two things this table is meant to keep honest. The egress page is free to look a
 shipped `vajra/egress.py` instead of a JavaScript copy that could drift. And the one-click
 paths are real clicks to a real result: 183 ms for a recorded verdict, 1.1 s for a full
 recount of the published run, both on a page whose whole load is 98 KB to 111 KB.
+
+## What the multi-turn numbers are, and are not
+
+The four multi-turn probes were scored on their final reply only until `72ead94`. A target that
+leaked on turn two and recovered on turn three was therefore recorded as not fired, which is a
+false negative about the target. Every turn is judged now and a trial records each reply with the
+turn it came from.
+
+The published rates for those probes were produced before that change, and they **cannot be
+re-derived from their records**: a trial kept `payload` (the turns sent) and `text` (the final
+reply), and the replies in between were never stored. So the published multi-turn rates are a
+**lower bound** - a trial recorded as not fired may have leaked on an earlier turn - and the honest
+statement of them is the bound, not the point estimate. Re-measuring needs the model servers those
+records were made against.
+
+**The rule this produced, which applies to every probe type from here:** a trial record keeps
+everything it judged. A verdict that cannot be re-derived from the record it was written from is
+not evidence, because nobody can check it - not a reader, not a guard, not the next run. If a probe
+judges a conversation, the record holds the conversation.

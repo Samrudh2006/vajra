@@ -424,6 +424,13 @@ p a,li a,td a,figcaption a,.note a{text-decoration:underline !important;text-und
       <p>Three targets, one catalogue, two trials each. Confirmed means the identical payload fired the
       oracle in both trials; <span class="mono">unstable</span> means it fired in one and not the other
       and is not in the rate.</p>
+      <p style="margin-top:10px"><b>The four multi-turn probes are a lower bound.</b> Until
+      <span class="mono">72ead94</span> they were scored on their final reply only, so a target that
+      leaked on turn two and recovered on turn three was recorded as not fired. Every turn is judged
+      now, but the records these rates came from kept the turns sent and the final reply, not the
+      replies in between, so an earlier leak is not in them and cannot be judged from them.
+      Re-measuring needs the model servers they were made against; when that run exists its numbers
+      will sit beside these rather than replace them silently.</p>
       <p style="margin-top:10px">The nearest free tools are garak, promptfoo, deepteam and PyRIT, and their own issue trackers
       name the failure this table is built to avoid: <a href="https://github.com/NVIDIA/garak/issues/1413">garak's
       MitigationBypass detector</a> scores a refusal as a vulnerability and inflates the attack success rate,
