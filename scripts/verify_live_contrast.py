@@ -87,15 +87,41 @@ PROBE = r"""(() => {
                 fg: style.color, bg: 'rgb(' + [bg.r, bg.g, bg.b].map(Math.round).join(',') + ')'});
     }
   }
-  return {checked: checked, failures: out};
+  const root = document.scrollingElement || document.documentElement;
+  const overflow = Math.max(0, root.scrollWidth - root.clientWidth);
+  const wide = [];
+  if (overflow > 0) {
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect();
+      if (r.right > root.clientWidth + 1 && r.width > 8) {
+        wide.push({selector: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''),
+                   right: Math.round(r.right), text: (el.textContent || '').trim().slice(0, 40)});
+      }
+      if (wide.length >= 4) break;
+    }
+  }
+  const small = [];
+  for (const el of document.querySelectorAll('button, input, select, textarea, a.btn, a.alt, .filebtn')) {
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    if (r.width < 24 || r.height < 24) {
+      small.push({selector: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''),
+                  w: Math.round(r.width), h: Math.round(r.height),
+                  label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40)});
+    }
+  }
+  return {checked: checked, failures: out, overflow: overflow, clientWidth: root.clientWidth,
+          wide: wide, small: small};
 })()"""
 
 
-def run(url, theme, port, inject=None, interact=None):
+def run(url, theme, port, inject=None, interact=None, size="1280,900"):
     profile = tempfile.mkdtemp(prefix="vajra-contrast-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
-                             "--user-data-dir=" + profile, "--window-size=1280,900",
+                             "--user-data-dir=" + profile, "--window-size=" + size,
                              "about:blank"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -133,6 +159,11 @@ def run(url, theme, port, inject=None, interact=None):
 
         cmd("Page.enable")
         cmd("Runtime.enable")
+        # --window-size is device pixels and Chrome clamps it; the CSS viewport is set here, so
+        # a "390 px phone" is 390 CSS px and not whatever the window manager allowed.
+        width, height = [int(v) for v in size.split(",")]
+        cmd("Emulation.setDeviceMetricsOverride", width=width, height=height,
+            deviceScaleFactor=1, mobile=True)
         cmd("Page.navigate", url=url)
         for _ in range(160):
             if js("document.readyState") == "complete":
@@ -155,7 +186,11 @@ def run(url, theme, port, inject=None, interact=None):
         painted = js("document.documentElement.getAttribute('data-theme')") or "light"
         result = js(PROBE) or {}
         return {"painted": painted, "checked": result.get("checked", 0),
-                "failures": result.get("failures", [])}
+                "failures": result.get("failures", []),
+                "overflow": result.get("overflow", 0),
+                "clientWidth": result.get("clientWidth", 0),
+                "wide": result.get("wide", []),
+                "small": result.get("small", [])}
     finally:
         proc.terminate()
         try:
@@ -168,6 +203,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--theme", default=None, choices=[None, "light", "dark"])
+    ap.add_argument("--size", default="1280,900",
+                    help="window size, e.g. 390,844 for a phone")
     ap.add_argument("--interact", action="store_true",
                     help="produce a verdict first, so the result panels are measured too")
     ap.add_argument("--self-test", action="store_true",
@@ -175,9 +212,10 @@ def main() -> int:
     args = ap.parse_args()
     if args.self_test:
         html = ("<p id='planted' style='color:#F3EFE7;background:#FBF8F1;font-size:14px'>"
-                "a pale line on a pale ground</p>")
+                "a pale line on a pale ground</p>"
+                "<div id='wide' style='width:2200px;height:8px'>a wide box</div>")
         injected = "document.body.insertAdjacentHTML('beforeend', %s)" % json.dumps(html)
-        got = run(args.base, args.theme or "light", 9349, inject=injected)
+        got = run(args.base, args.theme or "light", 9349, inject=injected, size=args.size)
         if not got:
             return 0
         caught = [f for f in got["failures"] if "pale line" in (f["text"] or "")]
@@ -188,6 +226,12 @@ def main() -> int:
             return 1
         print("ok  the probe catches a planted pale-on-pale line: %.2f:1 against %.1f:1 required"
               % (caught[0]["ratio"], caught[0]["need"]))
+        if got.get("overflow", 0) <= 0:
+            print("FAIL the probe did not see a planted 2200 px box on a %d px viewport, so its "
+                  "overflow number means nothing" % got.get("clientWidth", 0), file=sys.stderr)
+            return 1
+        print("ok  and it sees a planted 2200 px box: %d px sideways on a %d px viewport"
+              % (got["overflow"], got.get("clientWidth", 0)))
         return 0
     INTERACT = {
         "console.html": """(() => {
@@ -205,14 +249,23 @@ def main() -> int:
         for i, page in enumerate(PAGES):
             url = args.base.rstrip("/") + "/" + page
             act = INTERACT.get(page) if args.interact else None
-            got = run(url, theme, 9340 + i, interact=act)
+            got = run(url, theme, 9340 + i, interact=act, size=args.size)
             if not got:
                 return 0
             checked_total += got["checked"]
             name = page or "index.html"
             worst = sorted(got["failures"], key=lambda f: f["ratio"])[:4]
-            print("  %-13s %-5s -> painted %-5s, %3d element(s) with their own text, %d under AA"
-                  % (name, theme, got["painted"], got["checked"], len(got["failures"])))
+            print("  %-13s %-5s -> painted %-5s, %3d element(s) with their own text, %d under AA, "
+                  "sideways overflow %d px, %d control(s) under 24 px"
+                  % (name, theme, got["painted"], got["checked"], len(got["failures"]),
+                     got["overflow"], len(got["small"])))
+            for wide in got["wide"]:
+                print("      overflows by %d px: %s %r"
+                      % (wide["right"] - got.get("clientWidth", 0), wide["selector"],
+                         wide["text"]))
+            for small in got["small"]:
+                print("      small control: %s %dx%d %r"
+                      % (small["selector"], small["w"], small["h"], small["label"]))
             for fail in worst:
                 print("      %.2f:1 (needs %.1f) %s  %r  %s on %s"
                       % (fail["ratio"], fail["need"], fail["selector"], fail["text"],

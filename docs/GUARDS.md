@@ -125,3 +125,11 @@ element's background from its ancestors, and measures every element that paints 
 954 of them across the three pages, in both themes, at AA or better on 2026-12-29. It also has a
 `--self-test` that plants a pale-on-pale line and requires the probe to catch it (1.08:1 against
 4.5:1), because a measurement that has never failed is not a measurement.
+
+The same drive measures the two layout facts a phone exposes and a desktop run hides: sideways
+overflow (a page that scrolls left-right at 390 px) and controls under 24 px (WCAG 2.5.8). The
+viewport is set through the browser's own device-metrics override rather than `--window-size`,
+because Chrome clamps a window and the first run of this measured a "390 px phone" at 485 CSS px.
+`--interact` runs the visitor's part first - the console's own check with a planted canary, the
+egress page's decision button - so the verdict panels are in the measurement too; the first run
+with it found the evidence highlight at 1.14:1 in dark.
