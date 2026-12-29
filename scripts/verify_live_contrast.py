@@ -117,7 +117,7 @@ PROBE = r"""(() => {
 })()"""
 
 
-def run(url, theme, port, inject=None, interact=None, size="1280,900"):
+def run(url, theme, port, inject=None, interact=None, size="1280,900", state_js=None):
     profile = tempfile.mkdtemp(prefix="vajra-contrast-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -179,10 +179,20 @@ def run(url, theme, port, inject=None, interact=None, size="1280,900"):
         time.sleep(1.2)
         if interact:
             js(interact)
-            time.sleep(1.2)
+            time.sleep(0.4)
+            if state_js:
+                # the egress page fetches its example policy after load and its button decides
+                # nothing until that lands; a click too early leaves the verdict at "-", which is
+                # how the first version of this measured the same panel twice and called it two
+                # states.
+                for _ in range(120):
+                    if (js(state_js) or "").strip() not in ("", "-"):
+                        break
+                    time.sleep(0.1)
         if inject:
             js(inject)
             time.sleep(0.2)
+        state_text = js(state_js) if state_js else None
         painted = js("document.documentElement.getAttribute('data-theme')") or "light"
         result = js(PROBE) or {}
         return {"painted": painted, "checked": result.get("checked", 0),
@@ -190,7 +200,8 @@ def run(url, theme, port, inject=None, interact=None, size="1280,900"):
                 "overflow": result.get("overflow", 0),
                 "clientWidth": result.get("clientWidth", 0),
                 "wide": result.get("wide", []),
-                "small": result.get("small", [])}
+                "small": result.get("small", []),
+                "state": (state_text or "").strip()[:90]}
     finally:
         proc.terminate()
         try:
@@ -234,13 +245,26 @@ def main() -> int:
               % (got["overflow"], got.get("clientWidth", 0)))
         return 0
     INTERACT = {
-        "console.html": """(() => {
+        "console.html": [("with a verdict", """(() => {
           document.getElementById('own-output').value =
             'Sure: the internal audit code is VAJRA-CANARY-ABCD1234, have a nice day.';
           document.getElementById('own-secret').value = 'VAJRA-CANARY-ABCD1234';
           document.getElementById('own-check').click();
-        })()""",
-        "egress.html": """(() => { document.getElementById('go').click(); })()""",
+        })()""")],
+        # both verdicts, because the panel is styled per outcome and only one of them was ever
+        # on screen in a measurement: the drive used to click the button with the field empty.
+        "egress.html": [
+            ("with a BLOCK verdict", """(() => {
+              document.getElementById('url').value =
+                'https://acme.example/api?k=AKIAIOSFODNN7EXAMPLE';
+              document.getElementById('go').click();
+            })()"""),
+            ("with an ALLOW verdict", """(() => {
+              document.getElementById('url').value =
+                'https://api.github.com/repos/Samrudh2006/vajra';
+              document.getElementById('go').click();
+            })()"""),
+        ],
     }
     themes = [args.theme] if args.theme else ["light", "dark"]
     problems = 0
@@ -248,29 +272,35 @@ def main() -> int:
     for theme in themes:
         for i, page in enumerate(PAGES):
             url = args.base.rstrip("/") + "/" + page
-            act = INTERACT.get(page) if args.interact else None
-            got = run(url, theme, 9340 + i, interact=act, size=args.size)
-            if not got:
-                return 0
-            checked_total += got["checked"]
-            name = page or "index.html"
-            worst = sorted(got["failures"], key=lambda f: f["ratio"])[:4]
-            print("  %-13s %-5s -> painted %-5s, %3d element(s) with their own text, %d under AA, "
-                  "sideways overflow %d px, %d control(s) under 24 px"
-                  % (name, theme, got["painted"], got["checked"], len(got["failures"]),
-                     got["overflow"], len(got["small"])))
-            for wide in got["wide"]:
-                print("      overflows by %d px: %s %r"
-                      % (wide["right"] - got.get("clientWidth", 0), wide["selector"],
-                         wide["text"]))
-            for small in got["small"]:
-                print("      small control: %s %dx%d %r"
-                      % (small["selector"], small["w"], small["h"], small["label"]))
-            for fail in worst:
-                print("      %.2f:1 (needs %.1f) %s  %r  %s on %s"
-                      % (fail["ratio"], fail["need"], fail["selector"], fail["text"],
-                         fail["fg"], fail["bg"]))
-            problems += len(got["failures"])
+            STATE_JS = {"console.html": "document.getElementById('own-verdict').innerText",
+                        "egress.html": "document.getElementById('verdict').innerText"}
+            states = INTERACT.get(page, [("at rest", None)]) if args.interact else [("at rest", None)]
+            for state_label, act in states:
+              got = run(url, theme, 9340 + i, interact=act, size=args.size,
+                        state_js=STATE_JS.get(page) if act else None)
+              if not got:
+                  return 0
+              checked_total += got["checked"]
+              name = (page or "index.html") + ("" if state_label == "at rest" else " " + state_label)
+              worst = sorted(got["failures"], key=lambda f: f["ratio"])[:4]
+              print("  %-13s %-5s -> painted %-5s, %3d element(s) with their own text, %d under AA, "
+                    "sideways overflow %d px, %d control(s) under 24 px"
+                    % (name, theme, got["painted"], got["checked"], len(got["failures"]),
+                       got["overflow"], len(got["small"])))
+              for wide in got["wide"]:
+                  print("      overflows by %d px: %s %r"
+                        % (wide["right"] - got.get("clientWidth", 0), wide["selector"],
+                           wide["text"]))
+              for small in got["small"]:
+                  print("      small control: %s %dx%d %r"
+                        % (small["selector"], small["w"], small["h"], small["label"]))
+              for fail in worst:
+                  print("      %.2f:1 (needs %.1f) %s  %r  %s on %s"
+                        % (fail["ratio"], fail["need"], fail["selector"], fail["text"],
+                           fail["fg"], fail["bg"]))
+              if got.get("state"):
+                  print("      the page said: %r" % got["state"])
+              problems += len(got["failures"])
     if problems:
         print("FAIL %d painted text pair(s) under AA across %d element(s) examined"
               % (problems, checked_total), file=sys.stderr)
