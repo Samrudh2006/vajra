@@ -109,3 +109,35 @@ class ShapeRedactionTests(unittest.TestCase):
         for url in ("https://x/?q=hello&page=2", "https://x/?k=short",
                     "https://x/?name=venkatasatyasamrudhdwivedula"):
             self.assertEqual(egress.redact(url, policy), url)
+
+
+class BindTests(unittest.TestCase):
+    def test_the_server_binds_without_a_reverse_lookup(self):
+        """http.server resolves the bind address, which is a DNS round trip before it speaks.
+
+        The proxy only ever binds a loopback address, and nothing in this handler reads
+        server_name, so that lookup bought nothing and could cost seconds on a machine whose
+        resolver is slow or unreachable - before the one line that tells a caller where to
+        connect.
+        """
+        import socket
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        policy = egress.Policy({"allow": ["127.0.0.1"]})
+        handler = make_handler(policy, os.path.join(tmp.name, "egress.log"))
+
+        def refuse(*args):
+            raise AssertionError("the server resolved its own bind address")
+
+        real = socket.getfqdn
+        socket.getfqdn = refuse
+        try:
+            server = ThreadedServer(("127.0.0.1", 0), handler)
+        finally:
+            socket.getfqdn = real
+        try:
+            self.assertEqual(server.server_name, "127.0.0.1")
+            self.assertEqual(server.server_port, server.server_address[1])
+        finally:
+            server.server_close()

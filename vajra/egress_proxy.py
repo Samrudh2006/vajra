@@ -598,6 +598,20 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def server_bind(self):
+        """Bind the socket without the reverse DNS lookup http.server does here.
+
+        HTTPServer.server_bind calls socket.getfqdn(host) before the server can announce its
+        address, which is a resolver round trip on a socket that is always a loopback address in
+        this tool. On a machine whose resolver is slow or unreachable that is time spent before
+        the proxy says where it is listening, for a name nothing here reads: this handler never
+        uses server_name, and CGI is not part of this server.
+        """
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = host
+        self.server_port = port
+
 
 def serve(policy_path, port=8899, log_path=None, intercept=None):
     try:
