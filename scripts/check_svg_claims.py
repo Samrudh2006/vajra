@@ -218,8 +218,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", default=".", help="one repository to check")
     ap.add_argument("--repos-dir", default="", help="check every clone under this directory")
-    ap.add_argument("--strict-unowned", action="store_true",
-                    help="also fail on a number no figure owns")
+    # vajra's copy turns this on: every number the header draws has an owner here, so an
+    # unowned one is a defect rather than a lane that has not written its claims yet. The
+    # shared original defaults it off for repositories in that state.
+    ap.add_argument("--strict-unowned", action=argparse.BooleanOptionalAction, default=True,
+                    help="also fail on a number no figure owns (default here: on)")
     args = ap.parse_args(argv)
 
     repos = []
@@ -235,8 +238,11 @@ def main(argv: list[str] | None = None) -> int:
     for repo in repos:
         name = os.path.basename(repo.rstrip("/"))
         if not figures_of(repo):
-            print("skip  %s: no results/figures.json at origin/main, so nothing can own a drawn "
-                  "number" % name)
+            # A skip that returns 0 is the "0 checks, ok" failure this suite exists to avoid:
+            # with no figures at origin/main nothing can be compared, so this cannot pass.
+            print("FAIL  %s: no results/figures.json at origin/main, so nothing can own a drawn "
+                  "number and this check compared nothing" % name)
+            failures += 1
             continue
         problems, svg_count, has_claims, examined = check(repo, args.strict_unowned)
         stale = [p for p in problems if p.startswith("STALE")]

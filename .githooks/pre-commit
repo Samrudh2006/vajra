@@ -4,3 +4,8 @@
 # The rule is his: author and committer are Venkata Satya Samrudh Dwivedula
 # <samrudhdwivedula12@gmail.com>, with no agent, bot or tool name in either field.
 exec python3 "$(git rev-parse --show-toplevel)/scripts/check_commit_identity.py" --staged-identity
+
+# And a commit that intends to change a file git did not stage: after a sandbox restore a
+# file can keep an older mtime, git's stat cache calls it unchanged, `git add` skips it and
+# the commit ships without the edit. The blob hash is the evidence, not git status.
+python3 "$(git rev-parse --show-toplevel)/scripts/check_staged.py" --intends-all || exit 1
