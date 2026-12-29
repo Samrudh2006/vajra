@@ -43,7 +43,13 @@ def summarise(text):
         if not host:
             # the log records the redacted URL, not a host field, for HTTP requests
             url = entry.get("url") or ""
-            host = url.split("://", 1)[1].split("/", 1)[0] if "://" in url else ""
+            if "://" in url:
+                host = url.split("://", 1)[1].split("/", 1)[0]
+            else:
+                # A CONNECT line carries "host:port" and no scheme. Read against real
+                # output, this case was dropping every tunnel out of the host counts,
+                # because the scheme test found no "://" and left the host empty.
+                host = url.split("/", 1)[0]
         # A CONNECT line names host:port, so the same host would be counted twice - once
         # as api.github.com and once as api.github.com:443 - and "refused most" would
         # split the answer between them.
