@@ -134,6 +134,26 @@ no token or no network, so a check that could not run never reads as a pass. See
 `--sha bce51d5` printed `FAIL the ci run for bce51d5 finished failure` and exited 1, and a made-up
 sha printed `FAIL no ci run for deadbee yet`.
 
+### A "known failure" is not a category
+
+`check_font_coverage.py` was red on every run here for hours, and the reason was true: fontTools
+needs brotli, which this machine did not have. So the line was classified as the known brotli
+failure and stopped being read. It was failing for two reasons at once, and the second was real -
+the landing page showed a character its fonts do not carry, which shipped behind a story that had
+been true the first time it was told.
+
+`scripts/check_known_failures.py` makes the classification a claim that is re-established every
+run. `scripts/known_failures.json` is empty, which is the healthy state; an entry names the script,
+the exit code and the exact last line, and each run requires all three to still hold. Seen to
+refuse, all three branches:
+
+- `FAIL scripts/check_font_coverage.py is declared known-failing and it passes now - delete the entry`
+- `FAIL scripts/_demo_failing.py exits 1, and the entry declares 2 - a different kind of failure`
+- `FAIL scripts/_demo_failing.py says 'demo: this guard always fails with these words', and the entry declares 'demo: the old wording' - a new failure wearing the old one's name`
+
+The rule: when a failure is called environmental or known, name the guard, quote its message, and
+re-establish both on every run. A message that differs by a line is a new failure.
+
 A guard that cannot read what it checks exits 3 and says `unverified`. `check_font_coverage.py`
 is the one that does this here: fontTools imports without brotli and only fails when it opens a
 woff2, so on a machine without brotli the guard used to die with an ImportError that every run
