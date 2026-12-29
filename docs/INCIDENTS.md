@@ -193,3 +193,27 @@ NUL, since that is what a truncating origin sees. The reason line names the path
 stay allowed, and the bench is unchanged at 51/51 and 0/41 because the corpus carries no
 encoded-path case yet.
 
+## 2026-12-29: a body length the proxy could not read, and one it read twice
+
+Sent at a running proxy by hand, with a real upstream behind it:
+
+| request | before | after |
+| --- | --- | --- |
+| `Content-Length: 5, 5` | 502, logged `upstream_error: ValueError: invalid literal for int()` | 403, rule `smuggling`, "not a single number" |
+| `Content-Length: -5` | 502, logged `upstream_error: ValueError: read length must be non-negative` | 403, rule `smuggling`, "not a single number" |
+| `Content-Length: 5` and `Content-Length: 6` | 200, decided by whichever header came first | 403, rule `smuggling`, "different values" |
+| `Content-Length: 5` and `Transfer-Encoding: chunked` | 200, framed as chunked and forwarded with a length | 403, rule `smuggling`, "would frame the body differently" |
+| `Content-Length: 5` | 200, forwarded | 200, forwarded |
+
+Two faults in one place. A framing header the proxy could not read became an exception inside
+the handler, so a request that should have been *decided* was answered 502 and written down as
+an upstream error, though the upstream was never asked anything - the log blamed the one party
+that had done nothing wrong. And two lengths that disagree are the classic smuggling pair: this
+proxy read one, the origin would have read the other.
+
+`_framing_length` reads every Content-Length header, refuses a set that disagrees, refuses a
+value that is not a plain number, and refuses a length beside a chunked body, because RFC 7230
+says to treat that as an error rather than pick. Identical duplicate lengths stay allowed, which
+is what the standard permits. `tests/test_egress_framing.py` drives five requests over a socket
+to a real proxy and reads the log back.
+

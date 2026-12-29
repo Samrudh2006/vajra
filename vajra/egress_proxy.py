@@ -51,6 +51,33 @@ _HOP = ("connection", "transfer-encoding", "content-length", "keep-alive",
         "proxy-connection")
 
 
+def _framing_length(values, transfer):
+    """(length, problem): the body length, or why the framing cannot be trusted.
+
+    Sent at a running proxy by hand: `Content-Length: 5, 5` reached int() as a ValueError and
+    the client got a 502 that the log called an upstream error, though the upstream had not been
+    asked anything; `Content-Length: -5` did the same through rfile.read. And two
+    Content-Length headers with different values are the classic smuggling pair - this proxy
+    would read one length and the origin the other - so the request is refused rather than
+    guessed at.
+    """
+    if not values:
+        return 0, None
+    cleaned = [value.strip() for value in values]
+    if len(set(cleaned)) > 1:
+        return None, ("two Content-Length headers with different values (%s): the proxy and "
+                      "the origin would frame the body differently"
+                      % ", ".join(sorted(set(cleaned))))
+    value = cleaned[0]
+    if not value.isdigit():
+        return None, ("Content-Length %r is not a single number, so the body cannot be framed"
+                      % value)
+    if "chunked" in transfer:
+        return None, ("both Transfer-Encoding: chunked and Content-Length are present, so the "
+                      "proxy and the origin would frame the body differently")
+    return int(value), None
+
+
 # One append at a time. Windows refuses the second of two opens of the same file made
 # at the same moment, and the handler below catches that OSError, tells an stderr nobody
 # may be reading, and answers the request anyway - so two requests arriving together
@@ -246,8 +273,15 @@ def make_handler(policy, log_path, policy_path=None):
 
         def _handle_inner(self, method):
             self._reload_policy()
-            length = int(self.headers.get("Content-Length") or 0)
             transfer = (self.headers.get("Transfer-Encoding") or "").lower()
+            length, framing_problem = _framing_length(
+                self.headers.get_all("Content-Length") or [], transfer)
+            if framing_problem:
+                decision = {"action": "block", "rule": "smuggling", "host": "",
+                            "reason": framing_problem}
+                self._record(method, self.path, {}, "", decision)
+                self.close_connection = True
+                return self._deny(decision)
             self.connection.settimeout(BODY_READ_TIMEOUT)
             if "chunked" in transfer:
                 try:
