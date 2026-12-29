@@ -254,6 +254,25 @@ class InterceptTests(unittest.TestCase):
         self.assertIn(b"403", reply.split(b"\r\n")[0], reply[:300])
         self.assertEqual(_Origin.seen, [], "the blocked body still reached the origin")
 
+    def test_a_connect_inside_the_tunnel_is_refused(self):
+        """A nested CONNECT would be relayed unopened, which is the hole interception closes.
+
+        Without this, a client could send CONNECT inside the intercepted tunnel to another
+        allowed host and every request to it would travel unread - the same limit the mode
+        exists to remove, reachable on purpose.
+        """
+        port = self.start_proxy()
+        sock, tls = self.tunnel(port)
+        try:
+            reply = self.ask(tls, b"CONNECT 127.0.0.1:443 HTTP/1.1\r\nHost: 127.0.0.1:443\r\n"
+                                  b"Connection: close\r\n\r\n")
+        finally:
+            tls.close()
+            sock.close()
+        self.assertIn(b"403", reply.split(b"\r\n")[0], reply[:300])
+        self.assertIn(b"nested_connect", reply)
+        self.assertEqual(_Origin.seen, [])
+
     def test_the_log_names_the_url_that_was_decided(self):
         port = self.start_proxy()
         sock, tls = self.tunnel(port)

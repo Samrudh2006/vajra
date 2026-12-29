@@ -518,6 +518,16 @@ def make_handler(policy, log_path, policy_path=None, authority=None):
 
         def do_CONNECT(self):
             self._reload_policy()
+            if getattr(self, "_tunnel_authority", None):
+                # A CONNECT sent inside an intercepted tunnel would open a connection that is
+                # relayed unopened - the exact hole interception exists to close, reachable by
+                # a client that nests one. Refused, and recorded as its own rule so the log
+                # says why rather than reading like a host-level block.
+                decision = {"action": "block", "rule": "nested_connect", "host": "",
+                            "reason": "a CONNECT inside an intercepted tunnel would be relayed "
+                                      "unread, so this proxy refuses to nest one"}
+                self._record("CONNECT", self.path, {}, "", decision)
+                return self._deny(decision)
             host, _, port_text = self.path.partition(":")
             host = (host or "").lower()
             try:
