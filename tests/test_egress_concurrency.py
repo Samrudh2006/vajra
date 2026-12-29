@@ -20,6 +20,7 @@ sys.path.insert(0, ROOT)
 
 from vajra.egress import Policy  # noqa: E402
 from vajra.egress_proxy import ThreadedServer, make_handler  # noqa: E402
+from tests.http_harness import read_response  # noqa: E402
 
 SECRET = "SPLITSECRET-0123456789"
 
@@ -71,16 +72,12 @@ class Concurrency(unittest.TestCase):
                 % (self.up_port, self.up_port, headers))
         sock = socket.create_connection(("127.0.0.1", self.proxy_port), timeout=10)
         sock.sendall(line.encode())
-        data = b""
         try:
-            while True:
-                chunk = sock.recv(4096)
-                if not chunk:
-                    break
-                data += chunk
+            data = read_response(sock)
         except socket.timeout:
-            pass
-        sock.close()
+            data = b""
+        finally:
+            sock.close()
         results[index] = data.split(b"\r\n")[0].decode("latin1")
 
     def test_twelve_at_once_each_decided_on_its_own_contents(self):
