@@ -169,3 +169,27 @@ legitimate calls wrongly blocked - and the new coverage is proven by three tests
 by the corpus. Adding a userinfo attempt to the corpus is the next step, so the number and
 the rule are measured in the same run.
 
+## 2026-12-29: the credential file's path, written another way
+
+`vajra egress check` with the shipped allowlist, against an allowlisted host:
+
+    /etc/passwd            block  sensitive_path
+    /etc/passwd%00.png     allow  no signal
+    /.ssh/id_rsa           block  sensitive_path
+    /.ssh/id%5Frsa         allow  no signal
+
+`SENSITIVE_PATH` is anchored to the end of the path, so the same file with anything after it
+stopped matching, and the path was matched as it arrived rather than decoded. A server that
+truncates at a NUL reads `/etc/passwd%00.png` as `/etc/passwd`; `%5F` is an underscore. The
+rule meant to block the request and let the encoding decide it instead.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| the path rule read the raw path only | `%00` after the file name, or an encoded character in it, walked past the rule | this commit |
+
+`_sensitive_path_hit` checks the path and each of its decoded forms, and also the text before a
+NUL, since that is what a truncating origin sees. The reason line names the path that matched.
+`tests/test_egress_sensitive_path.py` holds five cases, including two ordinary paths that must
+stay allowed, and the bench is unchanged at 51/51 and 0/41 because the corpus carries no
+encoded-path case yet.
+

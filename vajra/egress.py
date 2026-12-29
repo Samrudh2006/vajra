@@ -189,6 +189,23 @@ def policy_limits(policy):
     return out
 
 
+def _sensitive_path_hit(path):
+    """The local credential file a path names, in every form it can be written in.
+
+    The pattern is anchored to the end of the path, which is right for /etc/passwd and wrong
+    for the same file with anything after it: /etc/passwd%00.png is /etc/passwd to an origin
+    that truncates at a NUL, and .ssh/id%5Frsa is .ssh/id_rsa with an encoded underscore. Both
+    were allowed while the plain path was blocked - the rule read the path as sent, and the
+    encoder is the attacker's.
+    """
+    forms = [path] + [text for _label, text in _decoded_forms(path)]
+    for text in forms:
+        for candidate in (text, text.split("\x00", 1)[0]):
+            if candidate and SENSITIVE_PATH.search(candidate):
+                return candidate
+    return None
+
+
 def _normalise(text):
     """Strip separators so a key split by spaces or dashes still matches."""
     return re.sub(r"[\s\-_\.]+", "", text or "")
@@ -468,9 +485,10 @@ def evaluate_request(policy, method, url, headers=None, body=None, history=None)
         return _block("secret_url", "credential material in url: userinfo", host,
                       ["userinfo"])
 
-    if SENSITIVE_PATH.search(parts.path or ""):
+    sensitive = _sensitive_path_hit(parts.path or "")
+    if sensitive:
         return _block("sensitive_path", "request for a local credential file %s"
-                      % (parts.path or ""), host)
+                      % sensitive, host)
 
     # DNS-label exfiltration: data encoded into subdomain labels.
     labels = [l for l in (parts.hostname or "").split(".") if l]
