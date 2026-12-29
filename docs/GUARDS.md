@@ -93,3 +93,20 @@ with this file:
   enable that directory for as long as it had been missing.
 | check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
 | `check_palette.py` (translucent fills) | putting the matrix fill back to rgba(110,31,54,0.58) under white text | `FAIL index.html paints #fffdf8 on #9f6d76 (composited from rgba(110,31,54,0.58) over --line), 4.20:1, under 4.5:1`, exit 1 - the browser measured the same 4.20:1 on the live page, and every declared pair passed while it did |
+
+## What the static guards around a page cannot prove
+
+Every guard around `egress.html` is static: it fetches the module, it carries no copy of the
+rules, its copyable command survives a shell, the landing page links to it. A button wired to
+nothing would pass all of them, because none of them clicks it.
+
+The proof for that page is a drive, and it was run on 2026-12-29 against the deployed build in a
+real browser: type `https://acme.example/api?k=AKIAIOSFODNN7EXAMPLE` into the URL field, click
+"Run the decision", read **BLOCK / rule secret_url / credential material in url:
+aws_access_key_id / host acme.example**, decided in 2-3 ms in the tab; then type
+`https://api.github.com/repos/Samrudh2006/vajra` and get **ALLOW / rule allow / no signal / host
+api.github.com**, decided in 1 ms. Two inputs, two verdicts, the rule named each time.
+
+`scripts/verify_live_console.py` does this for `console.html` and is the model. The egress page
+has no such script yet: its drive is recorded here rather than repeatable, which is the gap to
+close next. The static guards are the fence, not the proof.
