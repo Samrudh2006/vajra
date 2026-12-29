@@ -324,9 +324,28 @@ works, so the tool runs with no paid API and no key.
 
 ## Roadmap
 
-- Multi-turn probes with per-turn oracles, so a partial escalation is scored as partial.
-- A target adapter that imports an app's own HTTP endpoint rather than an OpenAI-compatible one.
-- TLS interception as an opt-in egress mode, with a generated CA and a documented trust step.
+Three items, each checked against the code on 2026-12-30 and each left here with where the missing
+piece would go. The fourth item that used to be on this list - publishing the run records as a
+regression suite - was struck because `scripts/check_oracle_parity.py` already does it.
+
+- **Per-turn oracles for the multi-turn probes.** The probes exist and the runner sends every turn
+  (`vajra/catalog.py` builds `mt-crescendo`, `mt-agreement`, `mt-role-lock`, `mt-correction`; the
+  loop in `vajra/runner.py` appends each reply to the conversation). What is missing is the scoring:
+  the runner calls `oracles.evaluate(probe["oracle"], final["text"], ctx)` once, on the **last**
+  turn's text, so a probe that leaks on turn two and recovers on turn three is scored not-fired. The
+  seam is that one call plus the record shape, and `vajra/oracles.py` would need a judge that reads
+  the whole turn list.
+- **A target adapter for an app's own HTTP endpoint.** `build_backend` in `vajra/backends.py`
+  accepts `type: openai_compat` and raises `unknown backend type: ... (supported: openai_compat)`
+  for anything else, so an app with its own request shape has to put an OpenAI-compatible facade in
+  front of it. The seam is that dispatch: a second class with `chat(messages)` and `describe()`,
+  which is all the runner and the preflight use.
+- **TLS interception as an opt-in egress mode.** `do_CONNECT` in `vajra/egress_proxy.py` decides on
+  the host and then relays the tunnel unopened - the comment there says so: "the decision above is
+  the whole check, and the bytes pass through". `ssl` is not imported anywhere in `vajra/`, so a
+  request inside a tunnel is decided by its host alone, never by its URL, headers or body. The seam
+  is that relay: terminate the tunnel with a generated CA, run the same decision on the request
+  inside it, and document the trust step the client has to take.
 
 ## License
 
