@@ -134,7 +134,9 @@ client a stranger actually has can use it. curl sends its own CONNECT, its own T
 own headers, and it trusts only the CA it is handed with --cacert. The drive requires an allowed URL
 to come back from the origin through the tunnel, a URL over the policy's length limit to be refused,
 a secret in a POST body to be refused with the origin never seeing it, and the request inside the
-tunnel to be named in the log. `--self-test` removes the length limit and requires the long URL to
+tunnel to be named in the log, and - because the proxy offers no ALPN protocol - an h2-capable
+client to fall back to HTTP/1.1 rather than fail, which is what a browser-shaped client does.
+`--self-test` removes the length limit and requires the long URL to
 stop being refused, so the case has been seen to fail; without curl or openssl it exits 3 and says
 `unverified`.
 

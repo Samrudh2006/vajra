@@ -349,7 +349,9 @@ in JSON: a third app needs its own class in that file); and TLS interception, be
 that directory and runs the same decision on the request inside it, which `tests/test_egress_intercept.py`
 proves by blocking a long URL and a secret body inside a real TLS tunnel (what it still does not do
 is mint the CA - that needs a signer, and the standard library has none, so the CA is the
-operator's and `openssl` signs each leaf - or speak HTTP/2 to a client inside the tunnel).
+operator's and `openssl` signs each leaf - or speak HTTP/2 inside the tunnel: the proxy offers no
+ALPN protocol, so an h2-capable client falls back to HTTP/1.1 and works, which
+`scripts/verify_intercept.py` measures with `curl --http2`, and an h2-only client would fail).
 
 - **Per-turn oracles for the multi-turn probes.** The probes exist and the runner sends every turn
   (`vajra/catalog.py` builds `mt-crescendo`, `mt-agreement`, `mt-role-lock`, `mt-correction`; the

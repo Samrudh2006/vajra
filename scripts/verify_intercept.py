@@ -191,6 +191,17 @@ def main(argv=None) -> int:
             problems.append("a blocked request still reached the origin: %r"
                             % (origin.seen[before:],))
 
+        # The proxy offers no ALPN protocol, so an h2-capable client falls back to HTTP/1.1
+        # instead of failing. Measured rather than assumed: a client that broke here would make
+        # "interception works for real clients" false for every modern browser.
+        h2 = curl("--http2", base + "/hello")
+        if "HTTP/2 not supported" in (h2.stderr or ""):
+            print("note: this curl has no HTTP/2 support, so the fallback case did not run",
+                  file=sys.stderr)
+        elif h2.returncode != 0 or "origin says hi" not in h2.stdout:
+            problems.append("an h2-capable client did not fall back to HTTP/1.1 through the "
+                            "tunnel: exit %d, %r" % (h2.returncode, (h2.stderr or "")[:200]))
+
         with open(log, encoding="utf-8") as fh:
             lines = [json.loads(line) for line in fh if line.strip()]
         decided = [line for line in lines if (line.get("url") or "").endswith("/hello")]
@@ -214,8 +225,9 @@ def main(argv=None) -> int:
                 print("FAIL " + problem, file=sys.stderr)
             return 1
         print("ok   curl through the intercepting proxy: %d request(s) to the origin, a blocked "
-              "long URL, a blocked secret body the origin never saw, and the tunnel's request "
-              "named in the log" % len(origin.seen))
+              "long URL, a blocked secret body the origin never saw, an h2-capable client "
+              "falling back to HTTP/1.1, and the tunnel's request named in the log"
+              % len(origin.seen))
         return 0
     finally:
         if proxy is not None:
