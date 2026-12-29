@@ -117,6 +117,15 @@ the fold at a 900 px window. Like `verify_live_console.py` it is not a guard (it
 network and a browser, so it cannot run inside `check_all`), and it reports "unverified" rather
 than failing when the page cannot be reached. The static guards are the fence, not the proof.
 
+`scripts/verify_ci_status.py` is the fourth drive, and it exists because of the worst thing that
+happened tonight: **every commit pushed passed the suite here and CI was red on the Windows legs
+for hours.** A local run cannot see a platform it does not have, so "all guards pass" was true and
+the build was broken. The script asks GitHub for the newest `ci` run on HEAD and refuses a
+failure, a commit with no run, or a run still going - and it exits 3 with `unverified` when it has
+no token or no network, so a check that could not run never reads as a pass. Seen to refuse:
+`--sha bce51d5` printed `FAIL the ci run for bce51d5 finished failure` and exited 1, and a made-up
+sha printed `FAIL no ci run for deadbee yet`.
+
 A guard that cannot read what it checks exits 3 and says `unverified`. `check_font_coverage.py`
 is the one that does this here: fontTools imports without brotli and only fails when it opens a
 woff2, so on a machine without brotli the guard used to die with an ImportError that every run
