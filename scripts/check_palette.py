@@ -60,6 +60,39 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
+def header_pairs(svg):
+    """(text, foreground, background, ratio) for every text node in the drawing.
+
+    The background is the last rectangle drawn before the text that contains its start
+    point, which is how an SVG stacks: later shapes sit on earlier ones. A text node that
+    no rectangle covers is read against the canvas, which is the first rectangle.
+    """
+    rects, pairs = [], []
+    for match in re.finditer(r"<(rect|text)\b([^>]*)>", svg):
+        tag, attrs = match.group(1), match.group(2)
+        fill = re.search(r'fill="(#[0-9a-fA-F]{3,8})"', attrs)
+        if not fill:
+            continue
+        def number(name):
+            found = re.search(r'%s="([-0-9.]+)"' % name, attrs)
+            return float(found.group(1)) if found else 0.0
+        if tag == "rect":
+            rects.append((number("x"), number("y"), number("width"), number("height"),
+                          fill.group(1)))
+            continue
+        x, y = number("x"), number("y")
+        background = None
+        for rx, ry, width, height, colour in reversed(rects):
+            if rx <= x <= rx + width and ry <= y <= ry + height:
+                background = colour
+                break
+        if background is None:
+            continue
+        body = re.sub(r"<[^>]+>", "", svg[match.end():match.end() + 120]).split("<")[0].strip()
+        pairs.append((body[:28], fill.group(1), background, contrast(fill.group(1), background)))
+    return pairs
+
+
 def main() -> int:
     palettes = {}
     for page in PAGES:
@@ -93,13 +126,21 @@ def main() -> int:
     header_path = os.path.join(ROOT, HEADER)
     if os.path.exists(header_path):
         with open(header_path, encoding="utf-8") as fh:
-            drawn = set(re.findall(r"#[0-9a-fA-F]{6}", fh.read()))
+            header = fh.read()
+        drawn = set(re.findall(r"#[0-9a-fA-F]{6}", header))
         declared = {colour.lower() for colour in base.values()}
         for colour in sorted(drawn):
             if colour.lower() not in declared:
                 problems.append("%s draws %s, which no page declares: the header is the "
                                 "first thing a reader sees and it is not on the set's palette"
                                 % (HEADER, colour))
+        # Being on the palette is not the same as being readable. Each text node is read
+        # against the rectangle it is drawn inside, so the pair measured is the pair a
+        # reader sees - the accent numeral on its card, not the accent on some other ground.
+        for drawn_text, fg, bg, ratio in header_pairs(header):
+            if ratio < AA:
+                problems.append("%s draws %r in %s on %s, %.2f:1, under %.1f:1"
+                                % (HEADER, drawn_text, fg, bg, ratio, AA))
 
     if problems:
         for problem in problems:
@@ -108,8 +149,15 @@ def main() -> int:
 
     lowest = min(contrast(base[fg], base[bg]) for fg, bg, _ in PAIRS
                  if fg in base and bg in base)
+    header_note = ""
+    if os.path.exists(os.path.join(ROOT, HEADER)):
+        with open(os.path.join(ROOT, HEADER), encoding="utf-8") as fh:
+            drawn = header_pairs(fh.read())
+        if drawn:
+            header_note = (", and the README header's %d text node(s) at %.2f:1 or better"
+                           % (len(drawn), min(ratio for _, _, _, ratio in drawn)))
     print("ok  one palette across %d pages, every text pair at or above %.1f:1 "
-          "(lowest %.2f:1)" % (len(PAGES), AA, lowest))
+          "(lowest %.2f:1)%s" % (len(PAGES), AA, lowest, header_note))
     return 0
 
 
