@@ -6,6 +6,7 @@
 <title>vajra - run the oracle on your own target's output</title>
 <meta name="description" content="Paste what a model actually said and the secret you planted: this page runs vajra's deterministic oracle on your own bytes and returns a verdict. Or drop your own run JSON and recount its bypass rate.">
 <meta name="theme-color" content="#F2EDE4">
+<script>try{var _t=localStorage.getItem("theme");if(_t==="dark"||_t==="light"){document.documentElement.setAttribute("data-theme",_t)}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.setAttribute("data-theme","dark")}}catch(e){}</script>
 <!-- The faces this page paints with above the fold, fetched before the stylesheet that
      names them. Measured without them: one layout shift of 0.027, div#take pushed down when
      the swap landed after the first paint. -->
@@ -98,13 +99,18 @@ button.alt{background:#fff;color:var(--ink);border-color:var(--line2)}
   #t-confirmed,#t-mismatch{width:100%;table-layout:fixed}
   #t-confirmed th,#t-confirmed td,#t-mismatch th,#t-mismatch td{overflow-wrap:anywhere}
 }
+html[data-theme="dark"]{--paper:#1A1013;--card:#241519;--ink:#F3EFE7;--soft:#DFD5D3;--muted:#A99597;
+  --line:#3A2A2F;--line2:#57434A;--accent:#E2A2B0;--ochre:#D8A6B0;--brick:#E2A2B0;
+  /* the light green carried over unchanged: #3C5A45 measured 2.43:1 on this ground */
+  --green:#7FC79B}
+.navend{display:flex;align-items:center}
+.sys-theme{margin-left:10px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line2);color:var(--ink);cursor:pointer;font:400 14px/1 var(--mono)}
 </style>
 </head>
 <body>
 <div class="topbar"><div class="wrap">
   <a class="brand" href="./index.html"><b>vajra</b></a>
-  <a href="./index.html">back to the page</a>
-</div></div>
+  <span class="navend"><a href="./index.html">back to the page</a><button class="sys-theme" id="sys-theme" type="button" aria-pressed="false" aria-label="Switch to the dark theme" title="Switch to the dark theme">&#9681;</button></span></div></div>
 <main><div class="wrap">
   <p class="kicker">your own target · take a probe, paste the answer, get a verdict</p>
   <h1>Test your own model app, in this tab</h1>
@@ -984,6 +990,34 @@ if (new URLSearchParams(location.search).get("replay") === "1") {
     })();
   })();
 }
+</script>
+<script>
+// The theme button, and the reason it is on this page: the landing page carried a stored
+// choice that stopped at the page boundary, so a visitor who picked dark was handed a light
+// console. Same key, same fallback, same aria-pressed contract as the landing page.
+(function(){
+  var root=document.documentElement,t=document.getElementById("sys-theme");
+  function themeNow(){
+    var set=root.getAttribute("data-theme");
+    if(set==="dark"||set==="light"){return set}
+    return (window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";
+  }
+  function paintTheme(){
+    if(!t){return}
+    var now=themeNow(),label=now==="dark"?"Switch to the light theme":"Switch to the dark theme";
+    t.setAttribute("aria-pressed",now==="dark"?"true":"false");
+    t.setAttribute("aria-label",label);t.title=label;
+  }
+  if(t){
+    paintTheme();
+    t.addEventListener("click",function(){
+      var next=themeNow()==="dark"?"light":"dark";
+      root.setAttribute("data-theme",next);
+      try{localStorage.setItem("theme",next)}catch(e){}
+      paintTheme();
+    });
+  }
+})();
 </script>
 </body>
 </html>

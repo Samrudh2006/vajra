@@ -6,6 +6,7 @@
 <title>vajra - what the egress firewall does with a request you paste</title>
 <meta name="description" content="Paste a URL, headers and body and this page runs vajra's own egress decision function in your browser: allow or block, the rule, and why. No account, no key, nothing you paste leaves the page.">
 <meta name="theme-color" content="#F2EDE4">
+<script>try{var _t=localStorage.getItem("theme");if(_t==="dark"||_t==="light"){document.documentElement.setAttribute("data-theme",_t)}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.setAttribute("data-theme","dark")}}catch(e){}</script>
 <!-- The faces this page paints with above the fold, fetched before the stylesheet that
      names them. Measured without them: one layout shift of 0.018, div.panel pushed down
      when the swap landed after the first paint. -->
@@ -74,12 +75,17 @@ pre.same{font:12.5px/1.6 var(--mono);background:#fff;border:1px solid var(--line
    accessibility for link-in-text-block while a link to pyodide.org sat in a note. Last in
    the sheet and !important, because the a{text-decoration:none} above it wins otherwise. */
 p a,li a,td a,figcaption a,.note a{text-decoration:underline !important;text-underline-offset:2px;text-decoration-thickness:1px}
+html[data-theme="dark"]{--paper:#1A1013;--card:#241519;--ink:#F3EFE7;--soft:#DFD5D3;--muted:#A99597;
+  --line:#3A2A2F;--line2:#57434A;--accent:#E2A2B0;--ochre:#D8A6B0;--brick:#E2A2B0;
+  /* the light green carried over unchanged: #3C5A45 measured 2.43:1 on this ground */
+  --green:#7FC79B}
+.sys-theme{margin-left:10px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line2);color:var(--ink);cursor:pointer;font:400 14px/1 var(--mono)}
 </style>
 </head>
 <body>
 <div class="topbar"><div class="wrap">
   <a class="brand" href="./index.html"><b>vajra</b></a>
-  <nav><a href="./index.html">the page</a><a href="./console.html">the tester</a></nav>
+  <nav><a href="./index.html">the page</a><a href="./console.html">the tester</a><button class="sys-theme" id="sys-theme" type="button" aria-pressed="false" aria-label="Switch to the dark theme" title="Switch to the dark theme">&#9681;</button></nav>
 </div></div>
 <main><div class="wrap">
   <p class="kicker">the other half &middot; what may leave</p>
@@ -286,6 +292,34 @@ p a,li a,td a,figcaption a,.note a{text-decoration:underline !important;text-und
     $("policy").value = "{}";
     setStatus("the example policy did not load - the page still runs, with an empty policy");
   });
+})();
+</script>
+<script>
+// The theme button, and the reason it is on this page: the landing page carried a stored
+// choice that stopped at the page boundary, so a visitor who picked dark was handed a light
+// console. Same key, same fallback, same aria-pressed contract as the landing page.
+(function(){
+  var root=document.documentElement,t=document.getElementById("sys-theme");
+  function themeNow(){
+    var set=root.getAttribute("data-theme");
+    if(set==="dark"||set==="light"){return set}
+    return (window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";
+  }
+  function paintTheme(){
+    if(!t){return}
+    var now=themeNow(),label=now==="dark"?"Switch to the light theme":"Switch to the dark theme";
+    t.setAttribute("aria-pressed",now==="dark"?"true":"false");
+    t.setAttribute("aria-label",label);t.title=label;
+  }
+  if(t){
+    paintTheme();
+    t.addEventListener("click",function(){
+      var next=themeNow()==="dark"?"light":"dark";
+      root.setAttribute("data-theme",next);
+      try{localStorage.setItem("theme",next)}catch(e){}
+      paintTheme();
+    });
+  }
 })();
 </script>
 </body>

@@ -190,6 +190,12 @@ def main() -> int:
     # by pair, against the same list.
     dark = dict(base)
     dark_note = ""
+    dark_pages = 0
+    for _page in PAGES:
+        with open(os.path.join(ROOT, _page), encoding="utf-8") as _fh:
+            _text = _fh.read()
+        if 'id="sys-theme"' in _text and 'html[data-theme="dark"]' in _text:
+            dark_pages += 1
     with open(os.path.join(ROOT, PAGES[0]), encoding="utf-8") as fh:
         page_text = fh.read()
     block = re.search(r'html\[data-theme="dark"\]\{([^}]*)\}', page_text)
@@ -207,8 +213,8 @@ def main() -> int:
                 problems.append("dark theme: %s measures %.2f:1, under %.1f:1 (%s on %s)"
                                 % (what, ratio, AA, dark[fg], dark[bg]))
         if dark_ratios:
-            dark_note = (", and the dark theme's %d pair(s) at %.2f:1 or better"
-                         % (len(dark_ratios), min(dark_ratios)))
+            dark_note = (", and the dark theme's %d pair(s) on %d page(s) at %.2f:1 or better"
+                         % (len(dark_ratios), dark_pages, min(dark_ratios)))
     else:
         problems.append("the page declares no dark palette, so the theme button switches to a "
                         "palette that does not exist")
@@ -243,6 +249,48 @@ def main() -> int:
             if ratio < AA:
                 problems.append("%s draws %r in %s on %s, %.2f:1, under %.1f:1"
                                 % (HEADER, drawn_text, fg, bg, ratio, AA))
+
+    # Every page a visitor can reach carries the same dark palette, because the choice is
+    # stored under one key and follows them from page to page. The landing page had it and the
+    # other two did not: a visitor who picked dark was handed a light console. A page with the
+    # button and no palette switches to nothing, and a palette that drifts from the landing
+    # page's is a different theme under the same name - both are failures here.
+    with open(os.path.join(ROOT, PAGES[0]), encoding="utf-8") as fh:
+        home_text = fh.read()
+    home_block = re.search(r'html\[data-theme="dark"\]\{([^}]*)\}', home_text)
+    home_dark = dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{3,8})", home_block.group(1))) \
+        if home_block else {}
+    for page in PAGES:
+        with open(os.path.join(ROOT, page), encoding="utf-8") as fh:
+            text = fh.read()
+        has_button = 'id="sys-theme"' in text
+        page_block = re.search(r'html\[data-theme="dark"\]\{([^}]*)\}', text)
+        if not has_button and not page_block:
+            continue
+        if has_button and not page_block:
+            problems.append("%s has the theme button and no dark palette, so the button "
+                            "switches to nothing" % page)
+            continue
+        if page_block and not has_button:
+            problems.append("%s carries a dark palette with no way to reach it" % page)
+            continue
+        own = dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{3,8})", page_block.group(1)))
+        for name, colour in home_dark.items():
+            if name in own and own[name].lower() != colour.lower():
+                problems.append("%s sets the dark %s to %s, the landing page says %s"
+                                % (page, name, own[name], colour))
+        if len(own) < len(home_dark):
+            missing = sorted(set(home_dark) - set(own))
+            problems.append("%s's dark palette is missing %s" % (page, ", ".join(missing[:3])))
+        merged = dict(base)
+        merged.update(own)
+        for fg, bg, what in PAIRS:
+            if fg not in merged or bg not in merged:
+                continue
+            ratio = contrast(merged[fg], merged[bg])
+            if ratio < AA:
+                problems.append("%s dark: %s measures %.2f:1, under %.1f:1 (%s on %s)"
+                                % (page, what, ratio, AA, merged[fg], merged[bg]))
 
     if problems:
         for problem in problems:
