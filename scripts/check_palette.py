@@ -60,6 +60,49 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
+FILL_CELL = re.compile(r"background:rgba\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,"
+                       r"\s*([0-9.]+)\s*\);color:(#[0-9a-fA-F]{6}|inherit)")
+
+
+def _hex_rgb(colour):
+    colour = colour.lstrip("#")
+    if len(colour) == 3:
+        colour = "".join(c * 2 for c in colour)
+    return tuple(int(colour[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _over(fill, alpha, ground):
+    """A translucent fill painted on a ground, as the reader sees it."""
+    return tuple(round(alpha * f + (1 - alpha) * g) for f, g in zip(fill, ground))
+
+
+def _rgb_hex(rgb):
+    return "#%02x%02x%02x" % rgb
+
+
+def fill_pairs(text, card):
+    """Every text colour painted on a translucent fill, against that fill composited.
+
+    The declared pairs above cannot see this one: the attack-class matrix painted white on
+    rgba(110,31,54,0.58) over the card, measured 4.20:1, and every declared pair still passed.
+    This reads the inline fills and composites each over the card it sits on.
+    """
+    ground = _hex_rgb(card)
+    seen, pairs = {}, []
+    for fill_r, fill_g, fill_b, alpha, colour in FILL_CELL.findall(text):
+        fill = (round(float(fill_r)), round(float(fill_g)), round(float(fill_b)))
+        painted = _over(fill, float(alpha), ground)
+        if colour == "inherit":
+            continue
+        key = (painted, colour.lower())
+        if key in seen:
+            continue
+        seen[key] = 1
+        pairs.append((colour, _rgb_hex(painted), contrast(colour, _rgb_hex(painted)),
+                      "rgba(%d,%d,%d,%s)" % (fill[0], fill[1], fill[2], alpha)))
+    return pairs
+
+
 def header_pairs(svg):
     """(text, foreground, background, ratio) for every text node in the drawing.
 
@@ -123,6 +166,23 @@ def main() -> int:
             problems.append("%s measures %.2f:1, under %.1f:1 (%s on %s)"
                             % (what, ratio, AA, base[fg], base[bg]))
 
+    fills_checked = 0
+    lowest_fill = None
+    for page in PAGES:
+        with open(os.path.join(ROOT, page), encoding="utf-8") as fh:
+            text = fh.read()
+        if "--line" not in base:
+            break
+        # These fills sit inside the matrix, whose own background is --line; the browser
+        # composited them to rgb(226,217,206), which is --line, not the lighter --card.
+        for colour, painted, ratio, fill in fill_pairs(text, base["--line"]):
+            fills_checked += 1
+            if lowest_fill is None or ratio < lowest_fill[0]:
+                lowest_fill = (ratio, page, colour, painted, fill)
+            if ratio < AA:
+                problems.append("%s paints %s on %s (composited from %s over --line), %.2f:1, "
+                                "under %.1f:1" % (page, colour, painted, fill, ratio, AA))
+
     header_path = os.path.join(ROOT, HEADER)
     if os.path.exists(header_path):
         with open(header_path, encoding="utf-8") as fh:
@@ -156,8 +216,12 @@ def main() -> int:
         if drawn:
             header_note = (", and the README header's %d text node(s) at %.2f:1 or better"
                            % (len(drawn), min(ratio for _, _, _, ratio in drawn)))
+    fill_note = ""
+    if fills_checked:
+        fill_note = (", and %d text-on-translucent-fill pair(s) at %.2f:1 or better"
+                     % (fills_checked, lowest_fill[0]))
     print("ok  one palette across %d pages, every text pair at or above %.1f:1 "
-          "(lowest %.2f:1)%s" % (len(PAGES), AA, lowest, header_note))
+          "(lowest %.2f:1)%s%s" % (len(PAGES), AA, lowest, fill_note, header_note))
     return 0
 
 
