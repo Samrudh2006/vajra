@@ -353,6 +353,10 @@ gives it, so set it once per clone:
     git config user.name "Venkata Satya Samrudh Dwivedula"
     git config user.email "samrudhdwivedula12@gmail.com"
 
+Run a gate bare, or capture its exit code before anything else touches the output: a gate piped
+into `tail`, `head` or `grep` reports the pipe's status, not the gate's, so a failing run looks
+like a pass and a red commit goes through. Write the log to a file and read `$?` immediately.
+
 `scripts/check_commit_identity.py` reads the whole history, the identity the next commit
 would use, and the pre-commit hook - including the mode git records for it, because a
 hook committed 100644 is one no clone can execute - and fails on anything that is not
