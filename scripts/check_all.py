@@ -171,11 +171,20 @@ GUARD_FLOOR = 34
 def run_all(verbose: bool = True) -> int:
     failures = 0
     ran = 0
+    unverified = 0
     before = _tree_state()
     for path, extra in guards():
         ran += 1
         result = _run(path, *extra)
         name = os.path.relpath(path, ROOT)
+        if result.returncode == 3:
+            # a guard that cannot read what it checks says so and exits 3. Counting that as a
+            # failure taught everyone to ignore a permanent red line; counting it as a pass
+            # would hide a guard that had stopped checking. It is its own number.
+            unverified += 1
+            tail = (result.stdout + result.stderr).strip().splitlines()
+            print("unverified %s  %s" % (name, tail[-1][:110] if tail else ""))
+            continue
         if result.returncode != 0 and "the following arguments are required" in result.stderr:
             # a guard that needs a fixture or a run directory cannot be called
             # blind; say so instead of pretending it passed or failed
@@ -190,7 +199,9 @@ def run_all(verbose: bool = True) -> int:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
     failures += run_tests(verbose)
-    print("\n%d guard(s) run, floor %d" % (ran, GUARD_FLOOR))
+    print("\n%d guard(s) run, floor %d%s"
+          % (ran, GUARD_FLOOR,
+             ", %d unverified on this machine" % unverified if unverified else ""))
     if ran < GUARD_FLOOR:
         print("FAIL only %d guard(s) ran, and this repository is expected to have at "
               "least %d - one has been removed or renamed" % (ran, GUARD_FLOOR),

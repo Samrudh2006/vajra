@@ -21,7 +21,16 @@ import os
 import re
 import sys
 
-from fontTools.ttLib import TTFont
+# fontTools needs brotli to read a woff2. Where it is not installed this guard cannot read the
+# subsets at all, and it used to die with an ImportError that every run printed as a FAIL - a
+# red line I had learned to ignore, which is the worst state a check can be in. It says
+# "unverified" and exits 3 now, and check_all counts those separately from passes and failures.
+try:
+    from fontTools.ttLib import TTFont
+except ImportError as _exc:  # pragma: no cover - depends on the machine
+    print("unverified: %s - this guard cannot read the woff2 subsets here, so the fonts were "
+          "not checked (install fontTools with brotli to run it)" % _exc, file=sys.stderr)
+    sys.exit(3)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ["index.html", "console.html"]
@@ -89,7 +98,14 @@ def main() -> int:
         if not fonts:
             problems.append("%s loads no font of its own, so its subsets were not checked" % name)
             continue
-        have = covered(fonts)
+        try:
+            have = covered(fonts)
+        except ImportError as exc:
+            # fontTools imports fine without brotli and only fails when it opens a woff2, so the
+            # import guard above is not enough: this is where the machine says it cannot read.
+            print("unverified: %s - this guard cannot read the woff2 subsets here, so the fonts "
+                  "were not checked (install brotli to run it)" % exc, file=sys.stderr)
+            return 3
         wanted = {ord(ch) for ch in text if not ch.isspace()}
         missing = sorted(wanted - have - set(ALLOWED))
         if missing:

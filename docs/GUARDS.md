@@ -117,6 +117,14 @@ the fold at a 900 px window. Like `verify_live_console.py` it is not a guard (it
 network and a browser, so it cannot run inside `check_all`), and it reports "unverified" rather
 than failing when the page cannot be reached. The static guards are the fence, not the proof.
 
+A guard that cannot read what it checks exits 3 and says `unverified`. `check_font_coverage.py`
+is the one that does this here: fontTools imports without brotli and only fails when it opens a
+woff2, so on a machine without brotli the guard used to die with an ImportError that every run
+printed as a FAIL. A permanent red line is the worst state a check can be in - it teaches
+everyone to skip the line - so it now exits 3, `check_all` prints it as `unverified`, and the
+final count names it: "34 guard(s) run, floor 34, 1 unverified on this machine". A failure and
+an unverified guard are different facts and are counted separately.
+
 `scripts/verify_live_contrast.py` is the third drive, and it exists because the fence had a hole
 the palette guard could not close: `check_palette.py` reads custom properties, and the console
 painted its fields with the literal `#fff`, so in the dark theme they stayed white under pale ink
