@@ -34,6 +34,21 @@ across the three runs at `09ab4e5`. The 0.027 was one shift, named as `div#take`
 the landing page, the same fix, found on the second page because the first one taught me what to
 measure for.
 
+## The egress page
+
+Page: https://samrudh2006.github.io/vajra/egress.html - never measured before 2026-12-29, which is
+why it still carried both faults the other two pages had already been fixed for.
+
+| run | performance | accessibility | best practices | SEO | CLS |
+|---|---|---|---|---|---|
+| current, 2026-12-29, before the fixes (two runs) | 100, 100 | **96, 96** | 100, 100 | 100, 100 | 0.018, 0.018 |
+| current, 2026-12-29, at `6ac71d5` (three runs) | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 0.000, 0.000, 0.000 |
+
+Largest Contentful Paint 1.30-1.35s, Total Blocking Time 0ms, Cumulative Layout Shift 0.000 across
+the three runs at `6ac71d5`. The accessibility 96 was `link-in-text-block` - a link to pyodide.org
+distinguished by colour alone - and the 0.018 was `div.panel` pushed down by the font swap. Both were
+fixed on the other pages hours earlier; this page had simply never been run.
+
 ## What these numbers do not claim
 
 - Cold loads, and only three of them. Re-running moves each score by a point or two; treat a one-point difference as noise, not a change. A layout shift is not noise, which is why the CLS column shows every run rather than one.
