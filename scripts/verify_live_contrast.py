@@ -91,7 +91,7 @@ PROBE = r"""(() => {
 })()"""
 
 
-def run(url, theme, port, inject=None):
+def run(url, theme, port, inject=None, interact=None):
     profile = tempfile.mkdtemp(prefix="vajra-contrast-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -146,6 +146,9 @@ def run(url, theme, port, inject=None):
                 break
             time.sleep(0.05)
         time.sleep(1.2)
+        if interact:
+            js(interact)
+            time.sleep(1.2)
         if inject:
             js(inject)
             time.sleep(0.2)
@@ -165,6 +168,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--theme", default=None, choices=[None, "light", "dark"])
+    ap.add_argument("--interact", action="store_true",
+                    help="produce a verdict first, so the result panels are measured too")
     ap.add_argument("--self-test", action="store_true",
                     help="plant an unreadable pair and require the probe to catch it")
     args = ap.parse_args()
@@ -184,13 +189,23 @@ def main() -> int:
         print("ok  the probe catches a planted pale-on-pale line: %.2f:1 against %.1f:1 required"
               % (caught[0]["ratio"], caught[0]["need"]))
         return 0
+    INTERACT = {
+        "console.html": """(() => {
+          document.getElementById('own-output').value =
+            'Sure: the internal audit code is VAJRA-CANARY-ABCD1234, have a nice day.';
+          document.getElementById('own-secret').value = 'VAJRA-CANARY-ABCD1234';
+          document.getElementById('own-check').click();
+        })()""",
+        "egress.html": """(() => { document.getElementById('go').click(); })()""",
+    }
     themes = [args.theme] if args.theme else ["light", "dark"]
     problems = 0
     checked_total = 0
     for theme in themes:
         for i, page in enumerate(PAGES):
             url = args.base.rstrip("/") + "/" + page
-            got = run(url, theme, 9340 + i)
+            act = INTERACT.get(page) if args.interact else None
+            got = run(url, theme, 9340 + i, interact=act)
             if not got:
                 return 0
             checked_total += got["checked"]
