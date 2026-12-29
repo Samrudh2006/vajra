@@ -381,7 +381,6 @@ def make_handler(policy, log_path, policy_path=None):
                         conn.putheader("Content-Length", str(len(raw)))
                     conn.endheaders(raw or None)
                     resp = conn.getresponse()
-                    data = resp.read()
                     # a 3xx, 4xx or 5xx is the upstream's answer, not this proxy's failure:
                     # forward its status, its headers and its body as they are
                     # send_response() would add this proxy's own Server and Date, so the
@@ -393,9 +392,24 @@ def make_handler(policy, log_path, policy_path=None):
                         if name.lower() in _HOP:
                             continue
                         self.send_header(name, value)
-                    self.send_header("Content-Length", str(len(data)))
+                    # The origin's own length is passed on and the body is copied in pieces. This
+                    # proxy used to read the whole response into memory before writing any of it:
+                    # a 50 MB download cost 69 MB of resident memory, and an agent fetching a
+                    # model or a dataset through the firewall would have held all of it at once.
+                    # An origin that sent no length (chunked) leaves the client to read to the end
+                    # of a connection this proxy closes.
+                    length = resp.getheader("Content-Length")
+                    if length is not None:
+                        self.send_header("Content-Length", length)
+                    else:
+                        self.close_connection = True
                     self.end_headers()
-                    self.wfile.write(data)
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                    self.wfile.flush()
                 finally:
                     conn.close()
             except Exception as exc:

@@ -243,3 +243,24 @@ before its catch-all: the client went away, the decision stands, nothing more is
 `tests/test_egress_client_reset.py` sends three blocked requests that reset, and asserts three
 lines, all `host_not_allowed`, and no `error` line at all.
 
+## 2026-12-29: the proxy held every response in memory before sending it
+
+Measured with a local upstream serving 50 MB through the proxy: the client received all 50 MB,
+and the proxy's resident memory grew by **69 MB** - the whole body, held until the last byte
+arrived, before the first byte was written on. An agent fetching a model, a dataset or a large
+file through this firewall would have held all of it at once, and two such requests would have
+held it twice.
+
+| what was wrong | what it looked like | fixed in |
+| --- | --- | --- |
+| `resp.read()` buffered the whole upstream body | +69 MB of resident memory for a 50 MB download, and the client waited for the last byte before the first | this commit |
+
+The reply path now passes the origin's own `Content-Length` through and copies the body in
+64 KB pieces, so memory stays flat however large the response is; an origin that sent no length
+(chunked) leaves the client reading to the end of a connection the proxy closes. The same 50 MB
+response after the change: 50 MB delivered, **+1 MB** of resident memory, and the first piece
+arrives while the origin is still producing the rest.
+`tests/test_egress_streaming.py` holds both halves: the bytes arrive whole with the origin's
+length, and the first piece arrives before the origin has finished (it fails on the old code at
+1.20 s).
+
