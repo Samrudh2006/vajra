@@ -121,12 +121,29 @@ without is 235 ms). On this machine, at three runs, the time cost of the fonts i
 from the run-to-run variance, so the honest statement is the byte count and not a millisecond
 figure. Settling it needs more runs than a fire has, or a throttle.
 
-The layout shift the drive reports is a different matter, and it is not the fonts. The probe
-now names the element that moved: `p.note` inside `div#judge`, growing 0x0 to 596x35 and back
-to 0x0, and it appears with the webfonts blocked as well. It tracks the verdict panel opening
-and closing between the drive's own scripted clicks - `element.click()` produces an untrusted
-event, so the browser does not mark it as recent input and does not exclude it from CLS, which
-a real click would. So the 0.016 is an artifact of driving the page with script rather than a
-cost a visitor pays; the earlier claim that a 0.027 shift was the font swap was the same
-artifact being read as a font problem. What would settle it is a drive that dispatches real
-input events through the browser's input domain, which is not what this one does.
+## Correction, 2026-12-30: the shift attributed to the font swap was the drive's own clicks
+
+The console row above says a 0.027 shift was `div#take`, the font swap, fixed by preloading.
+That attribution was wrong and it is left in place rather than swapped for a better number.
+
+What was actually happening: the drive clicked with `element.click()`, which produces an
+untrusted event, so the browser does not mark it as recent input and does not exclude the shift
+it causes from CLS. The probe now names the element that moved - `p.note` inside `div#judge`,
+growing 0x0 to 596x35 and back - which is the verdict panel opening and closing between the
+drive's successive calls. The drive was measuring its own clicks. It now clicks through the
+browser's input domain (`Input.dispatchMouseEvent`), and the 0.016 is gone.
+
+What is left is smaller and is real. At a 4x CPU throttle, three runs each:
+
+| | webfonts served | webfonts blocked |
+|---|---|---|
+| landing page, navigate to complete | 589, 502, 489 ms | 409, 408, 510 ms |
+| the one click, landing to console | 367, 250, 218 ms | 248, 218, 282 ms |
+| layout shift | 0.000, **0.007, 0.007** | 0.000, 0.000, 0.000 |
+
+The click does not pay for the fonts at all (median 250 ms against 248 ms). The load pays
+something in the region of 90 ms of median, inside overlapping ranges. The 0.007 that survives
+in two of three runs with fonts and in none of the runs without them is the font swap itself:
+small, real, and not removed by the preload. The throttle is what makes those numbers worth
+reading - unthrottled, the same three-run comparison had the fastest with-fonts run beating the
+slowest without.

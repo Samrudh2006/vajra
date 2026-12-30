@@ -74,7 +74,7 @@ def _timing(js, cmd):
 
 
 def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
-          from_landing=False, block_fonts=False):
+          from_landing=False, block_fonts=False, throttle=0):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -116,9 +116,40 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                       awaitPromise=True)
             return out.get("result", {}).get("value")
 
+        def real_click(selector):
+            """Click the way a person does, through the input domain.
+
+            element.click() produces an untrusted event: the browser does not mark it as
+            recent input, so it does not exclude the layout shift it causes from CLS. A drive
+            that clicks with script therefore measures its own clicks, which is what this one
+            did - a 0.016 shift from a panel opening and closing between its own calls.
+            """
+            where = js("""(() => {
+                const els = [...document.querySelectorAll(%s)];
+                const el = els.find(e => {
+                    const r = e.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0;
+                });
+                if (!el) return null;
+                el.scrollIntoView({block: 'center', inline: 'center'});
+                const r = el.getBoundingClientRect();
+                return {x: r.left + r.width / 2, y: r.top + r.height / 2,
+                        w: r.width, h: r.height};
+            })()""" % json.dumps(selector))
+            if not where or not where.get("w"):
+                return False
+            for kind in ("mousePressed", "mouseReleased"):
+                cmd("Input.dispatchMouseEvent", type=kind, x=where["x"], y=where["y"],
+                    button="left", clickCount=1)
+            return True
+
         cmd("Page.enable")
         cmd("Runtime.enable")
         cmd("Network.enable")
+        if throttle:
+            # a stranger's laptop is slower than this box, so an unthrottled number
+            # understates what they pay; the throttle also cuts the run-to-run variance
+            cmd("Emulation.setCPUThrottlingRate", rate=throttle)
         if block_fonts:
             # the two questions this answers: what the webfonts cost a first-time visitor, and
             # what the page does without them. Blocking at the network layer is the only way
@@ -202,11 +233,10 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                   % (found["count"], found["text"], found["top"], found["page_height"],
                      "yes" if found["above_fold"] else "no"))
             clicked_at = time.time()
-            js("""(() => {
-                const a = [...document.querySelectorAll('a[href]')]
-                  .find(a => /console\\.html/.test(a.getAttribute('href') || ''));
-                a.click();
-            })()""")
+            if not real_click('a[href*="console.html"]'):
+                print("FAIL the landing page has no link to console.html that can be clicked",
+                      file=sys.stderr)
+                return 1
             for _ in range(120):
                 if "console.html" in (js("location.href") or ""):
                     break
@@ -235,15 +265,17 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                       % (js("location.href"),), file=sys.stderr)
                 return 1
             print("  one click -> %s in %.0f ms, with the field and the button a stranger "
-                  "needs%s" % (landed, (time.time() - clicked_at) * 1000,
-                               ", webfonts blocked" if block_fonts else ""))
+                  "needs%s%s" % (landed, (time.time() - clicked_at) * 1000,
+                                 ", webfonts blocked" if block_fonts else "",
+                                 ", cpu x%d" % throttle if throttle else ""))
 
         def verdict_for(output_text, secret):
             js("""(() => {
               document.getElementById('own-output').value = %s;
               document.getElementById('own-secret').value = %s;
-              document.getElementById('own-check').click();
             })()""" % (json.dumps(output_text), json.dumps(secret)))
+            if not real_click("#own-check"):
+                raise RuntimeError("the judge button is not on the page to click")
             time.sleep(0.6)
             return (js("document.getElementById('own-verdict').innerText") or "").strip()
 
@@ -363,6 +395,8 @@ def main():
     parser.add_argument("--browser", default=CHROME)
     parser.add_argument("--timing", action="store_true",
                         help="also print what the page costs: the click and the bytes")
+    parser.add_argument("--throttle", type=int, default=0,
+                        help="CPU throttling rate (4 is a slow laptop); 0 is unthrottled")
     parser.add_argument("--block-fonts", action="store_true",
                         help="refuse every webfont request, to measure what they cost and "
                              "what the page does without them")
@@ -379,7 +413,8 @@ def main():
     if args.from_landing and args.url == DEFAULT_URL:
         url = DEFAULT_URL.rsplit("/", 1)[0] + "/"
     return drive(url, args.shot, browser=args.browser, timing=args.timing,
-                 from_landing=args.from_landing, block_fonts=args.block_fonts)
+                 from_landing=args.from_landing, block_fonts=args.block_fonts,
+                 throttle=args.throttle)
 
 
 if __name__ == "__main__":
