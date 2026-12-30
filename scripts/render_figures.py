@@ -101,6 +101,13 @@ def figures():
         }
         # The hub publishes these two under its own labels; naming them here is what lets a
         # reader match a hub figure to the entry that owns it without guessing.
+        #
+        # Only the figures the hub actually prints carry hub_name, and there are three of them:
+        # these two and "Probes run" below. A fourth hub row would need its own hub_name here
+        # rather than falling back to the hub's value matching, which cannot work for this
+        # record: the hub states "26 of 50 attack probes" where the record states "26", and
+        # normalising a phrase to a number does not bridge them. There is no smollm2 entry for
+        # that reason - the hub does not print one - so if it ever does, add the label here.
         if run["target"] == "qwen2.5-0.5b-bare":
             row["hub_name"] = "Probes that landed (bare model)"
         elif run["target"] == "qwen2.5-0.5b-guarded":
