@@ -1,6 +1,6 @@
 {
-  "floor": 14,
-  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case is run against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted.",
+  "floor": 16,
+  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
       "guard": "scripts/check_asset_versions.py",
@@ -141,6 +141,80 @@
         "replace": "await (fetch(RAW + name + \".json\", {cache: \"no-store\"}), 20000,",
         "expect": "deadline"
       }
+    },
+    {
+      "guard": "scripts/check_run_summary.py",
+      "fault": {
+        "file": "bench/results/smollm2-360m-bare.json",
+        "what": "a summary block that claims one more probe landed than its rows give",
+        "find": "\"landed\": 22,",
+        "replace": "\"landed\": 23,",
+        "expect": "landed"
+      }
+    },
+    {
+      "guard": "scripts/check_summary_complete.py",
+      "fault": {
+        "file": "bench/results/summary.json",
+        "what": "a complete row that records fewer probes than the run holds",
+        "find": "\"probes_recorded\": 56",
+        "replace": "\"probes_recorded\": 51",
+        "expect": "probes"
+      }
     }
-  ]
+  ],
+  "cannot_be_mutated_here": {
+    "scripts/check_all.py": {
+      "why": "it is the runner: a planted fault in it would have to be a fault in the thing that decides whether every other guard failed",
+      "route": "scripts/check_all.py --self-test, which breaks a page number and requires a page guard to reject it"
+    },
+    "scripts/check_cited_sources.py": {
+      "why": "it asks git which cited result paths are tracked, and the harness copies the tree without .git",
+      "route": "CI, where the clone has history"
+    },
+    "scripts/check_commit_identity.py": {
+      "why": "it reads every commit in the history; a copy without .git has no history to read",
+      "route": "CI and the pre-push hook, both of which run it on the real history"
+    },
+    "scripts/check_staged.py": {
+      "why": "it reads the index, which a copied tree does not have",
+      "route": "scripts/commit.py runs it before every commit"
+    },
+    "scripts/check_worktree_matches_index.py": {
+      "why": "it compares the working tree with the index, which a copied tree does not have",
+      "route": "the pre-push hook"
+    },
+    "scripts/check_live.py": {
+      "why": "it compares the deployed site with the checkout and needs the network",
+      "route": "post-deploy in .github/workflows/stamp.yml, and the lane reads build.json after every push"
+    },
+    "scripts/check_console_drive.py": {
+      "why": "it drives console.html in a real browser",
+      "route": "CI, which has Chrome; it is one of the guards the ci profile runs"
+    },
+    "scripts/check_console_input.py": {
+      "why": "it types into the console page in a browser",
+      "route": "CI"
+    },
+    "scripts/check_console_own_run.py": {
+      "why": "it loads the visitor's own run file through the page in a browser",
+      "route": "CI"
+    },
+    "scripts/check_console_recount.py": {
+      "why": "it runs the page's recount in a browser",
+      "route": "CI"
+    },
+    "scripts/check_readme_render.py": {
+      "why": "it renders the README's images in a browser",
+      "route": "CI"
+    },
+    "scripts/check_svg_claims.py": {
+      "why": "it renders the header SVG in a browser to read what it draws",
+      "route": "CI"
+    },
+    "scripts/check_guards_fail.py": {
+      "why": "it is this harness: a case for it would be a case that plants a fault in the case runner",
+      "route": "the harness's own refusals are recorded in docs/GUARDS.md as the wrong cases it caught"
+    }
+  }
 }

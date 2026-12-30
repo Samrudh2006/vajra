@@ -219,12 +219,18 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Fourteen guards have a case today and the run prints `N of 40 guard(s) have a
-planted-fault case (floor 14)` every time, so the gap between "a break is written down" and "a
+the guard's own words. Sixteen guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
 build. A guard added without a case does not lower the floor, it just leaves the count short.
+
+Every guard is named in one of three buckets on every run, because silence reads as done:
+`16 have a planted-fault case (floor 16)`, `13 declared un-mutable here with the route that
+runs them`, `11 still to write`. The middle bucket is the guards whose subject this harness
+cannot give them - git history, the index, the network, a browser - and each entry says why
+and which route does run it. A guard in the last bucket is printed by name, so a new guard
+cannot land without appearing somewhere.
 
 Three of the first ten cases were wrong before they were right, and the harness said so each
 time rather than counting a pass: a known-failure entry keyed the wrong way (the loader reads

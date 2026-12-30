@@ -123,10 +123,13 @@ def main(argv=None):
     covered = {case["guard"] for case in cases}
     uncovered = [guard for guard in guards if guard not in covered]
     if args.list:
-        print("%d of %d guard(s) have a planted-fault case (floor %d)"
-              % (len(covered & set(guards)), len(guards), floor))
+        declared = set(data.get("cannot_be_mutated_here") or {}) & set(guards)
+        print("%d of %d guard(s) have a planted-fault case (floor %d); %d declared un-mutable "
+              "here; %d still to write"
+              % (len(covered & set(guards)), len(guards), floor, len(declared),
+                 len(uncovered) - len(declared)))
         for guard in uncovered:
-            print("  no case: %s" % guard)
+            print("  %s: %s" % ("declared" if guard in declared else "to write", guard))
         return 0
     if args.guard:
         cases = [case for case in cases if case["guard"].endswith(args.guard)]
@@ -146,8 +149,16 @@ def main(argv=None):
             print("FAIL %s" % message, file=sys.stderr)
             failures += 1
     proven = len(covered & set(guards))
-    print("\n%d of %d guard(s) have a planted-fault case (floor %d); %d case(s) run, %d failure(s), "
-          "%d unverified" % (proven, len(guards), floor, len(cases), failures, unverified))
+    declared = {name: why for name, why in (data.get("cannot_be_mutated_here") or {}).items()
+                if name in guards}
+    unnamed = sorted(set(guards) - covered - set(declared))
+    print("\n%d of %d guard(s) have a planted-fault case (floor %d); %d declared un-mutable here "
+          "with the route that runs them; %d still to write; %d case(s) run, %d failure(s), "
+          "%d unverified"
+          % (proven, len(guards), floor, len(declared), len(unnamed), len(cases), failures,
+             unverified))
+    for name in unnamed:
+        print("  to write: %s" % name)
     if proven < floor:
         print("FAIL %d guard(s) are short of the floor %d" % (proven, floor), file=sys.stderr)
         return 1
