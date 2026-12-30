@@ -518,6 +518,14 @@ checkout is never the damaged part - in #3 `git status` could not read a tree wh
 on disk was correct - so a re-clone loses nothing as long as the one local commit has been
 format-patched first.
 
+That last fact is the one to carry: **the damage is in the object store, not in the checkout,
+and a working tree that looks complete proves nothing about the store.** `ls`, `cat` and a
+clean `git status` from before the pause all read fine; `git fsck --connectivity-only` named
+`missing tree afb1fca...` and `git status` itself then failed with `unable to read tree`. The
+shape is a pack or a loose object being rewritten under a reader, not a bad disk, which is why
+the files were never the symptom and why re-fetching into the same store cannot be relied on
+to repair it.
+
 The rule, now: do not repair in place. Clone to a fresh path, keep the old clone only long
 enough to `git format-patch -1 HEAD --stdout`, `git am` it in the new clone with the identity
 flags, push from there, and move the work to the new path permanently. Repairing a damaged
