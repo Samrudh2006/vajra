@@ -272,3 +272,25 @@ nothing until it was fixed.
 What this does not claim: these are unthrottled numbers on the lane's machine, so they are a
 floor, not a stranger's laptop. The byte count is exact and reproducible; the milliseconds are
 a range on purpose.
+
+## The same two vitals on the other two pages
+
+The landing page was measured first because it is the page a stranger meets; the console and
+the egress page are where the visitor is asked to do something, so a slow first paint there
+costs more. Served pages, 2026-12-30, three runs each, cold profile, median with the range:
+
+| page | viewport | LCP | CLS | bytes | requests |
+|---|---|---|---|---|---|
+| index.html | 900x700 | 164 ms (88-304) | 0.000 | 206,700 | 9 |
+| index.html | 390x844 | 180 ms (156-228) | 0.000 | 206,700 | 9 |
+| console.html | 900x700 | 88 ms (84-196) | 0.001, one shift | 119,829 | 7 |
+| console.html | 390x844 | 88 ms (84-176) | 0.000 | 119,829 | 7 |
+| egress.html | 900x700 | 100 ms (88-120) | 0.000 | 103,116 | 6 |
+
+The console carries one 0.001 shift on the desktop viewport and none on the phone; it is far
+inside the "good" threshold and it is a shift of a few pixels, not a jump the reader would
+notice. Recorded rather than chased, because a 0.001 is not a reason to change a layout and
+"there is a shift" is a claim someone should be able to check against a number.
+
+The bytes are exact and identical across runs on all three pages. The milliseconds are a range
+on purpose: unthrottled on the lane's machine, so they are a floor and not a stranger's laptop.
