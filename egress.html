@@ -242,6 +242,12 @@ html[data-theme="dark"] button.alt{border-color:var(--line2)}
       + shellQuote($("url").value.trim());
     same.classList.remove("hidden");
     $("result").classList.remove("hidden");
+    /* a phone put the verdict 209 px under the fold; the console scrolls its own, so this
+       does too, and "nearest" leaves a reader who can already see it where they are */
+    var v = $("verdict").getBoundingClientRect();
+    if (v.bottom > window.innerHeight || v.top < 0) {
+      $("verdict").scrollIntoView({block: "nearest", behavior: "smooth"});
+    }
   }
 
   $("go").addEventListener("click", function () {

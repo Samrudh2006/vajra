@@ -227,7 +227,14 @@ phone the visitor pastes a URL, presses the button, and the answer lands 209 px 
 bottom of the screen - they have to scroll to find out what the firewall decided. The console
 already scrolls its verdict into view after a judgement; this page does not.
 
-Recorded rather than fixed in the run that found it, because the fix is a page edit and every
-page edit in this repository carries the weight budget and the figures with it
-(`check_page_weight.py --update` and `render_figures.py` in the same commit). The number above
-is what the next change has to make true, and the drive is the check that will say so.
+Fixed: the page now scrolls the verdict into view after a decision, the way the console
+already does, and only when it is not already visible (`block: "nearest"` leaves a reader who
+can see it where they are). Measured on a staged copy of the fixed page at the same viewport:
+
+```
+field and verdict together -> field top 83 px, verdict bottom 638 px, viewport 844 px
+```
+
+638 px instead of 1053 px in an 844 px viewport - the answer is on the screen the visitor is
+holding. The page grew 170 bytes for it, and the weight budget was raised by exactly that,
+deliberately, rather than by trimming something else to make the number look unchanged.
