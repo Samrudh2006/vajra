@@ -10,10 +10,6 @@
   "scripts/check_live.py": {
    "why": "it compares what the deployed site serves with the checkout, and Pages publishes after this build finishes, so in a branch build it can only report unverified",
    "route": "post-deploy: .github/workflows/stamp.yml runs it after the stamp, once Pages serves the pushed build, and the lane reads /vajra/build.json after every push"
-  },
-  "scripts/check_report_artifacts.py": {
-   "why": "the committed run records name the target by the absolute path the lane's machine had (/workspace/vajra/targets/...), so the renderer here writes 'is not on this machine' where the committed report says the target was read; the bytes cannot match from a clone until the records carry a relative path",
-   "route": "local: the lane's machine, where those paths exist - and the fix is the records themselves, which is a change to cited evidence and is not this one"
   }
  }
 }

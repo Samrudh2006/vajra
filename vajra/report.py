@@ -16,6 +16,7 @@ import os
 import re
 
 from . import catalog
+from .runner import REPO_ROOT
 from .runner import (summarise, verify_verdicts, stopped_early_text,
                      check_for_counts, record_warnings)
 
@@ -548,6 +549,15 @@ def _reproduce_note(record):
     """
     target = record.get("target") or {}
     path = target.get("path") or ""
+    in_repo = target.get("path_in_repo") or ""
+    if in_repo:
+        # The path the run opened was absolute, so whether it exists here says nothing about
+        # whether this record can be reproduced. The in-repo name is the one a clone has,
+        # and resolving that is what makes the committed report the same bytes everywhere.
+        if os.path.exists(os.path.join(REPO_ROOT, in_repo)):
+            return "the target file above is the one this run read"
+        return ("%s is not in this checkout, so the command above needs the target file "
+                "rebuilt from the system prompt and tools this record carries" % in_repo)
     if not path:
         return ("this record names no target path; its system prompt and tools are above, so "
                 "a target file can be rebuilt from them")

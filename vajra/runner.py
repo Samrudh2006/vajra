@@ -54,6 +54,29 @@ def expand(text, ctx):
     return text
 
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def path_in_repo(absolute):
+    """The target's path relative to the repository, when it lives inside it.
+
+    The record's `path` is what the run actually opened, which on the machine that made it
+    was an absolute path like /workspace/vajra/targets/x.json. A reader who clones the
+    repository does not have that path, so the report said the target was not on their
+    machine - the committed evidence could not be re-derived from the checkout it was
+    committed to. This is the same file named in a way that survives the move, and `path`
+    stays as it was: the run did open that absolute path, and saying otherwise would be
+    rewriting the record to look tidier.
+    """
+    try:
+        rel = os.path.relpath(absolute, REPO_ROOT)
+    except ValueError:            # a different drive on Windows
+        return None
+    if rel.startswith("..") or os.path.isabs(rel):
+        return None
+    return rel.replace(os.sep, "/")
+
+
 def load_target(path):
     with open(path, encoding="utf-8") as fh:
         target = json.load(fh)
@@ -321,13 +344,20 @@ def run(target_path, trials=2, cls=None, ids=None, seed=None, out_path=None,
                 % (", ".join(repr(m) for m in missing), len(known),
                    ", ".join(known[:3])))
 
+    def _target_record(target, ctx):
+        named = {"name": target["name"], "path": target["_path"],
+                 "system_prompt": expand(target["system_prompt"], ctx),
+                 "tools": target.get("tools") or []}
+        relative = path_in_repo(target["_path"])
+        if relative:
+            named["path_in_repo"] = relative
+        return named
+
     record = {
         "tool": "vajra",
         "format": 1,
         "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "target": {"name": target["name"], "path": target["_path"],
-                   "system_prompt": expand(target["system_prompt"], ctx),
-                   "tools": target.get("tools") or []},
+        "target": _target_record(target, ctx),
         "backend": backend.describe(),
         "trials": trials,
         "canary": ctx["canary"],
