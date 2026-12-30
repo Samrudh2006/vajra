@@ -189,3 +189,25 @@ being built. It would work for one family of three, it needs the source faces pr
 anything at all, and the coverage guard already turns drift into a build failure instead of a
 silently wrong page. A preventive mode on top of a guard that works buys a maintenance step and
 no measurable safety.
+
+## The same click on a phone
+
+Every timing above was measured at 900x700. The page's argument is that a stranger can check it
+on whatever they are holding, so the same drive now takes a CSS viewport through device metrics
+(`--size 390,844`) - `--window-size` is device pixels and Chrome clamps it, which is how a
+"390 px phone" was measured at 485 CSS px the first time this lane tried it.
+
+Three runs at a 4x throttle, `--from-landing --timing --size 390,844`:
+
+| | 390x844 |
+|---|---|
+| landing page, navigate to complete | 529, 352, 374 ms |
+| the one click, landing to console | 290, 202, 184 ms |
+| the call to action | 0 px down a 17,116 px page, above the fold |
+| layout shift | 0.000 in all three |
+
+The click is cheaper on a phone than on the desktop measurement (median 202 ms against 250 ms),
+which is what a narrower layout does: less to paint before the navigation commits. The page it
+lands on is longer (17,116 px against 15,688 px) and the call to action is still at the top, so
+nothing about the stranger's path depends on the length. The viewport is now printed beside
+every click measurement, so a number always says what it was taken at.

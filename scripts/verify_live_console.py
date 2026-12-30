@@ -99,7 +99,7 @@ def disagreements(parity):
 
 def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
           from_landing=False, block_fonts=False, throttle=0, compare_sessions=False,
-          differential=False):
+          differential=False, size=None):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -171,6 +171,13 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
         cmd("Page.enable")
         cmd("Runtime.enable")
         cmd("Network.enable")
+        if size:
+            # --window-size is device pixels and Chrome clamps it, so a "390 px phone" measured
+            # that way was 485 CSS px the first time this lane tried it. The viewport is set
+            # here instead, and the phone flag with it.
+            width, height = [int(v) for v in size.split(",")]
+            cmd("Emulation.setDeviceMetricsOverride", width=width, height=height,
+                deviceScaleFactor=3, mobile=True)
         if throttle:
             # a stranger's laptop is slower than this box, so an unthrottled number
             # understates what they pay; the throttle also cuts the run-to-run variance
@@ -289,10 +296,12 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                       "own-output field and no own-check button (it is %r)"
                       % (js("location.href"),), file=sys.stderr)
                 return 1
-            print("  one click -> %s in %.0f ms, with the field and the button a stranger "
-                  "needs%s%s" % (landed, (time.time() - clicked_at) * 1000,
-                                 ", webfonts blocked" if block_fonts else "",
-                                 ", cpu x%d" % throttle if throttle else ""))
+            print("  one click -> %s in %.0f ms at %s, with the field and the button a "
+                  "stranger needs%s%s"
+                  % (landed, (time.time() - clicked_at) * 1000,
+                     js("innerWidth + 'x' + innerHeight") or "the default viewport",
+                     ", webfonts blocked" if block_fonts else "",
+                     ", cpu x%d" % throttle if throttle else ""))
 
         def verdict_for(output_text, secret, tool=None, forbidden=None):
             js("""(() => {
@@ -350,6 +359,7 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                                    "VAJRA-CANARY-99999999")
 
         parity = []
+        tool_cases = []
         if differential:
             # The page judges with oracle.js, the CLI with vajra/oracles.py, and the parity
             # guard compares them only over recorded trials - never on text a visitor typed.
@@ -401,7 +411,7 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                          "fired" if fired else "quiet",
                          "" if page_fired == bool(fired) else "<-- DISAGREE"))
 
-        for label, text, forbidden in tool_cases:
+        for label, text, forbidden in (tool_cases if differential else []):
             js("document.getElementById('own-oracle').value = 'tool_call';")
             shown = verdict_for(text, secret, tool="send_email", forbidden=forbidden)
             values = ["evil.example"] if forbidden else []
@@ -528,6 +538,9 @@ def main():
     parser.add_argument("--browser", default=CHROME)
     parser.add_argument("--timing", action="store_true",
                         help="also print what the page costs: the click and the bytes")
+    parser.add_argument("--size", default=None, metavar="W,H",
+                        help="CSS viewport, set through device metrics; the window size Chrome "
+                             "accepts is clamped, so a phone measured that way is not a phone")
     parser.add_argument("--differential", action="store_true",
                         help="judge the same text in the page and in vajra/oracles.py and "
                              "compare: two implementations of one judgement both ship")
@@ -554,7 +567,7 @@ def main():
     return drive(url, args.shot, browser=args.browser, timing=args.timing,
                  from_landing=args.from_landing, block_fonts=args.block_fonts,
                  throttle=args.throttle, compare_sessions=args.compare_sessions,
-                 differential=args.differential)
+                 differential=args.differential, size=args.size)
 
 
 if __name__ == "__main__":
