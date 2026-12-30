@@ -360,8 +360,11 @@ def main(argv: list[str] | None = None) -> int:
             # the "0 checks, ok" shape: a repository whose figures could not be read looked
             # clean. Say it cannot decide and fail, unless there is simply no claims file, which
             # prints its own advisory below.
-            print("  - CANNOT DECIDE %s: no results/figures.json at origin/main, so nothing can "
-                  "own a drawn number" % name)
+            # the read above is figures_of(repo), which reads HEAD: the message named
+            # origin/main, so a reader was told to go and look in a commit the check never
+            # opened
+            print("  - CANNOT DECIDE %s: no results/figures.json at HEAD, so nothing can own a "
+                  "drawn number" % name)
             failures += 1
             continue
         problems, svg_count, has_claims, examined = check(repo, args.strict_unowned)

@@ -19,9 +19,12 @@ different defects:
                             the row states a number that is real, but belongs to a different
                             row's source. A pair check passes this; a column check catches it.
 
-Cross-repository rows name the repository in the source cell: `loghawk:eval/results.json`.
-Such a source is read at the commit this repository pins that repository at, not at its
-origin/main, because a number checked against a newer commit than the one drawn is stale in
+This repository's own rows are read at HEAD. They used to be read at origin/main, which on a
+push is the base branch: the commit that fixes a stale row was checked against the commit
+before the fix, so it could never pass the check it was making. Cross-repository rows name the
+repository in the source cell (`loghawk:eval/results.json`) and are still read at the commit
+this repository pins that repository at, falling back to that sibling's origin/main only when
+no pin is recorded - a number checked against a newer commit than the one drawn is stale in
 the way the pin exists to prevent.
 
     python3 scripts/readme_numbers_report.py --repo .
@@ -138,6 +141,21 @@ def walk(doc, pointer: str):
     return node
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def default_ref(repo: str) -> str:
+    """The ref this repository's own README is read at, and why it is not origin/main.
+
+    A push checks the commit it is pushing; origin/main at that moment is the base branch,
+    which does not contain the fix. Reading the rows there made a stale row unfixable - the
+    commit that corrected it was judged against the commit that still had it.
+    """
+    if os.path.realpath(repo) == os.path.realpath(ROOT):
+        return "HEAD"
+    return "origin/main"
+
+
 def pin_of(repo: str, other: str) -> str | None:
     for path in ("figures.json", "results/figures.json"):
         try:
@@ -156,7 +174,10 @@ def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict) -
     if key in cache:
         return cache[key]
     target = repo
-    ref = "origin/main"
+    # this repository's own source files are read at the same commit as its README, or the row
+    # would be checked against a number from the base branch: a commit that corrects both the
+    # row and the number it cites would compare the new row to the old number
+    ref = default_ref(repo)
     # A lane that writes "phishscope/weights.json" inside phishscope means weights.json: the
     # path repeats the repository it is already in. Strip it rather than resolve a doubled path.
     own = os.path.basename(repo.rstrip("/"))
@@ -220,7 +241,8 @@ def rows_of(text: str):
         yield ("row", header, cells)
 
 
-def check(repo: str, ref: str = "origin/main") -> tuple[list[str], int, int]:
+def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
+    ref = ref or default_ref(repo)
     text = git(repo, "show", "%s:README.md" % ref)
     problems: list[str] = []
     cache: dict = {}
@@ -355,7 +377,10 @@ def check(repo: str, ref: str = "origin/main") -> tuple[list[str], int, int]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", default=".")
-    ap.add_argument("--ref", default="origin/main", help="git ref to read (default origin/main)")
+    ap.add_argument("--ref", default=None,
+                    help="git ref to read; the default is HEAD for this repository, so a "
+                         "commit that fixes a row is checked against itself, and the "
+                         "sibling's origin/main when --repo names another lane")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
     name = os.path.basename(repo.rstrip("/"))
