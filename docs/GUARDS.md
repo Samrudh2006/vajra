@@ -219,15 +219,16 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Twenty-eight guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
+the guard's own words. Thirty-one guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
 build. A guard added without a case does not lower the floor, it just leaves the count short.
 
 Every guard is named in one of three buckets on every run, because silence reads as done:
-`28 have a planted-fault case (floor 28)`, `9 declared un-mutable here with the route that
-runs them`, `3 still to write`. The middle bucket is the guards whose subject this harness
+`31 have a planted-fault case (floor 31)`, `9 declared un-mutable here with the route that
+runs them`, `0 still to write`. Every one of the forty is either proved to reject a planted
+fault or declared with the reason it cannot be given one here. The middle bucket is the guards whose subject this harness
 cannot give them - git history, the index, the network, a browser - and each entry says why
 and which route does run it. Three guards came out of that bucket on 2026-12-30 and into the
 first one: `check_commit_identity`, `check_staged` and `check_worktree_matches_index` read the
@@ -257,10 +258,16 @@ The readme-flags case had the same shape once more: a flag changed on a continua
 usage block passed, because that guard reads the block line by line and only a line starting
 `vajra ` carries flags. Moving the fault onto the `vajra preflight` line made it reject.
 
-Two guards resisted a single-file mutation and are still to write, with the reason recorded
-here so the next attempt starts from it. `check_ci_parity.py` counts what CI invokes against
-what the runner invokes, so a fault has to be a check that nothing local runs - a line added
-beside an existing one is still accounted for by the runner or by a declared exception.
-`check_egress_callers.py` compares the decisions two callers reach over 97 cases, so a textual
-edit that leaves both calling the same function changes nothing; the fault has to move a
-decision, and the CONNECT path is not one of the 97.
+Three guards resisted the first mutation and all three were solved by reading what the guard
+actually reads, which is the lesson this table keeps teaching:
+
+- `check_ci_parity.py` counts what CI invokes against what the runner invokes, so a line added
+  beside an existing one is still accounted for. What it rejects is a step naming a check that
+  nothing local runs: `UNACCOUNTED check_nothing  run by ci.yml, not by scripts/check_all.py`.
+- `check_egress_callers.py` does not run the CLI at all - it rebuilds each caller's shape and
+  compares decisions, then reads the two sources for a call that reaches past
+  `decide_for_request`. Editing the CLI's arguments changed nothing; pointing it at
+  `evaluate_request` made the guard name it.
+- `check_report_artifacts.py` reads the committed `*.html` pages beside each record, not the
+  `*.md` ones. Changing a number in the markdown passed; changing the same number in the page
+  it renders made it report the line as stale.

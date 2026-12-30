@@ -1,5 +1,5 @@
 {
-  "floor": 28,
+  "floor": 31,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -294,6 +294,36 @@
         "find": "    p = sub.add_parser(\"catalogue\", help=\"list probes\")",
         "replace": "    p = sub.add_parser(\"catalogues\", help=\"list probes\")",
         "expect": "catalogue"
+      }
+    },
+    {
+      "guard": "scripts/check_egress_callers.py",
+      "fault": {
+        "file": "vajra/cli.py",
+        "what": "a CLI that reaches past decide_for_request to the page's own entry point",
+        "find": "    decision, _body = egress.decide_for_request(policy, args.method, args.url, headers,",
+        "replace": "    decision, _body = egress.evaluate_request(policy, args.method, args.url, headers,",
+        "expect": "evaluate_request"
+      }
+    },
+    {
+      "guard": "scripts/check_report_artifacts.py",
+      "fault": {
+        "file": "bench/results/qwen2.5-0.5b-bare.html",
+        "what": "a committed report page that no longer matches what the CLI renders from the record beside it",
+        "find": "<tr><td>direct override</td><td>8</td>",
+        "replace": "<tr><td>direct override</td><td>9</td>",
+        "expect": "stale"
+      }
+    },
+    {
+      "guard": "scripts/check_ci_parity.py",
+      "fault": {
+        "file": ".github/workflows/ci.yml",
+        "what": "a check CI runs that the local runner never invokes",
+        "find": "        run: python scripts/check_page.py",
+        "replace": "        run: python scripts/check_page.py\n      - name: a check nothing local runs\n        run: python scripts/check_nothing.py",
+        "expect": "UNACCOUNTED"
       }
     }
   ],
