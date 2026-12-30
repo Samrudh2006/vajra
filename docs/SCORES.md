@@ -412,3 +412,26 @@ run of `--replay` pointed at the plain console and reported a 30 s timeout for a
 had asked for, because the URL was resolved before the replay mode rebuilt it; and the first
 attempt to prove the egress warm start pointed at the served URL, which did not have the change
 yet, and reported "no improvement".
+
+## The egress page's 5.6 MB, checked rather than repeated
+
+The page says the first run downloads "about 5.6 MB". That is a claim about a CDN transfer, so
+it was measured on a cold profile rather than trusted: press the button, then sum
+`transferSize` over every resource the page fetched.
+
+| | bytes |
+|---|---|
+| the page and its fonts, before the press | 95,367 |
+| after the press, everything | 5,672,588 |
+| of which pyodide.asm.wasm | 2,992,022 |
+| of which python_stdlib.zip | 2,306,644 |
+| of which pyodide.asm.js | 241,135 |
+
+The three runtime files are 5,539,801 bytes - 5.28 MiB, which is what "about 5.6 MB" is
+rounding. The claim holds.
+
+A `preconnect` and a `dns-prefetch` for the CDN host are now in the page head, so the DNS and
+TLS round trips can happen while the page loads instead of when the runtime is asked for. Their
+effect is **not measured here**: this machine's DNS and TLS to that host are already warm in
+every run, and the difference is smaller than the run-to-run spread of the first press. It is
+recorded as a change with no number rather than as an improvement.
