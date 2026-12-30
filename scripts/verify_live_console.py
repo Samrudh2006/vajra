@@ -74,7 +74,7 @@ def _timing(js, cmd):
 
 
 def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
-          from_landing=False):
+          from_landing=False, block_fonts=False):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -118,6 +118,48 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
 
         cmd("Page.enable")
         cmd("Runtime.enable")
+        cmd("Network.enable")
+        if block_fonts:
+            # the two questions this answers: what the webfonts cost a first-time visitor, and
+            # what the page does without them. Blocking at the network layer is the only way
+            # to see the second without editing the page that ships.
+            cmd("Network.setBlockedURLs", urls=["*fonts/*"])
+        # layout shift has to be observed from the document's own start, so the observer is
+        # installed before the navigation rather than after the load it is measuring
+        cmd("Page.addScriptToEvaluateOnNewDocument", source="""(() => {
+            window.__cls = 0;
+            window.__clsWho = [];
+            const name = (n) => {
+              if (!n) return 'a removed node';
+              const cls = (n.getAttribute && n.getAttribute('class')) || '';
+              const id = (n.getAttribute && n.getAttribute('id')) || '';
+              const parent = n.parentElement;
+              const where = parent ? parent.tagName.toLowerCase() +
+                    (((parent.getAttribute && parent.getAttribute('id')) || '')
+                      ? '#' + parent.getAttribute('id') : '') : '';
+              return n.tagName.toLowerCase() + (id ? '#' + id : '') +
+                     (cls ? '.' + String(cls).split(' ').join('.') : '') +
+                     (where ? ' in ' + where : '');
+            };
+            try {
+              new PerformanceObserver((list) => {
+                for (const e of list.getEntries()) {
+                  if (e.hadRecentInput) continue;
+                  window.__cls += e.value;
+                  if (e.value >= 0.004) {
+                    window.__clsWho.push({
+                      value: Number(e.value.toFixed(4)),
+                      what: (e.sources || []).map(s => name(s.node) + ' ' +
+                            Math.round(s.previousRect.width) + 'x' +
+                            Math.round(s.previousRect.height) + ' -> ' +
+                            Math.round(s.currentRect.width) + 'x' +
+                            Math.round(s.currentRect.height)).slice(0, 3)
+                    });
+                  }
+                }
+              }).observe({type: 'layout-shift', buffered: true});
+            } catch (e) { window.__cls = null; }
+        })()""")
         started = time.time()
         cmd("Page.navigate", url=url)
         for _ in range(120):
@@ -193,7 +235,8 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                       % (js("location.href"),), file=sys.stderr)
                 return 1
             print("  one click -> %s in %.0f ms, with the field and the button a stranger "
-                  "needs" % (landed, (time.time() - clicked_at) * 1000))
+                  "needs%s" % (landed, (time.time() - clicked_at) * 1000,
+                               ", webfonts blocked" if block_fonts else ""))
 
         def verdict_for(output_text, secret):
             js("""(() => {
@@ -299,6 +342,13 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
             print("FAIL the verdict did not move with the input: %r against %r and %r"
                   % (leak, refusal, other_secret), file=sys.stderr)
             return 1
+        if timing:
+            cls = js("window.__cls")
+            print("  layout shift on the way  -> %s%s"
+                  % ("not measured" if cls is None else "%.3f" % cls,
+                     " (webfonts blocked)" if block_fonts else ""))
+            for shift in (js("window.__clsWho") or []):
+                print("      %.4f from %s" % (shift["value"], ", ".join(shift["what"])))
         print("ok  the deployed page answers from the visitor's own input: three cases, "
               "three answers, no account and nothing uploaded")
         return 0
@@ -313,6 +363,9 @@ def main():
     parser.add_argument("--browser", default=CHROME)
     parser.add_argument("--timing", action="store_true",
                         help="also print what the page costs: the click and the bytes")
+    parser.add_argument("--block-fonts", action="store_true",
+                        help="refuse every webfont request, to measure what they cost and "
+                             "what the page does without them")
     parser.add_argument("--from-landing", action="store_true",
                         help="start on the landing page and click the way a visitor does; "
                              "the URL is then the landing page, not the console")
@@ -326,7 +379,7 @@ def main():
     if args.from_landing and args.url == DEFAULT_URL:
         url = DEFAULT_URL.rsplit("/", 1)[0] + "/"
     return drive(url, args.shot, browser=args.browser, timing=args.timing,
-                 from_landing=args.from_landing)
+                 from_landing=args.from_landing, block_fonts=args.block_fonts)
 
 
 if __name__ == "__main__":

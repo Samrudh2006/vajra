@@ -101,3 +101,32 @@ and the later ones do not, which is why the spread is three-fold and why one sam
 been a number nobody could check. The drive also fails if the click does not land on the
 console or the console has no field and no button, so the number cannot outlive the thing it
 measures.
+
+## What the webfonts cost, and what the drive's layout shift actually is
+
+Two runs of the same drive, one with every webfont request refused at the network layer
+(`--block-fonts`), answer the question the scores above only guessed at.
+
+| | webfonts served | webfonts blocked |
+|---|---|---|
+| first load | 205,353 bytes | 112,799 bytes |
+| fonts inside it | 91,592 bytes (45%) | 0 |
+| landing page, navigate to complete | 522, 162, 217 ms | 183, 144, 361 ms |
+| the one click, landing to console | 346, 126, 243 ms | 110, 93, 235 ms |
+
+The bytes are exact and reproducible: the webfonts are 91,592 bytes, 45% of what a first-time
+visitor downloads. The timings are not: three runs each overlap almost completely (median click
+243 ms with fonts, 110 ms without, but the fastest run with fonts is 126 ms and the slowest
+without is 235 ms). On this machine, at three runs, the time cost of the fonts is not separable
+from the run-to-run variance, so the honest statement is the byte count and not a millisecond
+figure. Settling it needs more runs than a fire has, or a throttle.
+
+The layout shift the drive reports is a different matter, and it is not the fonts. The probe
+now names the element that moved: `p.note` inside `div#judge`, growing 0x0 to 596x35 and back
+to 0x0, and it appears with the webfonts blocked as well. It tracks the verdict panel opening
+and closing between the drive's own scripted clicks - `element.click()` produces an untrusted
+event, so the browser does not mark it as recent input and does not exclude it from CLS, which
+a real click would. So the 0.016 is an artifact of driving the page with script rather than a
+cost a visitor pays; the earlier claim that a 0.027 shift was the font swap was the same
+artifact being read as a font problem. What would settle it is a drive that dispatches real
+input events through the browser's input domain, which is not what this one does.
