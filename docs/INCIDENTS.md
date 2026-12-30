@@ -564,3 +564,21 @@ What the lane did: left `a18a269` as the head, since the tree it names passed al
 locally, and watched whether the next push produced a run. A commit whose CI never ran is not
 a green commit, and the honest record is that it is unverified until a later push gives CI
 something to run.
+
+## 2026-12-31: build.json names a sha before the page is published
+
+`ba250f3` was pushed at 00:16Z. Within two minutes `build.json` on the served site named
+`ba250f3268e3884751c61b9ffb7b36cef8f99e36`, and `egress.html` on the served site did not yet
+carry the sentence that commit added. Seventy-five seconds later it did.
+
+The cause is the order of the two jobs, not a fault: the stamp workflow writes `build.json`
+into the repository and commits it, and Pages publishes that commit when its own build
+finishes. So `build.json` proves the stamp ran. It does not prove the page a visitor is
+reading has changed.
+
+The rule that follows, for every lane that reports a deploy: **read the page, not only the
+stamp.** The check this lane uses after every push is the page's own words - a string the
+commit added, fetched from the served URL - and only then `build.json` as the second signal.
+Tonight's earlier false negative had the same shape one layer down: `verify_ci_status.py`
+called a queued CI run a missing one, because the thing that reports a state is not the thing
+that carries it.
