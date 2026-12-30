@@ -197,7 +197,10 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
     ran = 0
     unverified = 0
     excluded = _exclusions(profile)
-    known = {os.path.relpath(path, ROOT) for path, _extra in guards()}
+    # forward slashes on every platform: the exclusion list is written that way, and on
+    # Windows os.path.relpath hands back scripts\\check_live.py, which matched nothing and
+    # made a real exclusion look like an exclusion of a guard that does not exist
+    known = {os.path.relpath(path, ROOT).replace(os.sep, "/") for path, _extra in guards()}
     for name in sorted(excluded):
         entry = excluded[name] if isinstance(excluded[name], dict) else {}
         if name not in known:
