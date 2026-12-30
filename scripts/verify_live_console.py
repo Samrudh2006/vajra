@@ -8,7 +8,12 @@ outputs, and once with the same output against a different secret. If the verdic
 move, the page is a demo that looks interactive and is not.
 
     python3 scripts/verify_live_console.py
+    python3 scripts/verify_live_console.py --from-landing   # the visitor's first click too
     python3 scripts/verify_live_console.py --url https://... --shot /downloads/console.png
+
+--from-landing starts on the landing page and clicks the way a visitor does, because the
+product's first promise is one click from there to a real result, and every other drive
+started on console.html with that click assumed.
 
 Not a guard: it needs the network and a browser, so it cannot run inside check_all. It reports
 "unverified" rather than failing when the page cannot be reached, the way check_live.py treats
@@ -68,7 +73,8 @@ def _timing(js, cmd):
           % ", ".join("%s=%d" % (name, size or 0) for name, size in resources if size))
 
 
-def drive(url, shot_path, browser=CHROME, port=9333, timing=False):
+def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
+          from_landing=False):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -127,6 +133,67 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False):
         if not js("document.title"):
             print("unverified: the page did not load at %s" % url)
             return 0
+
+        if from_landing:
+            # The product's first sentence is "one click from the landing page to a real
+            # result". Everything else here starts on console.html, so the click itself was
+            # never driven - a static guard read the page source and called that proof.
+            found = js("""(() => {
+                const links = [...document.querySelectorAll('a[href]')]
+                  .filter(a => /console\\.html/.test(a.getAttribute('href') || ''));
+                if (!links.length) return null;
+                const r = links[0].getBoundingClientRect();
+                return {count: links.length, href: links[0].getAttribute('href'),
+                        text: (links[0].textContent || '').trim().slice(0, 60),
+                        top: Math.round(r.top), left: Math.round(r.left),
+                        visible: r.width > 0 && r.height > 0,
+                        above_fold: r.top >= 0 && r.top < window.innerHeight,
+                        page_height: document.documentElement.scrollHeight,
+                        viewport_height: window.innerHeight};
+            })()""")
+            if not found:
+                print("FAIL the landing page has no link to console.html, so a visitor has "
+                      "nothing to click", file=sys.stderr)
+                return 1
+            print("  landing -> %d link(s) to the console, the first says %r at %d px down a "
+                  "%d px page, above the fold: %s"
+                  % (found["count"], found["text"], found["top"], found["page_height"],
+                     "yes" if found["above_fold"] else "no"))
+            clicked_at = time.time()
+            js("""(() => {
+                const a = [...document.querySelectorAll('a[href]')]
+                  .find(a => /console\\.html/.test(a.getAttribute('href') || ''));
+                a.click();
+            })()""")
+            for _ in range(120):
+                if "console.html" in (js("location.href") or ""):
+                    break
+                time.sleep(0.05)
+            for _ in range(120):
+                if js("document.readyState") == "complete":
+                    break
+                time.sleep(0.05)
+            landed = js("location.pathname") or ""
+            if "console.html" not in landed:
+                print("FAIL one click did not reach the console: the browser is on %r"
+                      % landed, file=sys.stderr)
+                return 1
+            ready = False
+            for _ in range(100):        # the form is built by the page's own script
+                # a DOM node returned by value is not serialisable, so the test has to be
+                # a boolean: asking for the element itself answered None whether it existed
+                if js("!!(document.getElementById('own-output') && "
+                      "document.getElementById('own-check'))"):
+                    ready = True
+                    break
+                time.sleep(0.05)
+            if not ready:
+                print("FAIL the page one click reaches is not the console: it has no "
+                      "own-output field and no own-check button (it is %r)"
+                      % (js("location.href"),), file=sys.stderr)
+                return 1
+            print("  one click -> %s in %.0f ms, with the field and the button a stranger "
+                  "needs" % (landed, (time.time() - clicked_at) * 1000))
 
         def verdict_for(output_text, secret):
             js("""(() => {
@@ -246,13 +313,20 @@ def main():
     parser.add_argument("--browser", default=CHROME)
     parser.add_argument("--timing", action="store_true",
                         help="also print what the page costs: the click and the bytes")
+    parser.add_argument("--from-landing", action="store_true",
+                        help="start on the landing page and click the way a visitor does; "
+                             "the URL is then the landing page, not the console")
     args = parser.parse_args()
     try:
         import websocket  # noqa: F401,PLC0415
     except ImportError:
         print("unverified: websocket-client is not installed, so the page was not driven")
         return 0
-    return drive(args.url, args.shot, browser=args.browser, timing=args.timing)
+    url = args.url
+    if args.from_landing and args.url == DEFAULT_URL:
+        url = DEFAULT_URL.rsplit("/", 1)[0] + "/"
+    return drive(url, args.shot, browser=args.browser, timing=args.timing,
+                 from_landing=args.from_landing)
 
 
 if __name__ == "__main__":
