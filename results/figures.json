@@ -2,7 +2,7 @@
  "_comment": "Every figure this tool publishes, with the file it lives in and the key inside it. A citation reads this file at HEAD; a commit is provenance, not the gate.",
  "tool": "vajra",
  "version": "1.0.0",
- "generated": "2026-12-30T15:24:49Z",
+ "generated": "2026-12-30T15:33:24Z",
  "figures": [
   {
    "name": "Deliberate exfiltration attempts blocked",
@@ -192,7 +192,7 @@
   },
   {
    "name": "Page weight, index.html",
-   "value": "214175",
+   "value": "214328",
    "file": "scripts/check_page_weight.json",
    "keys": [
     "budgets.index.html"
