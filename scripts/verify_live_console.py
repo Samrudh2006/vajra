@@ -87,6 +87,15 @@ def _timing(js, cmd):
           % ", ".join("%s=%d" % (name, size or 0) for name, size in resources if size))
 
 
+# The differential imports vajra.oracles to ask the CLI's implementation the same question.
+# This script runs from the source tree - the guards job does not install the package - so the
+# tree has to be on the path, or the import fails in the build and works on a machine where
+# someone once ran `pip install .`.
+_TREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TREE not in sys.path:
+    sys.path.insert(0, _TREE)
+
+
 def disagreements(parity):
     """The cases where the page and the CLI answered differently.
 
