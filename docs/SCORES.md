@@ -147,3 +147,39 @@ in two of three runs with fonts and in none of the runs without them is the font
 small, real, and not removed by the preload. The throttle is what makes those numbers worth
 reading - unthrottled, the same three-run comparison had the fastest with-fonts run beating the
 slowest without.
+
+## The font decision, with the option that turned out not to exist
+
+The three options were self-hosting, subsetting and dropping. Measured, in that order:
+
+**Self-hosting is already the case.** `fonts/fonts.css` names only relative files, it contains no
+`http`, and the drive's resource list shows the faces served from the same origin as the page.
+No third-party origin, no separate DNS/TCP/TLS on a first visit.
+
+**Dropping has nothing behind it.** No click cost (median 250 ms with fonts against 248 without,
+at a 4x throttle), about 90 ms of load inside overlapping ranges, and a 0.007 shift that the
+preload does not remove. Nothing there argues for removing the typography.
+
+**Subsetting is not available in this repository.** The faces in use are already subsets -
+Archivo SemiBold 253 glyphs, Fraunces 236, JetBrains Mono 373 - and the *source* faces are not
+here. Listed by family name from the files themselves:
+
+```
+fonts/subset/Archivo.woff2          Archivo SemiBold    253 glyphs    29,288 bytes
+fonts/subset/Fraunces-600.woff2     Fraunces            236 glyphs    33,104 bytes
+fonts/subset/Mono.woff2             JetBrains Mono      373 glyphs    28,300 bytes
+fonts/368013b051c0.woff2            Fraunces            245 glyphs    67,380 bytes
+fonts/44173cfba7d2.woff2            Mandali           1,094 glyphs   135,600 bytes
+fonts/5e7310ec4b6d.woff2            Ramabhadra        1,095 glyphs   136,516 bytes
+```
+
+The only full-size faces in the tree are Mandali, Ramabhadra and Newsreader, none of which the
+pages load. Re-cutting Archivo or JetBrains Mono would mean fetching the originals from the
+network at build time, which is a dependency and a licence question rather than a font-size
+change - and `check_font_coverage.py`'s ALLOWED comment already said so for the arrow, before
+this was measured.
+
+So the answer to the choice is: keep the fonts, hand-cut, and keep the guard. The hand-cut
+subsets can still drift from the page text, and that is what `check_font_coverage.py` catches
+after the fact; making the cut reproducible is worth doing only if the source faces are added to
+the repository first, which is a separate decision with a licence attached.
