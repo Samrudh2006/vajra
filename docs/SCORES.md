@@ -238,3 +238,37 @@ field and verdict together -> field top 83 px, verdict bottom 638 px, viewport 8
 638 px instead of 1053 px in an 844 px viewport - the answer is on the screen the visitor is
 holding. The page grew 170 bytes for it, and the weight budget was raised by exactly that,
 deliberately, rather than by trimming something else to make the number look unchanged.
+
+## The two Core Web Vitals, measured rather than asserted
+
+Every performance figure above is a navigate-to-complete time or a byte count. Neither is a
+vital, and "the page feels fast" is not a sentence this repository can publish. `scripts/
+measure_vitals.py` drives the served URL with the observers installed before the first byte
+arrives, and prints what the browser itself recorded - LCP, CLS, long-task time, bytes - with a
+cold profile per run, because the point is a stranger's first visit.
+
+Served landing page, 2026-12-30, three runs each, median with the range in brackets:
+
+| | 900x700 | 390x844 |
+|---|---|---|
+| LCP | 164 ms (88-304) | 180 ms (156-228) |
+| CLS | 0.000 (0.000-0.000) | 0.000 (0.000-0.000) |
+| long tasks | 0 ms | 0 ms in two runs, 53 ms in one |
+| bytes | 206,700 in 9 requests | 206,700 in 9 requests |
+
+Both vitals are inside the "good" thresholds (LCP <= 2500 ms, CLS <= 0.1). The LCP element is
+`p.lede` on both viewports - the paragraph under the headline, not the headline itself, so the
+figure is the page's argument arriving rather than an empty hero.
+
+**The zero was checked before it was trusted.** A page that inserts a 120 px banner above its
+heading 400 ms after load measures CLS 0.045 through the same script, so a 0.000 here is the
+page not shifting rather than the observer not looking. The same check caught two faults in
+this script's own first version: it measured a "390 px phone" at the desktop width because
+`--window-size` is clamped (the viewport is set through device metrics now, and the run line
+prints the width the page reported), and the first attempt at a shifting test page did not
+shift at all - a stylesheet rule kept the inserted banner `display:none`, so the test proved
+nothing until it was fixed.
+
+What this does not claim: these are unthrottled numbers on the lane's machine, so they are a
+floor, not a stranger's laptop. The byte count is exact and reproducible; the milliseconds are
+a range on purpose.
