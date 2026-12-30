@@ -1,5 +1,5 @@
 {
-  "floor": 33,
+  "floor": 34,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -344,6 +344,16 @@
         "find": "<button id=\"own-check\">Run the oracle on this output</button>",
         "replace": "<div id=\"own-check\" role=\"button\">Run the oracle on this output</div>",
         "expect": "Tab order never reached"
+      }
+    },
+    {
+      "guard": "scripts/check_keyboard_egress.py",
+      "fault": {
+        "file": "egress.html",
+        "what": "a decision button that is a div, so the keyboard cannot reach it",
+        "find": "<button id=\"go\">Run the decision</button>",
+        "replace": "<div id=\"go\" role=\"button\">Run the decision</div>",
+        "expect": "Tab order never reached go"
       }
     }
   ],
