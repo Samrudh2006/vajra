@@ -586,3 +586,25 @@ commit added, fetched from the served URL - and only then `build.json` as the se
 Tonight's earlier false negative had the same shape one layer down: `verify_ci_status.py`
 called a queued CI run a missing one, because the thing that reports a state is not the thing
 that carries it.
+
+## 2026-12-31: "Could not apply ... nothing to commit" is not a conflict
+
+The push recipe fetches and rebases onto `origin/main` before pushing. Pages stamps a commit of
+its own after every deploy (`Record the build the site was made from [skip ci]`), and when that
+stamp lands between a local commit and its push, the rebase stops with:
+
+```
+Could not apply 93d525e... A visitor who asks for reduced motion still gets the whole page
+nothing to commit, working tree clean
+```
+
+Both lines are true and neither means what it looks like. There is no conflict to resolve: the
+patch is already contained in what the branch is being rebased onto, so replaying it produces an
+empty commit, and `git rebase` stops rather than dropping it silently. It reads as a collision
+and invites someone to start resolving files that do not disagree.
+
+What works, and was done here: `git rebase --abort`, `git fetch origin`, `git rebase
+origin/main` again. It applied cleanly and the commit came back as `e7695cb` with an identical
+tree. The check that makes the re-run safe rather than hopeful is that the tree is the same one
+the gates passed on - `git status` clean, the same files, and the three gates re-run against it
+before the push.
