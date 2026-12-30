@@ -107,14 +107,37 @@ PROBE = r"""(() => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) continue;
     if (r.width < 24 || r.height < 24) {
+      // WCAG 2.5.8 is about the target a visitor has to hit. A helper parked offscreen or
+      // hidden from assistive technology is not one, and counting it as a violation is how a
+      // page ends up carrying a tolerance nobody can explain. The reason is recorded with the
+      // element so the report can name it rather than add one to a number.
+      let hiddenBy = '';
+      for (let node = el; node && node !== document.body; node = node.parentElement) {
+        if (node.getAttribute && node.getAttribute('aria-hidden') === 'true') { hiddenBy = 'aria-hidden'; break; }
+      }
+      if (!hiddenBy && getComputedStyle(el).opacity === '0') hiddenBy = 'opacity 0';
+      if (!hiddenBy && (r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth ||
+                        r.top >= window.innerHeight)) hiddenBy = 'offscreen';
       small.push({selector: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''),
-                  w: Math.round(r.width), h: Math.round(r.height),
+                  w: Math.round(r.width), h: Math.round(r.height), hidden: hiddenBy,
                   label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40)});
     }
   }
   return {checked: checked, failures: out, overflow: overflow, clientWidth: root.clientWidth,
           wide: wide, small: small};
 })()"""
+
+
+def small_targets(small):
+    """Split the controls under 24 px into the ones a visitor must hit and the ones hidden.
+
+    WCAG 2.5.8 exempts a target that is not visible. The drive used to print the count and
+    pass either way, so a 20 px button on a page would have gone out with a line that said
+    "2 control(s) under 24 px" and no verdict about it.
+    """
+    targets = [s for s in small if not s.get("hidden")]
+    helpers = [s for s in small if s.get("hidden")]
+    return targets, helpers
 
 
 def run(url, theme, port, inject=None, interact=None, size="1280,900", state_js=None):
@@ -277,6 +300,7 @@ def main() -> int:
     themes = [args.theme] if args.theme else ["light", "dark"]
     problems = 0
     checked_total = 0
+    helpers_total = 0
     for theme in themes:
         for i, page in enumerate(PAGES):
             url = args.base.rstrip("/") + "/" + page
@@ -300,22 +324,32 @@ def main() -> int:
                   print("      overflows by %d px: %s %r"
                         % (wide["right"] - got.get("clientWidth", 0), wide["selector"],
                            wide["text"]))
-              for small in got["small"]:
-                  print("      small control: %s %dx%d %r"
-                        % (small["selector"], small["w"], small["h"], small["label"]))
+              targets, helpers = small_targets(got["small"])
+              for small in targets:
+                  print("      under 24 px and a visitor must hit it: %s %dx%d %r"
+                        % (small["selector"], small["w"], small["h"], small["label"]),
+                        file=sys.stderr)
+              for small in helpers:
+                  print("      small, but not a target (%s): %s %dx%d %r"
+                        % (small["hidden"], small["selector"], small["w"], small["h"],
+                           small["label"]))
               for fail in worst:
                   print("      %.2f:1 (needs %.1f) %s  %r  %s on %s"
                         % (fail["ratio"], fail["need"], fail["selector"], fail["text"],
                            fail["fg"], fail["bg"]))
               if got.get("state"):
                   print("      the page said: %r" % got["state"])
-              problems += len(got["failures"])
+              problems += len(got["failures"]) + len(targets)
+              helpers_total += len(helpers)
     if problems:
-        print("FAIL %d painted text pair(s) under AA across %d element(s) examined"
-              % (problems, checked_total), file=sys.stderr)
+        print("FAIL %d problem(s) across %d element(s) examined: painted text under AA, or a "
+              "control a visitor has to hit below 24 px" % (problems, checked_total),
+              file=sys.stderr)
         return 1
-    print("ok  %d painted element(s) across 3 pages in %s: every text pair at AA or better"
-          % (checked_total, " and ".join(themes)))
+    print("ok  %d painted element(s) across 3 pages in %s: every text pair at AA or better, "
+          "and every control a visitor has to hit is at least 24 px (%d hidden helper(s) "
+          "under it, each named above with the reason it is not a target)"
+          % (checked_total, " and ".join(themes), helpers_total))
     return 0
 
 
