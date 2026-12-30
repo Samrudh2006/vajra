@@ -1,5 +1,5 @@
 {
-  "floor": 32,
+  "floor": 33,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -334,6 +334,16 @@
         "find": "def main(argv=None) -> int:",
         "replace": "def main() -> int:",
         "expect": "main(argv=None)"
+      }
+    },
+    {
+      "guard": "scripts/check_keyboard_drive.py",
+      "fault": {
+        "file": "console.html",
+        "what": "a run control that is a div rather than a button, so the keyboard cannot reach it",
+        "find": "<button id=\"own-check\">Run the oracle on this output</button>",
+        "replace": "<div id=\"own-check\" role=\"button\">Run the oracle on this output</div>",
+        "expect": "Tab order never reached"
       }
     }
   ],
