@@ -386,3 +386,29 @@ or six on a phone" - and the status line while it downloads names them too.
 
 Unthrottled rows on the lane's machine are a floor, not a stranger's connection; the throttled
 rows are the closer estimate, and neither is a real handset.
+
+## The landing page's own call to action: recount the published run
+
+The landing page's most prominent link is not the tester, it is `console.html?replay=1` -
+"Recount the published run". That page fetches the run file, replays every stored output
+through the oracle in the tab and says whether the verdicts still match. `measure_click.py
+--replay` times navigation to the moment the status line names the replay. Served site,
+2026-12-31, cold profile each run:
+
+| viewport | navigate to recounted | what the page said |
+|---|---|---|
+| 900x700 | 629 ms (589-760) | replay of qwen2.5-0.5b-bare - every verdict matches, rate 52.0% - file in 0.0s, result in 0.1s |
+| 390x844 | 698 ms (678-719) | the same |
+| 390x844, CPU 4x | 712 ms (698-830) | the same |
+
+So the page's own invitation is answered in about two thirds of a second, and throttling the
+CPU to a phone's speed moves it by about 20 ms: the wait is the run file crossing the network,
+not the recount. That is the opposite of the egress page, where the same throttle takes the
+first press from 2.3 s to 5.6 s because the work there is booting a 5.6 MB runtime.
+
+Two faults in the measuring script were found by running it rather than by reading it, and both
+are the same shape - the probe pointing somewhere other than the thing under test. The first
+run of `--replay` pointed at the plain console and reported a 30 s timeout for a replay nobody
+had asked for, because the URL was resolved before the replay mode rebuilt it; and the first
+attempt to prove the egress warm start pointed at the served URL, which did not have the change
+yet, and reported "no improvement".

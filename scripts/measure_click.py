@@ -138,9 +138,35 @@ EGRESS_PROBE = r"""
 """
 
 
+# the replay page is the landing page's own call to action: console.html?replay=1 fetches the
+# run file and recounts every stored output. Nothing is pressed, so the number is navigation
+# plus the fetch plus the recount, measured to the moment the status line names the replay.
+REPLAY_PROBE = r"""
+(async () => {
+  const status = document.getElementById('status');
+  if (!status) return JSON.stringify({ error: 'the page has no status line, so there is '
+                                              + 'nothing to wait for' });
+  const deadline = performance.now() + 30000;
+  const state = await new Promise(resolve => {
+    function poll() {
+      const text = status.textContent.trim();
+      if (/^replay of /.test(text)) return resolve('recounted');
+      if (/^replay failed/.test(text)) return resolve('failed');
+      if (performance.now() > deadline) return resolve('timeout');
+      requestAnimationFrame(poll);
+    }
+    poll();
+  });
+  return JSON.stringify({ ms: Math.round(performance.now()), state: state,
+                          status: status.textContent.trim().slice(0, 120),
+                          rate: (document.getElementById('f-pub') || {}).textContent || '' });
+})()
+"""
+
+
 def _ws(url):
     import websocket  # noqa: PLC0415 - only needed when this runs
-    return websocket.create_connection(url, timeout=30)
+    return websocket.create_connection(url, timeout=90)
 
 
 def one_run(url, width, height, port, probe=PROBE, warm=False, from_landing=False,
@@ -246,6 +272,9 @@ def main(argv=None):
     parser.add_argument("--from-landing", action="store_true",
                         help="start on the landing page and click through, so the number is the "
                              "whole visitor path rather than the console alone")
+    parser.add_argument("--replay", action="store_true",
+                        help="time the landing page's own call to action: console.html?replay=1 "
+                             "fetching the run file and recounting every stored output")
     parser.add_argument("--throttle", type=int, default=0,
                         help="CPU throttling rate, the way Lighthouse simulates a mid-range "
                              "phone; a narrow viewport on this machine is not a phone")
@@ -265,6 +294,15 @@ def main(argv=None):
         args.url = "https://samrudh2006.github.io/vajra/egress.html"
     url = "https://samrudh2006.github.io/vajra/egress.html" if args.control else args.url
     probe = EGRESS_PROBE if args.page == "egress" else PROBE
+    if args.replay:
+        # the url was already resolved above, so it has to be rebuilt here too: the first run of
+        # this mode pointed the probe at the plain console and reported a 30 s timeout for a
+        # replay that had never been asked for
+        url = args.url.split("?")[0].rstrip("/")
+        if url == DEFAULT_URL.rstrip("/"):
+            url = "https://samrudh2006.github.io/vajra/console.html"
+        url += "?replay=1"
+        probe = REPLAY_PROBE
     runs = []
     for index in range(args.runs):
         data, problem = one_run(url, width, height, 9500 + index, probe,
@@ -274,6 +312,11 @@ def main(argv=None):
             print("unverified: run %d did not measure anything (%s)" % (index + 1, problem))
             continue
         runs.append(data)
+        if args.replay:
+            print("run %d  viewport %dx%d  navigate to recounted %5d ms  %s  %r"
+                  % (index + 1, data["w"], data["h"], data["ms"], data.get("state", ""),
+                     data.get("status", "")[:60]))
+            continue
         if data["ms"] < 0:
             print("run %d  viewport %dx%d  no verdict within 5 s - the probe timed out"
                   % (index + 1, data["w"], data["h"]))
@@ -290,6 +333,19 @@ def main(argv=None):
     if not runs:
         print("unverified: no run produced a measurement, so nothing was concluded")
         return 3
+    if args.replay:
+        times = [run["ms"] for run in runs if run.get("state") == "recounted"]
+        states = sorted({run.get("state", "?") for run in runs})
+        if not times:
+            print("\nno run reached a recount (%s), so there is no number to report"
+                  % ", ".join(states))
+            return 0
+        print("\nnavigate to recounted: median %d ms, range %d-%d ms over %d run(s) at %dx%d%s"
+              % (statistics.median(times), min(times), max(times), len(times), runs[0]["w"],
+                 runs[0]["h"],
+                 ", CPU throttled %dx" % args.throttle if args.throttle else ""))
+        print("measured at %s, cold profile per run" % url)
+        return 0
     times = [run["ms"] for run in runs if run["ms"] >= 0]
     if not times:
         print("\nno run reached a verdict, so there is no press-to-verdict time to report")
