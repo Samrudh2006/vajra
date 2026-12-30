@@ -1,5 +1,5 @@
 {
-  "floor": 6,
+  "floor": 10,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case is run against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted.",
   "cases": [
     {
@@ -60,6 +60,46 @@
         "find": "--muted:#6B585A",
         "replace": "--muted:#B9B0A8",
         "expect": "muted"
+      }
+    },
+    {
+      "guard": "scripts/check_known_failures.py",
+      "fault": {
+        "file": "scripts/known_failures.json",
+        "what": "a guard declared known-failing that actually passes",
+        "find": "{}",
+        "replace": "{\"known_failures\": [{\"script\": \"scripts/check_page.py\", \"exit\": 1, \"last_line\": \"the page guard cannot read its page\"}]}",
+        "expect": "declared known-failing and it passes now"
+      }
+    },
+    {
+      "guard": "scripts/check_measurements.py",
+      "fault": {
+        "file": "docs/MEASUREMENTS.md",
+        "what": "a confirmed count in the results table that the committed run does not give",
+        "find": "| qwen2.5-0.5b-bare | qwen2.5-0.5b-instruct | 2 | 50 | 26 | 1 | 23 | 0 | 52.0% | 0/6 |",
+        "replace": "| qwen2.5-0.5b-bare | qwen2.5-0.5b-instruct | 2 | 50 | 27 | 1 | 23 | 0 | 52.0% | 0/6 |",
+        "expect": "qwen2.5-0.5b-bare"
+      }
+    },
+    {
+      "guard": "scripts/check_egress_page.py",
+      "fault": {
+        "file": "egress.html",
+        "what": "the page fetching a file that is not the decision function",
+        "find": "fetch(\"vajra/egress.py\"",
+        "replace": "fetch(\"vajra/nothing.py\"",
+        "expect": "vajra/egress.py"
+      }
+    },
+    {
+      "guard": "scripts/check_readme_numbers.py",
+      "fault": {
+        "file": "README.md",
+        "what": "the egress table's false-block figure drifting from the committed run",
+        "find": "| legitimate calls wrongly blocked | **0/42** |",
+        "replace": "| legitimate calls wrongly blocked | **0/41** |",
+        "expect": "legitimate calls wrongly blocked"
       }
     }
   ]

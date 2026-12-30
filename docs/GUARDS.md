@@ -219,9 +219,17 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Six guards have a case today and the run prints `N of 40 guard(s) have a
-planted-fault case (floor 6)` every time, so the gap between "a break is written down" and "a
+the guard's own words. Ten guards have a case today and the run prints `N of 40 guard(s) have a
+planted-fault case (floor 10)` every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
 build. A guard added without a case does not lower the floor, it just leaves the count short.
+
+Three of the first ten cases were wrong before they were right, and the harness said so each
+time rather than counting a pass: a known-failure entry keyed the wrong way (the loader reads
+`known_failures` as a list, so the guard saw an empty baseline), a prose figure in
+MEASUREMENTS.md that the guard does not own (it checks the metric rows), and a caption in the
+README rather than the results table beside it. Each was re-pointed at the guard's actual
+subject; the wrong versions are the reason the harness requires the guard's own words and not
+merely a non-zero exit.
