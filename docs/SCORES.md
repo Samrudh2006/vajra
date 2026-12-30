@@ -80,3 +80,24 @@ answer - so an h2-capable client works through the proxy and an h2-only one woul
 - Nothing checks this file. No guard reads it, because Lighthouse numbers depend on the machine and the network, so a guard would either be flaky or assert a constant. That is why each row names its date and commit: the reader can see how old the number is, and the missing guard is stated rather than implied.
 - Mobile emulation only. Desktop scores are higher and are not shown here.
 - Lighthouse measures the page, not the tool. A 100 here says the page loads fast and is marked up correctly. It says nothing about whether the analyser behind it is right, which is what the measured tables on the page are for.
+
+## The visitor's path, as three numbers
+
+Lighthouse measures a page. The product's first promise is a path - one click from the landing
+page to a real result - and nothing recorded what that costs. `scripts/verify_live_console.py
+--from-landing --timing` drives it and prints the numbers, so they can be re-taken rather than
+remembered.
+
+Measured at `6723bca` against the deployed site, four runs in a headless Chrome with a cold
+profile on the lane's machine:
+
+| what | runs | bytes |
+|---|---|---|
+| landing page, navigate to complete | 565, 392, 177, 174 ms | 205,353 first load, 91,592 of it fonts |
+| the one click, landing to console.html | 320, 339, 154, 88 ms | - |
+
+Read them as a page cost, not a network claim: the first run of a session pays for the fonts
+and the later ones do not, which is why the spread is three-fold and why one sample would have
+been a number nobody could check. The drive also fails if the click does not land on the
+console or the console has no field and no button, so the number cannot outlive the thing it
+measures.
