@@ -379,5 +379,10 @@ That is the number the egress page's warm start exists for: at 5.6 seconds on a 
 phone, a visitor who has to wait after pressing would reasonably conclude the page is broken,
 and warming the runtime while they type is what moves that wait off the press.
 
+The page's own copy said "about two seconds to start on a laptop, longer on a phone", which is
+true and useless: a visitor who reads "longer" and then waits nearly six seconds concludes the
+page is broken, not slow. It now names both numbers - "about two seconds on a laptop and five
+or six on a phone" - and the status line while it downloads names them too.
+
 Unthrottled rows on the lane's machine are a floor, not a stranger's connection; the throttled
 rows are the closer estimate, and neither is a real handset.
