@@ -143,7 +143,8 @@ def _ws(url):
     return websocket.create_connection(url, timeout=30)
 
 
-def one_run(url, width, height, port, probe=PROBE, warm=False, from_landing=False):
+def one_run(url, width, height, port, probe=PROBE, warm=False, from_landing=False,
+            throttle=0):
     profile = tempfile.mkdtemp(prefix="vajra-click-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -187,6 +188,8 @@ def one_run(url, width, height, port, probe=PROBE, warm=False, from_landing=Fals
         cmd("Runtime.enable")
         cmd("Emulation.setDeviceMetricsOverride", width=width, height=height,
             deviceScaleFactor=3 if width < 600 else 1, mobile=width < 600)
+        if throttle:
+            cmd("Emulation.setCPUThrottlingRate", rate=throttle)
         if warm:
             cmd("Page.addScriptToEvaluateOnNewDocument", source="window.__warm = true;")
         start_url = url
@@ -243,6 +246,9 @@ def main(argv=None):
     parser.add_argument("--from-landing", action="store_true",
                         help="start on the landing page and click through, so the number is the "
                              "whole visitor path rather than the console alone")
+    parser.add_argument("--throttle", type=int, default=0,
+                        help="CPU throttling rate, the way Lighthouse simulates a mid-range "
+                             "phone; a narrow viewport on this machine is not a phone")
     parser.add_argument("--warm", action="store_true",
                         help="touch the form first and wait, which is what a visitor who types "
                              "does; the page warms its runtime on the first touch")
@@ -262,7 +268,8 @@ def main(argv=None):
     runs = []
     for index in range(args.runs):
         data, problem = one_run(url, width, height, 9500 + index, probe,
-                                warm=args.warm, from_landing=args.from_landing)
+                                warm=args.warm, from_landing=args.from_landing,
+                                throttle=args.throttle)
         if problem:
             print("unverified: run %d did not measure anything (%s)" % (index + 1, problem))
             continue
@@ -287,9 +294,11 @@ def main(argv=None):
     if not times:
         print("\nno run reached a verdict, so there is no press-to-verdict time to report")
         return 0
-    print("\npress to verdict: median %d ms, range %d-%d ms over %d run(s) at %dx%d"
+    throttled = ", CPU throttled %dx (a phone's processor, not this machine's)" % args.throttle \
+        if args.throttle else ""
+    print("\npress to verdict: median %d ms, range %d-%d ms over %d run(s) at %dx%d%s"
           % (statistics.median(times), min(times), max(times), len(times), runs[0]["w"],
-             runs[0]["h"]))
+             runs[0]["h"], throttled))
     print("measured at %s, cold profile per run" % url)
     return 0
 

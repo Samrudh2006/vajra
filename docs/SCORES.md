@@ -361,8 +361,23 @@ profile:
 | 390x844 | 993 ms (983-1,272) | 1 ms | the same |
 
 So the second is navigation, not work: the landing page loads, the click lands, the console
-loads, and the answer is immediate once the page is there. The phone is not slower than the
-desktop here, which is worth stating because it is the opposite of the usual assumption and it
-is what these three runs gave.
+loads, and the answer is immediate once the page is there.
 
-Unthrottled on the lane's machine: a floor, not a stranger's connection.
+**A 390-wide viewport on this machine is not a phone**, and the first version of this paragraph
+said the phone was not slower than the desktop, which a reader would take as a phone result.
+It is a narrow window with a desktop processor behind it. Re-measured with the CPU throttled
+4x, the way Lighthouse simulates a mid-range phone:
+
+| page, 390 wide, CPU 4x | measurement |
+|---|---|
+| console, press to verdict | 2-3 ms |
+| landing page to verdict | 1,420 ms |
+| egress page, first press | 5,483-5,860 ms |
+| egress page, second press | 10 ms |
+
+That is the number the egress page's warm start exists for: at 5.6 seconds on a throttled
+phone, a visitor who has to wait after pressing would reasonably conclude the page is broken,
+and warming the runtime while they type is what moves that wait off the press.
+
+Unthrottled rows on the lane's machine are a floor, not a stranger's connection; the throttled
+rows are the closer estimate, and neither is a real handset.
