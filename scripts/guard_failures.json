@@ -1,5 +1,5 @@
 {
-  "floor": 23,
+  "floor": 26,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -244,6 +244,36 @@
         "find": "\"turns\": [",
         "replace": "\"turns\": [], \"unused\": [",
         "expect": "no turns"
+      }
+    },
+    {
+      "guard": "scripts/check_readme_flags.py",
+      "fault": {
+        "file": "README.md",
+        "what": "a flag on a usage line the CLI does not accept (the block is read line by line, so the flag has to be on the vajra line itself)",
+        "find": "vajra preflight --target targets/qwen2.5-0.5b-bare.json",
+        "replace": "vajra preflight --targets targets/qwen2.5-0.5b-bare.json",
+        "expect": "--targets"
+      }
+    },
+    {
+      "guard": "scripts/check_limits_backed.py",
+      "fault": {
+        "file": "README.md",
+        "what": "a stated limit naming a test that no longer exists",
+        "find": "`test_without_the_flag_the_tunnel_is_relayed_unopened`",
+        "replace": "`test_without_the_flag_the_tunnel_is_relayed`",
+        "expect": "test_without_the_flag_the_tunnel_is_relayed"
+      }
+    },
+    {
+      "guard": "scripts/check_font_coverage.py",
+      "fault": {
+        "file": "index.html",
+        "what": "a character on the page that the hand-cut font subsets do not carry",
+        "find": "A finding is only a finding if it",
+        "replace": "A finding ⟶ is only a finding if it",
+        "expect": "⟶"
       }
     }
   ],
