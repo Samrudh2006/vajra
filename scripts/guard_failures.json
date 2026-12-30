@@ -1,5 +1,5 @@
 {
-  "floor": 26,
+  "floor": 28,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -274,6 +274,26 @@
         "find": "A finding is only a finding if it",
         "replace": "A finding ⟶ is only a finding if it",
         "expect": "⟶"
+      }
+    },
+    {
+      "guard": "scripts/check_header_svg.py",
+      "fault": {
+        "file": "docs/img/vajra-header.svg",
+        "what": "a figure drawn in the README header that the committed results no longer give",
+        "find": ">26 of 50<",
+        "replace": ">27 of 50<",
+        "expect": "26"
+      }
+    },
+    {
+      "guard": "scripts/check_cli_smoke.py",
+      "fault": {
+        "file": "vajra/cli.py",
+        "what": "a catalogue command that no longer runs",
+        "find": "    p = sub.add_parser(\"catalogue\", help=\"list probes\")",
+        "replace": "    p = sub.add_parser(\"catalogues\", help=\"list probes\")",
+        "expect": "catalogue"
       }
     }
   ],

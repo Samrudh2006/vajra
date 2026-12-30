@@ -219,15 +219,15 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Twenty-six guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
+the guard's own words. Twenty-eight guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
 build. A guard added without a case does not lower the floor, it just leaves the count short.
 
 Every guard is named in one of three buckets on every run, because silence reads as done:
-`26 have a planted-fault case (floor 26)`, `9 declared un-mutable here with the route that
-runs them`, `5 still to write`. The middle bucket is the guards whose subject this harness
+`28 have a planted-fault case (floor 28)`, `9 declared un-mutable here with the route that
+runs them`, `3 still to write`. The middle bucket is the guards whose subject this harness
 cannot give them - git history, the index, the network, a browser - and each entry says why
 and which route does run it. Three guards came out of that bucket on 2026-12-30 and into the
 first one: `check_commit_identity`, `check_staged` and `check_worktree_matches_index` read the
@@ -256,3 +256,11 @@ assertion the guard actually makes.
 The readme-flags case had the same shape once more: a flag changed on a continuation line of a
 usage block passed, because that guard reads the block line by line and only a line starting
 `vajra ` carries flags. Moving the fault onto the `vajra preflight` line made it reject.
+
+Two guards resisted a single-file mutation and are still to write, with the reason recorded
+here so the next attempt starts from it. `check_ci_parity.py` counts what CI invokes against
+what the runner invokes, so a fault has to be a check that nothing local runs - a line added
+beside an existing one is still accounted for by the runner or by a declared exception.
+`check_egress_callers.py` compares the decisions two callers reach over 97 cases, so a textual
+edit that leaves both calling the same function changes nothing; the fault has to move a
+decision, and the CONNECT path is not one of the 97.
