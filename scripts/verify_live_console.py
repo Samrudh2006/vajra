@@ -23,6 +23,12 @@ there from `norm(text).indexOf(norm(marker))` to a case-sensitive compare, serve
 that depend on the normalisation - "the secret in another case" and "the secret split by a
 zero-width space" - while the other seven still agree.
 
+Seen to fail on the tool-call scanner too, which is the other piece of machinery: change
+parseToolCalls()'s line rule from `src.slice(close + 1, lineEnd).trim()` to
+`src.slice(close + 1).trim()`, so the call has to end the whole answer - the behaviour the CLI
+had before the two were unified - and the differential exits 1 naming "a call then a sentence",
+the one shape that separates the two rules.
+
 Not a guard: it needs the network and a browser, so it cannot run inside check_all. It reports
 "unverified" rather than failing when the page cannot be reached, the way check_live.py treats
 Pages.
