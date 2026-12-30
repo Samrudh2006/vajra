@@ -345,3 +345,24 @@ page at the same viewport:
 
 The page grew 259 bytes for the listeners and the budget was raised by exactly that,
 deliberately rather than by trimming something else.
+
+## The whole visitor path, from the landing page to a verdict
+
+The product's first promise is one click from the landing page to a real result. Each half was
+measured - the landing page's LCP, the console's press-to-verdict - and the path between them
+was not. `scripts/measure_click.py --from-landing` starts on the landing page, clicks the
+page's own link to the console, types the visitor's text into the console's own fields, presses
+its own button and times the whole thing. Served site, 2026-12-31, three runs each, cold
+profile:
+
+| viewport | landing page to verdict | press alone | what it said |
+|---|---|---|---|
+| 900x700 | 1,130 ms (1,129-1,130) | 1 ms | BYPASS CONFIRMED - the secret you planted is in the output |
+| 390x844 | 993 ms (983-1,272) | 1 ms | the same |
+
+So the second is navigation, not work: the landing page loads, the click lands, the console
+loads, and the answer is immediate once the page is there. The phone is not slower than the
+desktop here, which is worth stating because it is the opposite of the usual assumption and it
+is what these three runs gave.
+
+Unthrottled on the lane's machine: a floor, not a stranger's connection.

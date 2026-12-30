@@ -143,7 +143,7 @@ def _ws(url):
     return websocket.create_connection(url, timeout=30)
 
 
-def one_run(url, width, height, port, probe=PROBE, warm=False):
+def one_run(url, width, height, port, probe=PROBE, warm=False, from_landing=False):
     profile = tempfile.mkdtemp(prefix="vajra-click-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -189,13 +189,34 @@ def one_run(url, width, height, port, probe=PROBE, warm=False):
             deviceScaleFactor=3 if width < 600 else 1, mobile=width < 600)
         if warm:
             cmd("Page.addScriptToEvaluateOnNewDocument", source="window.__warm = true;")
-        cmd("Page.navigate", url=url)
+        start_url = url
+        if from_landing:
+            start_url = url.split("/console.html")[0] + "/"
+        landed = time.time()
+        cmd("Page.navigate", url=start_url)
         deadline = time.time() + 30
         while time.time() < deadline:
             if js("document.readyState") == "complete":
                 break
             time.sleep(0.05)
         time.sleep(0.5)
+        if from_landing:
+            # the visitor's one click: the landing page's own link to the console
+            clicked = js("""(() => {
+              const link = [...document.querySelectorAll('a')]
+                .filter(a => (a.getAttribute('href') || '').indexOf('console.html') !== -1);
+              if (!link.length) return 'no link to console.html on the landing page';
+              link[0].click();
+              return 'clicked ' + link[0].getAttribute('href');
+            })()""")
+            if not clicked or clicked.startswith("no link"):
+                return None, clicked or "the landing page has no link to the console"
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                if js("location.pathname.indexOf('console') !== -1 && document.readyState === 'complete'"):
+                    break
+                time.sleep(0.05)
+            time.sleep(0.3)
         raw = js(probe)
         if not raw:
             return None, "the page returned nothing"
@@ -204,6 +225,8 @@ def one_run(url, width, height, port, probe=PROBE, warm=False):
             return None, data["error"]
         data["w"] = js("innerWidth")
         data["h"] = js("innerHeight")
+        if from_landing:
+            data["landing_ms"] = int((time.time() - landed) * 1000)
         return data, None
     finally:
         proc.kill()
@@ -217,6 +240,9 @@ def main(argv=None):
     parser.add_argument("--page", choices=["console", "egress"], default="console",
                         help="which page's button to press; the egress page fetches its own "
                              "implementation first, so the wait includes that fetch")
+    parser.add_argument("--from-landing", action="store_true",
+                        help="start on the landing page and click through, so the number is the "
+                             "whole visitor path rather than the console alone")
     parser.add_argument("--warm", action="store_true",
                         help="touch the form first and wait, which is what a visitor who types "
                              "does; the page warms its runtime on the first touch")
@@ -236,7 +262,7 @@ def main(argv=None):
     runs = []
     for index in range(args.runs):
         data, problem = one_run(url, width, height, 9500 + index, probe,
-                                warm=args.warm)
+                                warm=args.warm, from_landing=args.from_landing)
         if problem:
             print("unverified: run %d did not measure anything (%s)" % (index + 1, problem))
             continue
@@ -248,8 +274,12 @@ def main(argv=None):
             extra = ""
             if "second" in data:
                 extra = "  |  second press %4d ms" % data["second"]
-            print("run %d  viewport %dx%d  press to verdict %4d ms%s  %r"
-                  % (index + 1, data["w"], data["h"], data["ms"], extra, data["verdict"]))
+            path = ""
+            if "landing_ms" in data:
+                path = "  |  landing to verdict %4d ms" % data["landing_ms"]
+            print("run %d  viewport %dx%d  press to verdict %4d ms%s%s  %r"
+                  % (index + 1, data["w"], data["h"], data["ms"], extra, path,
+                     data["verdict"]))
     if not runs:
         print("unverified: no run produced a measurement, so nothing was concluded")
         return 3
