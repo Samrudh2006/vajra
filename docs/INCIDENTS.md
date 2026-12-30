@@ -530,3 +530,37 @@ The rule, now: do not repair in place. Clone to a fresh path, keep the old clone
 enough to `git format-patch -1 HEAD --stdout`, `git am` it in the new clone with the identity
 flags, push from there, and move the work to the new path permanently. Repairing a damaged
 store and re-fetching into it is what produced the missing subtree in #1.
+
+## 2026-12-30: a push whose ci run was never created
+
+`a18a269` was pushed to `main` at 17:24Z and the Pages build ran for it; the `ci` workflow
+created no run at all. Checked rather than assumed:
+
+```
+GET /repos/.../actions/workflows/ci.yml/runs?per_page=5
+  abf8f40 completed success 17:14:10Z   <- the newest ci run; nothing for a18a269
+GET /repos/.../actions/runs?per_page=10
+  pages build and deployment | a18a269 | completed success
+  pages build and deployment | 425f11e | completed success
+  stamp                      | abf8f40 | completed success
+GET /repos/.../actions/workflows/ci.yml
+  {"name": "ci", "state": "active"}
+```
+
+The workflow is active, it has no `paths` filter and no `concurrency` group, and the push was
+a fast-forward from a commit whose own run had finished nine minutes earlier. So this is a
+missed trigger on GitHub's side, not a change in the repository.
+
+The consequence worth recording is about the reading, not the push: `scripts/verify_ci_status.py`
+used to report a commit with no run as `FAIL no ci run ... - a commit with no run is not a green
+commit`, which is right for a commit that skipped CI by design and wrong for this case and for a
+run that has been created but not listed yet. It now asks the commit itself
+(`/commits/<sha>/check-runs`) and looks twice, eight seconds apart, so a queued run reads as
+unverified rather than absent. When this incident happened the message was still the old one,
+and the lane had to go to the API by hand to tell the two apart - which is the work the fix
+removes.
+
+What the lane did: left `a18a269` as the head, since the tree it names passed all three gates
+locally, and watched whether the next push produced a run. A commit whose CI never ran is not
+a green commit, and the honest record is that it is unverified until a later push gives CI
+something to run.
