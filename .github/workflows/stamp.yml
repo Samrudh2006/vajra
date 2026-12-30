@@ -12,6 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # check_live.py runs at the end of this job. When the served page is not yet
+          # this commit's, it looks the served bytes up among the last thirty revisions
+          # of that file, so it needs history: on a depth-1 clone it cannot find them and
+          # would call a page that is merely still publishing a failure.
+          fetch-depth: 50
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
