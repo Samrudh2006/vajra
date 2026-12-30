@@ -219,8 +219,8 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Ten guards have a case today and the run prints `N of 40 guard(s) have a
-planted-fault case (floor 10)` every time, so the gap between "a break is written down" and "a
+the guard's own words. Fourteen guards have a case today and the run prints `N of 40 guard(s) have a
+planted-fault case (floor 14)` every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
@@ -233,3 +233,10 @@ MEASUREMENTS.md that the guard does not own (it checks the metric rows), and a c
 README rather than the results table beside it. Each was re-pointed at the guard's actual
 subject; the wrong versions are the reason the harness requires the guard's own words and not
 merely a non-zero exit.
+
+The second batch added check_assets, check_page, check_catalogue and check_console_startup,
+and taught one more thing about writing a mutation: the console case first deleted
+`withDeadline(` from the run-file fetch and left the call syntactically broken, so the guard
+died on a Node syntax error and the harness refused the case for not carrying the guard's own
+words. Removing the deadline while keeping the JavaScript valid is the case that reaches the
+assertion the guard actually makes.
