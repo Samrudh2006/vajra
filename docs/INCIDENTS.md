@@ -441,3 +441,36 @@ directory holds only rebase state, never work - and the rebase then ran and the 
 So the rule is: after a corruption, check for leftover state before assuming the next git command
 failed for its own reasons. `git status` saying "your branch and origin/main have diverged" with a
 clean tree and no "rebase in progress" line is a stale directory, not a conflict.
+
+## 2026-12-30, later: a missing subtree that a re-fetch does not repair
+
+The recovery above assumes the damaged object is one the next fetch will resend. It was
+not enough the second time. After a fetch died mid-write, `git rebase origin/main` said
+
+```
+fatal: unable to read tree a11ff0f1f2a41af00689be604a42f82443bb1f8d
+error: could not detach HEAD
+```
+
+and `git status` said the same thing. Deleting the damaged loose object and fetching again
+did not bring it back: every commit's *top-level* tree was present, so git saw nothing it
+needed to transfer, and the missing object was a subtree several directories down. Deleting
+`refs/remotes/origin/main` and fetching from scratch did not help either, for the same
+reason - the negotiation runs on commits, not on trees.
+
+What worked, in order, and it rewrites nothing:
+
+1. `git format-patch -1 HEAD --stdout > /tmp/fix.patch` - the one local commit, as a patch.
+   It is the only thing at risk, and it is text.
+2. `git clone` the repository somewhere else. The clone has every object, because it is a
+   clone and not a fetch into a damaged store.
+3. In the clone: `git -c user.name=... -c user.email=... -c core.hooksPath=.githooks am
+   /tmp/fix.patch`, then push from there. The identity flags are there because `git am`
+   commits directly and the pre-commit hook is what refuses a wrong author.
+4. Replace the damaged working copy with a fresh clone of the pushed state, and check
+   `git fsck --connectivity-only --no-progress` names no missing or corrupt object.
+
+The lesson is narrower than "corruption happens": a fetch only repairs what the negotiation
+decides to send, and a missing *subtree* is invisible to that decision. The first recovery
+in this file is right for a damaged loose object the remote will resend; it is not a repair
+for a missing tree.
