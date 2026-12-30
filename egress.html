@@ -153,7 +153,9 @@ html[data-theme="dark"] button.alt{border-color:var(--line2)}
 
   <p class="note">The decision function is <code>vajra/egress.py</code> from this repository, fetched from this
   site and run in the tab by <a href="https://pyodide.org/">Pyodide</a>; the first run downloads the Python
-  runtime (about 5.6 MB) from a CDN, after that it comes from your browser's cache. Those two downloads are the
+  runtime (about 5.6 MB) from jsDelivr, pinned to Pyodide v0.26.4. That CDN is a third party this page does not
+  control and none of this repository's checks cover its bytes; after the first run it comes from your browser's
+  cache. Those two downloads are the
   only requests this page makes, and what you paste never leaves the tab. The first run takes about two
   seconds to start on a laptop and five or six on a phone, and it starts as soon as you touch the form; every
   run after that is immediate. The decision itself is timed and the number is shown.</p>
