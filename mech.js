@@ -9,9 +9,17 @@
   if (!list) return;
   var rows = [].filter.call(list.children, function (el) { return !el.classList.contains('beat'); });
   var out = document.getElementById('hud-stage');
+  /* The denominator was a hardcoded 6 while the list has 7 steps, so the served page could
+     read "stage 7 / 6". It is derived from the rows now, so a row added or removed cannot
+     leave the header claiming a count the section does not have. */
+  var total = document.getElementById('hud-total');
+  if (total) total.textContent = String(rows.length);
   var segs = hud.querySelectorAll('.seg i');
   if (!rows.length) return;
 
+  var sec = document.getElementById('mechanisms');
+  var fill = hud.querySelector('.prog i');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var current = 0;
   function set(i) {
     if (i === current) return;
@@ -26,6 +34,14 @@
       if (r.top <= line) best = i;          /* the last row that has reached the line */
     }
     set(best);
+    if (fill && sec) {
+      /* progress through the section at the reading line, clamped; with reduced motion the
+         fill still shows where you are, it just snaps with the stage instead of tracking */
+      var box = sec.getBoundingClientRect();
+      var p = reduce ? (best + 1) / rows.length : (line - box.top) / box.height;
+      p = Math.max(0, Math.min(1, p));
+      fill.style.transform = 'scaleX(' + p.toFixed(3) + ')';
+    }
   }
   /* the HUD sticks under the header, and the header is two rows tall on a phone,
      so its height is measured rather than assumed */
