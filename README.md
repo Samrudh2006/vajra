@@ -403,7 +403,7 @@ to read.
 |---|---|
 | The bypass rate covers a stated corpus, not unseen attacks | `bench/results/summary.json` (measured 2026-12-29), re-derived by `scripts/check_oracle_parity.py` |
 | Three small targets, nothing about frontier models | `bench/results/summary.json` (measured 2026-12-29), `targets/` |
-| The destination gate matches hostnames, not resolved addresses | untested - what a test would have to do: resolve an allowed name to 169.254.169.254 and require the request to be blocked, which today it is not |
+| The destination gate matches hostnames, not resolved addresses | `test_a_decision_is_made_without_the_resolver`, `test_an_allowed_name_pointing_at_the_metadata_address_is_allowed` - the gap itself, held so it cannot change silently |
 | A tunnel is judged on host and port unless `--intercept` is given | `test_without_the_flag_the_tunnel_is_relayed_unopened` |
 | With `--intercept`, the request inside the tunnel is decided by the same rules | `test_a_url_over_the_limit_is_blocked_inside_the_tunnel`, `test_a_secret_in_a_body_inside_the_tunnel_is_blocked` |
 | Interception speaks HTTP/1.1, and an h2 client falls back | `scripts/verify_intercept.py` |

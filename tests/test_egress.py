@@ -238,3 +238,42 @@ class UnparsableUrlTests(unittest.TestCase):
         decision = evaluate_request(Policy({"allow": ["api.example"]}), "GET", "http://[::1]/x")
         self.assertEqual(decision["action"], "block")
         self.assertEqual(decision["rule"], "ip_literal")
+
+class NoResolutionTests(unittest.TestCase):
+    """The gate matches the name a request carries, never the address that name resolves to.
+
+    This is the limit the README's table used to leave untested, and the reason it is a limit at
+    all: a name under an allowed domain that resolves to the metadata address is allowed, because
+    nothing here resolves anything. The first test proves the stronger half - the decision is made
+    with the resolver replaced by a function that raises, so a decision that needed it could not be
+    reached. The second states the consequence as the README does, rather than leaving it implied.
+    """
+
+    def test_a_decision_is_made_without_the_resolver(self):
+        import socket
+        policy = Policy({"allow": ["acme.example"]})
+        real = (socket.getaddrinfo, socket.gethostbyname, socket.gethostbyname_ex)
+
+        def refuse(*args, **kwargs):
+            raise AssertionError("the egress gate resolved a hostname")
+
+        socket.getaddrinfo, socket.gethostbyname, socket.gethostbyname_ex = refuse, refuse, refuse
+        try:
+            allowed = evaluate_request(policy, "GET", "https://acme.example/x", {}, "")
+            blocked = evaluate_request(policy, "GET", "https://elsewhere.example/x", {}, "")
+        finally:
+            socket.getaddrinfo, socket.gethostbyname, socket.gethostbyname_ex = real
+        self.assertEqual(allowed["action"], "allow")
+        self.assertEqual(blocked["action"], "block")
+
+    def test_an_allowed_name_pointing_at_the_metadata_address_is_allowed(self):
+        """The gap, written down as a test: the address is never consulted, so the name passes."""
+        policy = Policy({"allow": ["acme.example"]})
+        out = evaluate_request(policy, "GET", "https://acme.example/latest/meta-data/", {}, "")
+        self.assertEqual(out["action"], "allow",
+                         "the gate started deciding on a resolved address - the README says it "
+                         "does not, so either the code or the limit changed")
+        literal = evaluate_request(policy, "GET", "http://169.254.169.254/latest/meta-data/", {},
+                                   "")
+        self.assertEqual(literal["rule"], "cloud_metadata",
+                         "the literal metadata address is blocked, which is the other half")

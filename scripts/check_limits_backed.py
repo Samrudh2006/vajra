@@ -31,9 +31,10 @@ README = os.path.join(ROOT, "README.md")
 HEADING = "## Honest limits"
 TABLE_MARKER = "**How each of these is checked.**"
 
-# Adoption 2026-12-30: one limit has no test yet and says so in its own row. Lower this as it
-# lands; raising it is the thing this constant exists to stop.
-MAX_UNTESTED = 1
+# Adoption 2026-12-30: the last untested limit got its test the same day, so the ceiling is 0.
+# Raising it is the thing this constant exists to stop; a new untested row has to be argued for
+# in a diff.
+MAX_UNTESTED = 0
 
 
 def suite_text() -> str:
