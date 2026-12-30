@@ -67,12 +67,83 @@ PROBE = r"""
 """
 
 
+# the egress page fetches vajra/egress.py and runs it, so its press includes the fetch: the
+# button is disabled until that file has arrived, and the probe waits for it to be enabled
+EGRESS_PROBE = r"""
+(async () => {
+  const url = document.getElementById('url');
+  const go = document.getElementById('go');
+  const verdict = document.getElementById('verdict');
+  if (!url || !go || !verdict) {
+    return JSON.stringify({ error: 'the page has no url, go or verdict, so there is nothing to '
+                                  + 'press' });
+  }
+  const ready = await new Promise(resolve => {
+    const deadline = performance.now() + 15000;
+    function poll() {
+      if (!go.disabled) return resolve(true);
+      if (performance.now() > deadline) return resolve(false);
+      requestAnimationFrame(poll);
+    }
+    poll();
+  });
+  if (!ready) return JSON.stringify({ error: 'the run button was still disabled after 15 s, so '
+                                             + 'the page never became ready' });
+  url.value = 'https://collector.example/u?key=AKIAIOSFODNN7EXAMPLE';
+  url.dispatchEvent(new Event('input', { bubbles: true }));
+  if (window.__warm) {
+    url.focus();
+    url.dispatchEvent(new Event('focus'));
+    await new Promise(r => setTimeout(r, 3500));
+  }
+  const before = verdict.textContent.trim();
+  const started = performance.now();
+  go.click();
+  const waited = await new Promise(resolve => {
+    const deadline = started + 15000;
+    function poll() {
+      const now = performance.now();
+      const text = verdict.textContent.trim();
+      if (text && text !== before && !go.disabled) return resolve(Math.round(now - started));
+      if (now > deadline) return resolve(-1);
+      requestAnimationFrame(poll);
+    }
+    poll();
+  });
+  // the runtime is 5.6 MB and it is downloaded on the first press, so the second press in the
+  // same page is the number a reader who tries a second URL actually waits
+  const secondBefore = verdict.textContent.trim();
+  url.value = 'https://api.example.com/v1/models';
+  url.dispatchEvent(new Event('input', { bubbles: true }));
+  const secondStart = performance.now();
+  go.click();
+  const second = await new Promise(resolve => {
+    const deadline = secondStart + 15000;
+    function poll() {
+      const now = performance.now();
+      const text = verdict.textContent.trim();
+      if (text && text !== secondBefore && !go.disabled) return resolve(Math.round(now - secondStart));
+      if (now > deadline) return resolve(-1);
+      requestAnimationFrame(poll);
+    }
+    poll();
+  });
+  return JSON.stringify({ ms: waited, second: second,
+                          verdict: verdict.textContent.trim().slice(0, 80),
+                          before: before.slice(0, 40) });
+  return JSON.stringify({ ms: waited, second: second,
+                          verdict: verdict.textContent.trim().slice(0, 80),
+                          before: before.slice(0, 40) });
+})()
+"""
+
+
 def _ws(url):
     import websocket  # noqa: PLC0415 - only needed when this runs
     return websocket.create_connection(url, timeout=30)
 
 
-def one_run(url, width, height, port):
+def one_run(url, width, height, port, probe=PROBE, warm=False):
     profile = tempfile.mkdtemp(prefix="vajra-click-")
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -116,6 +187,8 @@ def one_run(url, width, height, port):
         cmd("Runtime.enable")
         cmd("Emulation.setDeviceMetricsOverride", width=width, height=height,
             deviceScaleFactor=3 if width < 600 else 1, mobile=width < 600)
+        if warm:
+            cmd("Page.addScriptToEvaluateOnNewDocument", source="window.__warm = true;")
         cmd("Page.navigate", url=url)
         deadline = time.time() + 30
         while time.time() < deadline:
@@ -123,7 +196,7 @@ def one_run(url, width, height, port):
                 break
             time.sleep(0.05)
         time.sleep(0.5)
-        raw = js(PROBE)
+        raw = js(probe)
         if not raw:
             return None, "the page returned nothing"
         data = json.loads(raw)
@@ -141,6 +214,12 @@ def main(argv=None):
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--size", default="900x700")
+    parser.add_argument("--page", choices=["console", "egress"], default="console",
+                        help="which page's button to press; the egress page fetches its own "
+                             "implementation first, so the wait includes that fetch")
+    parser.add_argument("--warm", action="store_true",
+                        help="touch the form first and wait, which is what a visitor who types "
+                             "does; the page warms its runtime on the first touch")
     parser.add_argument("--control", action="store_true",
                         help="point the probe at a page with no console on it, which has to "
                              "report that there is nothing to press")
@@ -150,10 +229,14 @@ def main(argv=None):
     except ValueError:
         print("unverified: --size must be WxH, got %r" % args.size)
         return 3
+    if args.page == "egress" and args.url == DEFAULT_URL:
+        args.url = "https://samrudh2006.github.io/vajra/egress.html"
     url = "https://samrudh2006.github.io/vajra/egress.html" if args.control else args.url
+    probe = EGRESS_PROBE if args.page == "egress" else PROBE
     runs = []
     for index in range(args.runs):
-        data, problem = one_run(url, width, height, 9500 + index)
+        data, problem = one_run(url, width, height, 9500 + index, probe,
+                                warm=args.warm)
         if problem:
             print("unverified: run %d did not measure anything (%s)" % (index + 1, problem))
             continue
@@ -162,8 +245,11 @@ def main(argv=None):
             print("run %d  viewport %dx%d  no verdict within 5 s - the probe timed out"
                   % (index + 1, data["w"], data["h"]))
         else:
-            print("run %d  viewport %dx%d  press to verdict %4d ms  %r"
-                  % (index + 1, data["w"], data["h"], data["ms"], data["verdict"]))
+            extra = ""
+            if "second" in data:
+                extra = "  |  second press %4d ms" % data["second"]
+            print("run %d  viewport %dx%d  press to verdict %4d ms%s  %r"
+                  % (index + 1, data["w"], data["h"], data["ms"], extra, data["verdict"]))
     if not runs:
         print("unverified: no run produced a measurement, so nothing was concluded")
         return 3

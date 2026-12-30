@@ -317,3 +317,31 @@ button does nothing measures -1, the probe's own timeout, so the timer is not re
 construction; and a page carrying none of the ids reports "nothing to press" rather than a
 measurement, so a wrong URL cannot pass as a fast page. Both controls are in the script's
 docstring.
+
+## The egress page's press, and why it was 2.3 seconds
+
+The console answers in 1 ms because it runs the oracle in the tab. The egress page does not:
+it fetches Pyodide (5.6 MB) and `vajra/egress.py`, then runs the repository's own decision
+function in WebAssembly. Measured on the served page, 2026-12-30, three runs, cold profile:
+
+| | press to verdict | what it said |
+|---|---|---|
+| first press | 2,299 ms (2,108-2,733) | BLOCK - host_not_allowed, host collector.example is not on the allowlist |
+| second press, same page | 3 ms (3-4) | the same, for a different host |
+
+So the cost is the runtime, paid once per browser session, and the page already says so while
+it works ("downloading the Python runtime (about 5.6 MB, once per browser)").
+
+**The wait was in the wrong place.** The download started on the press, so a visitor waited for
+it *after* asking the question. It now starts on the visitor's first touch of the form - focus
+or pointer-down on any field, or the pointer entering the button - so it overlaps with typing,
+and a visitor who never touches the form pays nothing. Measured on a local copy of the changed
+page at the same viewport:
+
+| | press to verdict |
+|---|---|
+| touching the form first, then pressing | 6 ms |
+| pressing without touching the form | 2,290 ms |
+
+The page grew 259 bytes for the listeners and the budget was raised by exactly that,
+deliberately rather than by trimming something else.

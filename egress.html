@@ -201,6 +201,24 @@ html[data-theme="dark"] button.alt{border-color:var(--line2)}
     });
   }
 
+  /* the runtime is 5.6 MB and used to start on the press, so the visitor waited 2.1-2.3 s
+     after asking the question; warming it on the first touch overlaps it with the typing, and
+     a visitor who never touches the form pays nothing. A failure here is swallowed on purpose:
+     the button reports it when it matters. */
+  var warmed = false;
+  function warm() {
+    if (warmed) return;
+    warmed = true;
+    load().catch(function () {});
+  }
+  ["url", "method", "headers", "policy", "body"].forEach(function (id) {
+    var field = $(id);
+    if (!field) return;
+    field.addEventListener("focus", warm, { once: true });
+    field.addEventListener("pointerdown", warm, { once: true });
+  });
+  $("go").addEventListener("pointerenter", warm, { once: true });
+
   /* The line under the verdict is meant to be copied into a terminal. A URL holding a single
      quote ended the shell's string and the command ran as something else, so the quote is
      closed, escaped and reopened the way a shell expects. */
