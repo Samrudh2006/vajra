@@ -474,3 +474,29 @@ The lesson is narrower than "corruption happens": a fetch only repairs what the 
 decides to send, and a missing *subtree* is invisible to that decision. The first recovery
 in this file is right for a damaged loose object the remote will resend; it is not a repair
 for a missing tree.
+
+## 2026-12-30: a published commit whose committer was the agent
+
+The guards job went red on a commit this lane had just pushed, and the code in it was
+correct. The committer was `Instinct Agent <agent@instinct.com>`; the author was right.
+
+The chain is worth writing down because each link is a thing that happens again. The
+sandbox truncated a pack in a working clone mid-fetch, so the clone was rebuilt from a fresh
+`git clone`, the one local commit was moved across with `format-patch` and `git am` (with
+the identity flags, because `git am` commits directly), and it was pushed. Then the routine
+`git rebase origin/main` rewrote that commit - and a rebase sets the committer from the
+clone's git config, which a fresh clone does not have. `git am` had been given the identity;
+the rebase had not, and the pre-commit hook never ran because the clone had no
+`core.hooksPath`.
+
+Rewritten once, deliberately: the tree of the amended commit was checked byte for byte
+against the tree of the published one (`996714e` both), the committer was set to his
+identity, and the branch was force-pushed with `--force-with-lease`. The stamp commit that
+sat on top was dropped, not rewritten - it is a bot commit naming the old sha, and the stamp
+workflow writes a fresh one on the next push. `check_commit_identity.py` then read the whole
+history: 458 commits, every one his as author and committer.
+
+The cause is fixed rather than the instance: `.githooks/pre-push` runs the identity guard
+before anything leaves the clone, and `hook_problems()` now requires both hooks to exist,
+be executable, be tracked as `100755` and call the guard. A guard that only tells you what
+you already published leaves you choosing between a bad commit and a force-push.

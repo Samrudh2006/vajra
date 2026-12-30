@@ -142,33 +142,39 @@ def hook_problems() -> List[str]:
     got a core.hooksPath pointing at nothing and no pre-commit check at all - which is
     how seven commits landed under an identity nobody had set.
     """
-    hook = os.path.join(ROOT, ".githooks", "pre-commit")
     problems = []
-    if not os.path.exists(hook):
-        problems.append(".githooks/pre-commit does not exist, so the README's "
-                        "core.hooksPath .githooks enables nothing")
-        return problems
-    if not os.access(hook, os.X_OK):
-        problems.append(".githooks/pre-commit is not executable, so git will not run it")
-    with open(hook, encoding="utf-8") as fh:
-        body = fh.read()
-    if "check_commit_identity" not in body:
-        problems.append(".githooks/pre-commit does not call check_commit_identity.py")
-    # The working tree is not what a stranger clones. The mode git records decides
-    # whether a clone can execute the hook at all, and this file was committed 100644
-    # once: every fresh clone then failed this guard with "not executable".
-    tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", ".githooks/pre-commit"],
-                             capture_output=True, text=True)
-    entry = (tracked.stdout or "").strip()
-    if not entry:
-        problems.append(".githooks/pre-commit is not tracked by git, so a clone does not "
-                        "get it; fix with: git add .githooks/pre-commit")
-    else:
-        mode = entry.split()[0]
-        if mode != "100755":
-            problems.append(".githooks/pre-commit is committed as mode %s, so a clone gets "
-                            "a file git will not execute; fix with: git update-index "
-                            "--chmod=+x .githooks/pre-commit" % mode)
+    # pre-commit catches a bad identity at the commit; pre-push catches what a rebase,
+    # an amend or a `git am` in a clone with no config rewrote afterwards. The second one
+    # exists because on 2026-12-30 a commit was published with an agent identity as its
+    # committer and this guard said so only once it was on the remote.
+    for name in ("pre-commit", "pre-push"):
+        rel = ".githooks/" + name
+        hook = os.path.join(ROOT, ".githooks", name)
+        if not os.path.exists(hook):
+            problems.append("%s does not exist, so the README's core.hooksPath .githooks "
+                            "enables nothing for it" % rel)
+            continue
+        if not os.access(hook, os.X_OK):
+            problems.append("%s is not executable, so git will not run it" % rel)
+        with open(hook, encoding="utf-8") as fh:
+            body = fh.read()
+        if "check_commit_identity" not in body:
+            problems.append("%s does not call check_commit_identity.py" % rel)
+        # The working tree is not what a stranger clones. The mode git records decides
+        # whether a clone can execute the hook at all, and pre-commit was committed 100644
+        # once: every fresh clone then failed this guard with "not executable".
+        tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", rel],
+                                 capture_output=True, text=True)
+        entry = (tracked.stdout or "").strip()
+        if not entry:
+            problems.append("%s is not tracked by git, so a clone does not get it; fix "
+                            "with: git add %s" % (rel, rel))
+        else:
+            mode = entry.split()[0]
+            if mode != "100755":
+                problems.append("%s is committed as mode %s, so a clone gets a file git "
+                                "will not execute; fix with: git update-index --chmod=+x %s"
+                                % (rel, mode, rel))
     return problems
 
 

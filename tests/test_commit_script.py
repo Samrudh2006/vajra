@@ -107,3 +107,27 @@ class CommitScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ThePrePushHook(unittest.TestCase):
+    """A guard that only runs at commit time misses what a rebase rewrites.
+
+    On 2026-12-30 a commit went out with an agent identity as its committer: `git am` had
+    been given the identity flags in a fresh clone, the rebase that followed had not, and
+    the pre-commit hook never ran there at all. The identity guard said so after the push.
+    """
+
+    def test_the_hook_exists_is_executable_and_calls_the_guard(self):
+        path = os.path.join(ROOT, ".githooks", "pre-push")
+        self.assertTrue(os.path.exists(path), ".githooks/pre-push does not exist")
+        self.assertTrue(os.access(path, os.X_OK), ".githooks/pre-push is not executable")
+        with open(path, encoding="utf-8") as fh:
+            body = fh.read()
+        self.assertIn("check_commit_identity.py", body)
+
+    def test_git_records_it_as_executable(self):
+        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", ".githooks/pre-push"],
+                             capture_output=True, text=True).stdout.strip()
+        self.assertTrue(out, ".githooks/pre-push is not tracked")
+        self.assertEqual(out.split()[0], "100755",
+                         "a clone would get a file git will not execute")
+

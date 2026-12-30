@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refuse a push that would publish a commit not carrying his name.
+#
+# The pre-commit hook is not enough. A rebase, an amend, a cherry-pick or `git am` rewrites
+# the committer from the clone's git config, and a clone made for a recovery has no config
+# at all: on 2026-12-30 a commit went out with "Instinct Agent <agent@instinct.com>" as its
+# committer after a rebase in a fresh clone, and the guard said so only after it was public.
+# A guard that tells you what you already published leaves you choosing between a bad commit
+# and a force-push. This runs before the push instead.
+#
+# It reads the whole history rather than the range on stdin: a rewrite can put a bad
+# committer anywhere, and the check is a second.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/check_commit_identity.py
