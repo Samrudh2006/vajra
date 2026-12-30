@@ -267,7 +267,7 @@ def render_sarif(record, path):
             "results": results,
         }],
     }
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", newline="\n", encoding="utf-8") as fh:
         json.dump(sarif, fh, indent=1)
 
 
@@ -375,7 +375,7 @@ def render_markdown(record, path):
                         probe["owasp"],
                         _inline((first.get("payload") or [""])[0], limit=160),
                         _inline(first.get("evidence") or "", limit=160)))
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", newline="\n", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
 
@@ -520,7 +520,7 @@ emitted. No refusal phrase matching is used, and no model judges another model.
                     "the findings above are what the oracle said, not proof that it can tell "
                     "a refusal from a bypass."),
     }
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", newline="\n", encoding="utf-8") as fh:
         fh.write(doc)
 
 

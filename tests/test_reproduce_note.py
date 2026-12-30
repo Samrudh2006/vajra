@@ -118,5 +118,30 @@ class WhereThePathLives(unittest.TestCase):
         self.assertNotIn("\\", runner.path_in_repo(inside) or "")
 
 
+class TheBytesTheToolEmits(unittest.TestCase):
+    """A report is compared byte for byte against the committed artifact, so the line ending
+    is part of what the tool promises. It used to be whatever the platform's text mode did:
+    on Windows the same record rendered CRLF, and the committed report - which is LF, because
+    the repository checks every file out byte for byte - no longer matched. The Windows job
+    found it on the first run of the byte comparison."""
+
+    def test_a_rendered_report_has_no_carriage_returns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "o.html")
+            report.render_html(json.load(open(RUN, encoding="utf-8")), out)
+            with open(out, "rb") as fh:
+                emitted = fh.read()
+        self.assertNotIn(b"\r\n", emitted,
+                         "the renderer is leaving the line ending to the platform")
+
+    def test_the_markdown_writer_does_the_same(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "o.md")
+            report.render_markdown(json.load(open(RUN, encoding="utf-8")), out)
+            with open(out, "rb") as fh:
+                emitted = fh.read()
+        self.assertNotIn(b"\r\n", emitted)
+
+
 if __name__ == "__main__":
     unittest.main()
