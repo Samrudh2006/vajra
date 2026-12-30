@@ -183,3 +183,9 @@ So the answer to the choice is: keep the fonts, hand-cut, and keep the guard. Th
 subsets can still drift from the page text, and that is what `check_font_coverage.py` catches
 after the fact; making the cut reproducible is worth doing only if the source faces are added to
 the repository first, which is a separate decision with a licence attached.
+
+A `--check` mode that re-cuts from the faces on disk and compares was considered and is not
+being built. It would work for one family of three, it needs the source faces present to mean
+anything at all, and the coverage guard already turns drift into a build failure instead of a
+silently wrong page. A preventive mode on top of a guard that works buys a maintenance step and
+no measurable safety.
