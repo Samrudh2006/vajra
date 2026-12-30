@@ -577,7 +577,11 @@ finishes. So `build.json` proves the stamp ran. It does not prove the page a vis
 reading has changed.
 
 The rule that follows, for every lane that reports a deploy: **read the page, not only the
-stamp.** The check this lane uses after every push is the page's own words - a string the
+stamp.** And read it with a phrase that cannot be split: the first attempt to apply this rule
+grepped the served `docs/SCORES.md` for a sentence the markdown wraps across two lines, got 0,
+and looked exactly like "the deploy has not landed" when the section was already there. A
+deploy check that reports a false alarm is the same fault as one that reports a false pass -
+normalise the whitespace, or pick a phrase that cannot be broken. The check this lane uses after every push is the page's own words - a string the
 commit added, fetched from the served URL - and only then `build.json` as the second signal.
 Tonight's earlier false negative had the same shape one layer down: `verify_ci_status.py`
 called a queued CI run a missing one, because the thing that reports a state is not the thing
