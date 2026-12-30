@@ -78,8 +78,8 @@ def runner_guards(profile: str) -> list:
     build invokes, so it is not counted as covered.
     """
     excluded = {os.path.basename(name) for name in check_all._exclusions(profile)}
-    return sorted(os.path.basename(path)[:-3] for path, _ in check_all.guards()
-                  if os.path.basename(path) not in excluded)
+    return sorted(os.path.basename(name)[:-3] for name in check_all.guard_names()
+                  if os.path.basename(name) not in excluded)
 
 
 def ci_checks() -> dict:
@@ -126,7 +126,7 @@ def runner_profiles() -> dict:
 
 def local_checks() -> set:
     """Guards the runner executes itself."""
-    return {os.path.basename(path)[:-3] for path, _ in check_all.guards()}
+    return {os.path.basename(name)[:-3] for name in check_all.guard_names()}
 
 
 def mentions() -> dict:
@@ -206,9 +206,9 @@ def uninvoked(ci: dict, profiles: dict) -> list:
     excluded = set()
     for profile in profiles:
         excluded.update(os.path.basename(name) for name in check_all._exclusions(profile))
-    return sorted(os.path.basename(path)[:-3] for path, _ in check_all.guards()
-                  if os.path.basename(path)[:-3] not in ci
-                  and os.path.basename(path) not in excluded)
+    return sorted(os.path.basename(name)[:-3] for name in check_all.guard_names()
+                  if os.path.basename(name)[:-3] not in ci
+                  and os.path.basename(name) not in excluded)
 
 
 def main(argv=None) -> int:

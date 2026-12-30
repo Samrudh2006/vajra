@@ -83,6 +83,18 @@ def _floor() -> int:
         return 1
 
 
+def guard_names() -> set:
+    """Every guard, named the way the config names it: relative to the root, forward slashes.
+
+    This is the one place the conversion happens. os.path.relpath on Windows hands back
+    scripts\\check_live.py, and an exclusion keyed scripts/check_live.py then matched
+    nothing: the profile refused to run at all, and the failure read as an exclusion of a
+    guard that does not exist rather than a separator. Three lanes hit this shape in one
+    night, so the normalisation lives here and a test runs it on the Windows job.
+    """
+    return {os.path.relpath(path, ROOT).replace(os.sep, "/") for path, _extra in guards()}
+
+
 def _config() -> dict:
     try:
         with open(CONFIG, encoding="utf-8") as fh:
@@ -197,10 +209,7 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
     ran = 0
     unverified = 0
     excluded = _exclusions(profile)
-    # forward slashes on every platform: the exclusion list is written that way, and on
-    # Windows os.path.relpath hands back scripts\\check_live.py, which matched nothing and
-    # made a real exclusion look like an exclusion of a guard that does not exist
-    known = {os.path.relpath(path, ROOT).replace(os.sep, "/") for path, _extra in guards()}
+    known = guard_names()
     for name in sorted(excluded):
         entry = excluded[name] if isinstance(excluded[name], dict) else {}
         if name not in known:

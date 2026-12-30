@@ -8,6 +8,14 @@ changing one thing and running it. The table is the record.
 The method, for the next guard: copy the checkout, make one change that the guard is
 supposed to catch, run the guard, read what it said, throw the copy away.
 
+Guard names and exclusion keys are relative to the root with forward slashes, and
+`check_all.guard_names()` is the one place that conversion happens. `os.path.relpath` on
+Windows hands back `scripts\check_live.py`, so a forward-slash key matched nothing: the ci
+profile refused to run at all, and the failure read as "excludes a guard that does not
+exist" rather than a separator. Three lanes in this repository hit that shape in one night,
+so the conversion lives in one function and `tests/test_ci_profile.py` checks the keys
+against it on the Windows job, which is where it was found.
+
 | guard | broken by | it said |
 | --- | --- | --- |
 | `check_assets.py` | adding a link to `nope.css` on `index.html` | `5 pages scanned under ., 11 local references, 1 missing` |

@@ -64,6 +64,17 @@ class TheCIProfile(unittest.TestCase):
         self.assertEqual(invoked | excluded, every)
         self.assertFalse(invoked & excluded, "a guard both invoked and excluded")
 
+    def test_every_exclusion_is_keyed_the_way_the_guards_are_named(self):
+        # the separator bug: on Windows relpath hands back scripts\\x.py, so a forward-slash
+        # key matched nothing and a real exclusion looked like a guard that does not exist.
+        # This runs on the Windows job, which is where that was found.
+        keys = set(check_all._exclusions("ci"))
+        self.assertTrue(keys, "the ci profile is expected to exclude something")
+        self.assertEqual(keys - check_all.guard_names(), set(),
+                         "exclusion keys that name no guard by the runner's own naming")
+        for name in keys:
+            self.assertNotIn("\\", name)
+
     def test_the_local_profile_excludes_nothing(self):
         self.assertEqual(check_all._exclusions("local"), {})
 
