@@ -1,5 +1,5 @@
 {
-  "floor": 19,
+  "floor": 23,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -201,16 +201,56 @@
         "replace": "# vajra ",
         "expect": "unmodified"
       }
+    },
+    {
+      "guard": "scripts/check_cited_sources.py",
+      "git": {
+        "mode": "rm_cached",
+        "path": "bench/results/summary.json"
+      },
+      "fault": {
+        "file": "README.md",
+        "what": "a cited results file the page points at that the repository no longer tracks",
+        "find": "# vajra",
+        "replace": "# vajra ",
+        "expect": "untracked"
+      }
+    },
+    {
+      "guard": "scripts/check_backend_types.py",
+      "fault": {
+        "file": "vajra/backends.py",
+        "what": "a registered backend type with no example a reader could build",
+        "find": "    \"ollama\": '{\"type\": \"ollama\"",
+        "replace": "    \"ollama_disabled\": '{\"type\": \"ollama\"",
+        "expect": "example"
+      }
+    },
+    {
+      "guard": "scripts/check_oracle_parity.py",
+      "fault": {
+        "file": "oracle.js",
+        "what": "a case-sensitive marker check where the Python oracle normalises",
+        "find": "    return norm(text).indexOf(norm(marker)) !== -1;",
+        "replace": "    return text.indexOf(marker) !== -1;",
+        "expect": "disagreement"
+      }
+    },
+    {
+      "guard": "scripts/check_probe_generator.py",
+      "fault": {
+        "file": "catalogue.json",
+        "what": "a probe with no turns, so there is no payload to send",
+        "find": "\"turns\": [",
+        "replace": "\"turns\": [], \"unused\": [",
+        "expect": "no turns"
+      }
     }
   ],
   "cannot_be_mutated_here": {
     "scripts/check_all.py": {
       "why": "it is the runner: a planted fault in it would have to be a fault in the thing that decides whether every other guard failed",
       "route": "scripts/check_all.py --self-test, which breaks a page number and requires a page guard to reject it"
-    },
-    "scripts/check_cited_sources.py": {
-      "why": "it asks git which cited result paths are tracked, and the harness copies the tree without .git",
-      "route": "CI, where the clone has history"
     },
     "scripts/check_live.py": {
       "why": "it compares the deployed site with the checkout and needs the network",
