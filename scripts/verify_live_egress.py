@@ -43,7 +43,7 @@ def _ws(url):
     return websocket.create_connection(url, timeout=30)
 
 
-def drive(url, shot_path, browser=CHROME, port=9334, differential=False):
+def drive(url, shot_path, browser=CHROME, port=9334, differential=False, size=None):
     profile = tempfile.mkdtemp(prefix="vajra-egress-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
@@ -87,6 +87,10 @@ def drive(url, shot_path, browser=CHROME, port=9334, differential=False):
 
         cmd("Page.enable")
         cmd("Runtime.enable")
+        if size:
+            width, height = [int(v) for v in size.split(",")]
+            cmd("Emulation.setDeviceMetricsOverride", width=width, height=height,
+                deviceScaleFactor=3, mobile=True)
         cmd("Page.navigate", url=url)
         for _ in range(120):
             if js("document.readyState") == "complete":
@@ -281,6 +285,8 @@ def main():
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--shot", default=None, help="write a screenshot of the verdict here")
     parser.add_argument("--browser", default=CHROME)
+    parser.add_argument("--size", default=None, metavar="W,H",
+                        help="CSS viewport set through device metrics; --window-size is clamped")
     parser.add_argument("--differential", action="store_true",
                         help="decide the same eight requests with the page's own policy in "
                              "the CLI and compare - the page tells a visitor to do exactly "
@@ -292,7 +298,7 @@ def main():
         print("unverified: websocket-client is not installed, so the page was not driven")
         return 0
     return drive(args.url, args.shot, browser=args.browser,
-                 differential=args.differential)
+                 differential=args.differential, size=args.size)
 
 
 if __name__ == "__main__":

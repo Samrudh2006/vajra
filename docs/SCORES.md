@@ -211,3 +211,23 @@ which is what a narrower layout does: less to paint before the navigation commit
 lands on is longer (17,116 px against 15,688 px) and the call to action is still at the top, so
 nothing about the stranger's path depends on the length. The viewport is now printed beside
 every click measurement, so a number always says what it was taken at.
+
+## A phone finds one thing the desktop did not
+
+The egress drive now takes a viewport too (`--size 390,844`, through device metrics). At that
+size it fails its own "the answer is on screen with the field" check:
+
+```
+field and verdict together -> field top 498 px, verdict bottom 1053 px, viewport 844 px
+FAIL the verdict sits below the fold from the field: verdict bottom 1053 px in a 844 px viewport
+```
+
+At 900x700 the same page passes: field top 378 px, verdict bottom 706 px, viewport 757 px. On a
+phone the visitor pastes a URL, presses the button, and the answer lands 209 px below the
+bottom of the screen - they have to scroll to find out what the firewall decided. The console
+already scrolls its verdict into view after a judgement; this page does not.
+
+Recorded rather than fixed in the run that found it, because the fix is a page edit and every
+page edit in this repository carries the weight budget and the figures with it
+(`check_page_weight.py --update` and `render_figures.py` in the same commit). The number above
+is what the next change has to make true, and the drive is the check that will say so.
