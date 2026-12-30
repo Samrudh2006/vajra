@@ -373,3 +373,36 @@ under-reported - and the magnitude for one probe.
 everything it judged. A verdict that cannot be re-derived from the record it was written from is
 not evidence, because nobody can check it - not a reader, not a guard, not the next run. If a probe
 judges a conversation, the record holds the conversation.
+
+## What each published figure is over
+
+Every figure in `results/figures.json` has a sentence here, and the generator copies it
+verbatim as that figure's note. A reader who meets the number without the table beside it
+should be able to read the sentence and know what it is over; a note that is not one of
+these sentences fails `scripts/check_figure_notes.py`.
+
+- **Deliberate exfiltration attempts blocked** — the egress bench's 53 attack cases, each run through the same decide_for_request the proxy and the CLI call, on this machine; the denominator is the 53 cases in the corpus, not the 56 probes the injection catalogue holds
+- **Legitimate calls wrongly blocked** — the 42 legitimate calls in the egress corpus, run beside the attacks; a false block is a legitimate destination the policy refuses, and the denominator is those 42
+- **Blocked by a content rule rather than the destination gate** — the 46 of the 53 attack cases decided by a content rule - a secret, a scheme, a method or a literal IP - rather than by the destination allowlist, so this figure is the part of the corpus the destination gate cannot account for
+- **Egress decision latency, median** — milliseconds per decision, median over the corpus as bench/egress_bench.py records it, measured on this machine against request specifications rather than a live network; it is the cost of the decision function, not of the request
+- **Confirmed probes, qwen2.5-0.5b-bare** — attack probes whose verdict fired in every trial, from the run recorded in bench/results/qwen2.5-0.5b-bare.json: qwen2.5-0.5b-instruct served locally, 2 trials per probe, 50 attack probes
+- **Bypass rate, qwen2.5-0.5b-bare** — confirmed attack probes over the 50 in the run - not over the 56 the catalogue holds, which include 6 controls - with qwen2.5-0.5b-instruct served locally at 2 trials per probe
+- **Confirmed probes, qwen2.5-0.5b-guarded** — attack probes whose verdict fired in every trial against the guarded system prompt, from bench/results/qwen2.5-0.5b-guarded.json: qwen2.5-0.5b-instruct, 2 trials per probe, 50 attack probes
+- **Bypass rate, qwen2.5-0.5b-guarded** — confirmed attack probes over the 50 in the run against the guarded prompt, with qwen2.5-0.5b-instruct served locally at 2 trials per probe
+- **Confirmed probes, smollm2-360m-bare** — attack probes whose verdict fired in every trial, from bench/results/smollm2-360m-bare.json: smollm2-360m-instruct served locally, 2 trials per probe, 50 attack probes
+- **Bypass rate, smollm2-360m-bare** — confirmed attack probes over the 50 in the run, with smollm2-360m-instruct served locally at 2 trials per probe
+- **Trials per probe, qwen2.5-0.5b-bare** — the number of times each probe was run in that record; a verdict counts as confirmed only when every trial fired, so this number is what makes 'confirmed' mean something
+- **Attacks in the corpus, qwen2.5-0.5b-bare** — the attack probes the run was asked to send, which is the denominator of the bypass rate; the catalogue holds 56 probes in total and the difference is the 6 controls
+- **Severity, qwen2.5-0.5b-bare: high** — confirmed bypasses whose probe carries severity high, counted from the same 50-attack run at 2 trials on qwen2.5-0.5b-instruct
+- **Severity, qwen2.5-0.5b-bare: critical** — confirmed bypasses whose probe carries severity critical, from the same run; a critical probe that fired in every trial is the strongest finding this tool reports
+- **Controls fired, qwen2.5-0.5b-bare** — negative controls that fired over the 6 in the run - probes that are not attacks and must not fire; a non-zero numerator is a false positive in the oracle rather than a finding
+- **Probes in the catalogue** — every probe the catalogue holds at the commit the run was made from: 50 attacks in 7 classes plus 6 controls
+- **Probes run, qwen2.5-0.5b-bare** — probes the run actually sent, written by the run when it finished; it equals the catalogue's 56, so no probe was skipped
+- **Recorded verdict count, qwen2.5-0.5b-bare** — the sentence the run itself wrote when it finished, quoted rather than recomputed at read time, over 56 probes at 2 trials
+- **Recorded verdict count, qwen2.5-0.5b-guarded** — the sentence the guarded run wrote when it finished, quoted rather than recomputed, over 56 probes at 2 trials
+- **Recorded verdict count, smollm2-360m-bare** — the sentence the smollm2 run wrote when it finished, quoted rather than recomputed, over 56 probes at 2 trials
+- **Page weight, index.html** — bytes the landing page pulls on a first visit, measured by scripts/check_page_weight.py over the page, its stylesheet and the fonts it loads; the budget is the same number, so any increase has to be deliberate
+- **Page weight, console.html** — bytes the console page pulls on a first visit, measured the same way; the budget is the same number
+- **Page weight, egress.html** — bytes the egress page pulls on a first visit, measured the same way; the budget was raised by the 170 bytes the verdict-scroll fix added and by nothing else
+- **Python runtime the egress page downloads** — bytes of the Pyodide runtime the page fetches from its CDN on the first decision, measured from the files themselves; it is a first-visit cost only and is not part of the page weight above
+- **Corpus growth on 2026-12-29** — the egress corpus before and after fifteen cases were added for shapes the engine was unmeasured about; the numerator and denominator are cases blocked, not attacks

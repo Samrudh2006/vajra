@@ -200,6 +200,28 @@ def figures():
     return rows
 
 
+def with_conditions(rows):
+    """Replace every note with the sentence docs/MEASUREMENTS.md gives that figure.
+
+    A note written beside the figure is a comment about it. A note copied from the record is a
+    condition a reader can check, and it is the same string, so the two cannot drift. A figure
+    with no sentence there is a failure rather than an empty note: the hub prints the note, and
+    an empty one would say the number has no conditions when the truth is that nobody wrote
+    them down.
+    """
+    said = conditions()
+    out = []
+    for figure in rows:
+        sentence = said.get(figure["name"])
+        if not sentence:
+            raise SystemExit("FAIL %r has no sentence in %s, so it would publish no condition"
+                             % (figure["name"], CONDITIONS))
+        named = dict(figure)
+        named["note"] = sentence
+        out.append(named)
+    return out
+
+
 def document():
     return {
         "_comment": "Every figure this tool publishes, with the file it lives in and the key "
@@ -208,7 +230,7 @@ def document():
         "tool": "vajra",
         "version": "1.0.0",
         "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "figures": figures(),
+        "figures": with_conditions(figures()),
     }
 
 
@@ -274,6 +296,26 @@ def check(path=OUT):
     print("ok   %d figure(s): each one resolves to the file it names, and the committed file "
           "matches what this run generates" % len(committed.get("figures") or []))
     return 0
+
+
+CONDITIONS = "docs/MEASUREMENTS.md"
+
+
+def conditions() -> dict:
+    """The sentence each figure is over, read from the record that owns it.
+
+    A note written here is a comment about the figure. A note copied from the record is a
+    condition a reader can check, and copying rather than retyping is what stops the two from
+    drifting: scripts/check_figure_notes.py fails when a note is not a substring of that file.
+    """
+    import re
+    path = os.path.join(ROOT, CONDITIONS)
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    found = {}
+    for match in re.finditer(r"^- \*\*(.+?)\*\* — (.+)$", text, re.M):
+        found[match.group(1).strip()] = match.group(2).strip()
+    return found
 
 
 def main() -> int:
