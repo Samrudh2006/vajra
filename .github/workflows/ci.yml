@@ -75,5 +75,8 @@ jobs:
         # exclusion by name with the route that runs it instead, so a guard cannot stop
         # running quietly.
         run: |
-          python -m pip install pytest jsonschema
+          # websocket-client is what the browser drives need to talk to Chrome's debugging
+          # port; without it every drive in the runner says "unverified" and the build runs
+          # one guard fewer than it claims. The runner image has Chrome.
+          python -m pip install pytest jsonschema websocket-client
           python scripts/check_all.py --profile ci
