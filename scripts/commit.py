@@ -128,6 +128,9 @@ def main(argv=None) -> int:
         return refuse(problems + ["the commit exists; fix it with `git commit --amend "
                                   "--no-edit --reset-author` before pushing"], "committed anyway:")
     print("%s %s" % (ref, git("log", "-1", "--format=%s").stdout.strip()))
+    print("note: %s is the local commit. Rebasing onto origin before pushing rewrites it, so quote "
+          "the sha the push prints when you report it, not this one - CI has a run for the pushed "
+          "sha and none for this one." % ref)
     return 0
 
 

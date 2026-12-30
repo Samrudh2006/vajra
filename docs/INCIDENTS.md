@@ -420,9 +420,11 @@ the shape is known here rather than hypothetical.
 2. `git fetch origin` again. The truncated loose object is rewritten from the remote, and the fetch
    says so: `b5f0fd9..67a827d  main -> origin/main`.
 3. `git rebase origin/main`, then push. No `--force`, no `git pull` on the half-fetched clone.
-4. `git fsck --connectivity-only --no-progress` - exit 0 with no output means the object graph is
-   sound. A full `git fsck` takes longer than one bash call here; the connectivity check is the
-   one that fits.
+4. `git fsck --connectivity-only --no-progress` - exit 0 with no *missing* or *corrupt* object
+   named. Dangling commits and blobs are normal after any amend and are not damage: nothing
+   references them and they cost nothing. Do not prune them for tidiness - a prune is
+   irreversible, and this is not a moment for irreversible steps taken for tidiness. A full
+   `git fsck` takes longer than one bash call here; the connectivity check is the one that fits.
 
 **What to do instead of `--force` when a push is rejected:** read the two errors as two facts. An
 object error means the fetch did not finish; a non-fast-forward means the fetch did not happen at
