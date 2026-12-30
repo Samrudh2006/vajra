@@ -1,5 +1,5 @@
 {
-  "floor": 16,
+  "floor": 19,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -161,6 +161,46 @@
         "replace": "\"probes_recorded\": 51",
         "expect": "probes"
       }
+    },
+    {
+      "guard": "scripts/check_commit_identity.py",
+      "git": {
+        "mode": "wrong_identity"
+      },
+      "fault": {
+        "file": "README.md",
+        "what": "a commit whose committer names an agent",
+        "find": "# vajra",
+        "replace": "# vajra ",
+        "expect": "email"
+      }
+    },
+    {
+      "guard": "scripts/check_staged.py",
+      "git": {
+        "mode": "unstaged"
+      },
+      "fault": {
+        "file": "README.md",
+        "what": "a tracked file edited and left out of the index",
+        "find": "# vajra",
+        "replace": "# vajra ",
+        "expect": "STAGING"
+      }
+    },
+    {
+      "guard": "scripts/check_worktree_matches_index.py",
+      "git": {
+        "mode": "assume_unchanged",
+        "path": "README.md"
+      },
+      "fault": {
+        "file": "README.md",
+        "what": "a file git is told to call unmodified while its content has changed",
+        "find": "# vajra",
+        "replace": "# vajra ",
+        "expect": "unmodified"
+      }
     }
   ],
   "cannot_be_mutated_here": {
@@ -171,18 +211,6 @@
     "scripts/check_cited_sources.py": {
       "why": "it asks git which cited result paths are tracked, and the harness copies the tree without .git",
       "route": "CI, where the clone has history"
-    },
-    "scripts/check_commit_identity.py": {
-      "why": "it reads every commit in the history; a copy without .git has no history to read",
-      "route": "CI and the pre-push hook, both of which run it on the real history"
-    },
-    "scripts/check_staged.py": {
-      "why": "it reads the index, which a copied tree does not have",
-      "route": "scripts/commit.py runs it before every commit"
-    },
-    "scripts/check_worktree_matches_index.py": {
-      "why": "it compares the working tree with the index, which a copied tree does not have",
-      "route": "the pre-push hook"
     },
     "scripts/check_live.py": {
       "why": "it compares the deployed site with the checkout and needs the network",

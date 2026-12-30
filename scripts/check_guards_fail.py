@@ -64,6 +64,50 @@ def _run(copy_root, guard):
                           cwd=copy_root, capture_output=True, text=True, timeout=300)
 
 
+def _git(cwd, *args, env=None):
+    return subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, text=True,
+                          env=env, timeout=120)
+
+
+def _seed_repo(copy, spec):
+    """A throwaway repository for a guard whose subject is the history or the index.
+
+    Three guards here read `git show`, `git ls-files --stage` or the commit identities, so a
+    working-tree mutation is invisible to them: they answer from the index. Copying the tree
+    without .git made them un-testable, and calling them un-mutable was wrong - a temp repo
+    with one honest commit gives them exactly what they read.
+    """
+    name = spec.get("name", "Venkata Satya Samrudh Dwivedula")
+    email = spec.get("email", "samrudhdwivedula12@gmail.com")
+    steps = [("init", "-q"), ("config", "user.name", name), ("config", "user.email", email),
+             ("add", "-A"), ("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "seed")]
+    for step in steps:
+        done = _git(copy, *step)
+        if done.returncode != 0:
+            return "the throwaway repository could not be seeded (%s): %s" % (
+                " ".join(step), (done.stderr or done.stdout).strip()[:160])
+    return None
+
+
+def _apply_git_fault(copy, spec):
+    mode = spec.get("mode", "unstaged")
+    if mode == "wrong_identity":
+        done = _git(copy, "-c", "user.name=Claude", "-c", "user.email=bot@example.com",
+                    "commit", "-q", "--allow-empty", "-m", "a commit nobody would sign")
+    elif mode == "assume_unchanged":
+        done = _git(copy, "update-index", "--assume-unchanged", spec["path"])
+    elif mode == "rm_cached":
+        done = _git(copy, "rm", "-q", "--cached", spec["path"])
+    elif mode == "unstaged":
+        return None          # the file edit itself is the fault; the index still holds the old bytes
+    else:
+        return "unknown git fault mode %r" % mode
+    if done.returncode != 0:
+        return "the git fault %r could not be planted: %s" % (
+            mode, (done.stderr or done.stdout).strip()[:160])
+    return None
+
+
 def _one(case, index):
     guard = case["guard"]
     fault = case["fault"]
@@ -79,6 +123,11 @@ def _one(case, index):
     try:
         copy = os.path.join(copy_root, "repo")
         shutil.copytree(ROOT, copy, ignore=IGNORE, symlinks=True)
+        git_spec = case.get("git")
+        if git_spec:
+            problem = _seed_repo(copy, git_spec)
+            if problem:
+                return "unverified", "%s: %s" % (guard, problem)
         clean = _run(copy, guard)
         if clean.returncode != 0:
             tail = (clean.stdout + clean.stderr).strip().splitlines()
@@ -89,6 +138,10 @@ def _one(case, index):
             return "fail", "%s: the mutation changed nothing" % guard
         with open(os.path.join(copy, fault["file"]), "w", encoding="utf-8") as fh:
             fh.write(mutated)
+        if git_spec:
+            problem = _apply_git_fault(copy, git_spec)
+            if problem:
+                return "unverified", "%s: %s" % (guard, problem)
         after = _run(copy, guard)
         if after.returncode == 0:
             return "fail", ("%s passed on a tree where %s was broken (%s), so its failure branch "
