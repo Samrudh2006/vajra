@@ -17,6 +17,12 @@ What counts as coverage, and why each rule is here:
 * a test runs it with --check, because the runner runs the suite. Loghawk's lane
   found six of ten reported gaps covered exactly this way, every one invisible to
   a scan that only read filenames and globs;
+* a workflow that runs the runner covers every guard the runner runs in that
+  profile. The runner is the enumeration, so a step invoking it is worth more
+  than a list of six filenames - and this rule is what makes the parity guard
+  report the ratio that matters: how many of the guards CI actually invokes.
+  The profile's exclusions are read from scripts/check_all.json, so an excluded
+  guard is not counted as invoked by a build that skips it;
 * a script naming its own --check flag in its own argparse is not evidence of
   anything, so a file never counts as evidence for itself.
 
@@ -55,11 +61,25 @@ EXECUTABLE = ("tests", "scripts")
 # scan would be the invisibility this guard exists to prevent.
 INVOCATION = re.compile(r"python3?\s+((?:scripts|bench)/([A-Za-z0-9_]+)\.py)([^\n\"']*)")
 CLI_INVOCATION = re.compile(r"(?:^|[\s:])vajra\s+([a-z][a-z-]*)")
+RUNNER_INVOCATION = re.compile(r"python3?\s+scripts/check_all\.py([^\n\"']*)")
+PROFILE_FLAG = re.compile(r"--profile\s+([A-Za-z0-9_-]+)")
 MENTION = re.compile(r"([A-Za-z0-9_]+)\.py\"?\s*,?\s*([^\n]*)")
 EXEC_HINT = re.compile(r"subprocess|sys\.executable|Popen|check_output|\"python|'python")
 # A file that breaks an artefact on purpose proves a check can fail; it does not
 # prove the committed artefact is current. It counts as a mention, not coverage.
 SUSPECT = re.compile(r"can_fail|self_test|mutation|break_")
+
+
+def runner_guards(profile: str) -> list:
+    """The guards scripts/check_all.py runs in this profile, by stem.
+
+    Read from the runner itself rather than copied, so a guard added tomorrow is
+    counted the moment it exists. An exclusion in the profile is not a guard this
+    build invokes, so it is not counted as covered.
+    """
+    excluded = {os.path.basename(name) for name in check_all._exclusions(profile)}
+    return sorted(os.path.basename(path)[:-3] for path, _ in check_all.guards()
+                  if os.path.basename(path) not in excluded)
 
 
 def ci_checks() -> dict:
@@ -68,8 +88,15 @@ def ci_checks() -> dict:
     for path in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.y*ml"))):
         with open(path, encoding="utf-8", errors="replace") as handle:
             for line in handle:
+                runner = RUNNER_INVOCATION.search(line)
+                if runner:
+                    profile = (PROFILE_FLAG.search(runner.group(1)) or [None, "local"])[1]
+                    for stem in runner_guards(profile):
+                        found.setdefault(stem, set()).add(os.path.basename(path))
                 for match in INVOCATION.finditer(line):
                     name, rest = match.group(2), match.group(3)
+                    if name == "check_all":
+                        continue      # the runner itself; the rule above counts its guards
                     if ("--check" in rest or name.startswith("check_")
                             or "bench/" in match.group(1)):
                         found.setdefault(name, set()).add(os.path.basename(path))
@@ -77,6 +104,24 @@ def ci_checks() -> dict:
                 if cli:
                     found.setdefault("cli_" + cli.group(1), set()).add(os.path.basename(path))
     return {name: sorted(where) for name, where in found.items()}
+
+
+def runner_profiles() -> dict:
+    """Each profile a workflow runs the runner with: how many guards it invokes, and which it
+    leaves out. The point of reading it here is that "CI invokes N of 37" is then a number the
+    guard derives from the workflow and the runner, not one someone types into a report."""
+    found: dict = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.y*ml"))):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                runner = RUNNER_INVOCATION.search(line)
+                if not runner:
+                    continue
+                profile = (PROFILE_FLAG.search(runner.group(1)) or [None, "local"])[1]
+                found[profile] = (len(runner_guards(profile)),
+                                  sorted(os.path.basename(name)
+                                         for name in check_all._exclusions(profile)))
+    return found
 
 
 def local_checks() -> set:
@@ -150,6 +195,22 @@ def classify(ci: dict, local: set, declared: dict, seen: dict) -> dict:
             "unproven": unproven, "unaccounted": unaccounted}
 
 
+def uninvoked(ci: dict, profiles: dict) -> list:
+    """Guards no workflow invokes and no profile excludes.
+
+    The other direction of the same question, and the one the ratio is about: a guard
+    that exists locally and that no build ever runs is a guard the build does not have.
+    It fails rather than lowering a number, so "CI invokes 36 of 37" cannot quietly
+    become 6 of 37 again - removing the step that runs the runner turns this red.
+    """
+    excluded = set()
+    for profile in profiles:
+        excluded.update(os.path.basename(name) for name in check_all._exclusions(profile))
+    return sorted(os.path.basename(path)[:-3] for path, _ in check_all.guards()
+                  if os.path.basename(path)[:-3] not in ci
+                  and os.path.basename(path) not in excluded)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true")
@@ -166,7 +227,12 @@ def main(argv=None) -> int:
                    or name in states["covered_by_test"])
     thin = sorted(name for name, why in declared.items() if len(str(why).strip()) < 20)
 
+    profiles = runner_profiles()
+    missing = uninvoked(ci, profiles)
     report = {
+        "runner_profiles": profiles,
+        "guards_no_workflow_invokes": missing,
+        "guards_in_total": len(check_all.guards()),
         "ci_checks": len(ci),
         "run_by_the_runner": len([n for n in ci if n in local]),
         "covered_by_a_guard": states["covered_by_guard"],
@@ -180,6 +246,11 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps(report, indent=1))
     else:
+        for profile, (invoked, excluded) in sorted(profiles.items()):
+            total = invoked + len(excluded)
+            print("the %s profile: CI invokes %d of %d guard(s)%s"
+                  % (profile, invoked, total,
+                     "" if not excluded else ", excluded " + ", ".join(excluded)))
         print("CI runs %d check(s); the runner runs %d itself, %d through a guard, %d through a "
               "test; %d declared; %d unproven"
               % (report["ci_checks"], report["run_by_the_runner"],
@@ -192,6 +263,9 @@ def main(argv=None) -> int:
             print("UNPROVEN %s  invoked at %s with %s, not the --check CI runs; say whether it "
                   "is wired, or waived with the reason and what would settle it"
                   % (name, where["where"], ", ".join(where["flags"])), file=sys.stderr)
+        for name in missing:
+            print("UNINVOKED %s  no workflow runs it and no profile excludes it; a guard the "
+                  "build never runs is a guard the build does not have" % name, file=sys.stderr)
         for name in states["unaccounted"]:
             print("UNACCOUNTED %s  run by %s, not by scripts/check_all.py and not declared"
                   % (name, ", ".join(ci[name])), file=sys.stderr)
@@ -201,7 +275,8 @@ def main(argv=None) -> int:
         for name in thin:
             print("THIN %s  is declared without a reason; a declaration that does not say what "
                   "is missing is the same as none" % name, file=sys.stderr)
-    return 1 if (states["unaccounted"] or states["unproven"] or stale or thin) else 0
+    return 1 if (missing or states["unaccounted"] or states["unproven"]
+                 or stale or thin) else 0
 
 
 if __name__ == "__main__":

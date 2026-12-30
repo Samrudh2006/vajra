@@ -25,3 +25,20 @@ jobs:
           git add build.json
           git commit -m "Record the build the site was made from [skip ci]"
           git push
+      - name: the deployed page, once Pages has published this commit
+        # scripts/check_live.py is the one guard a build cannot run: it compares what the
+        # site serves with the checkout, and Pages publishes after the build finishes, so in
+        # a build it can only say unverified. It runs here instead, after the stamp, waiting
+        # for the served build.json to name the pushed commit. A site that has not published
+        # yet makes it say unverified, never pass.
+        run: |
+          sha="$(python3 -c 'import json;print(json.load(open("build.json"))["build"])')"
+          echo "waiting for Pages to serve build $sha"
+          for attempt in $(seq 1 30); do
+            if curl -fsS https://samrudh2006.github.io/vajra/build.json | grep -q "$sha"; then
+              echo "Pages is serving $sha (check $attempt)"
+              break
+            fi
+            sleep 10
+          done
+          python3 scripts/check_live.py

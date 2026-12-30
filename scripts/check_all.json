@@ -5,5 +5,11 @@
   "cli_catalogue": "CI installs the package and runs `vajra catalogue` through the console script pip writes; this runner works from the source tree and never installs, so the entry point itself is not exercised here. scripts/check_cli_smoke.py runs the same command as `python -m vajra catalogue`, which covers the command and not the wrapper.",
   "cli_report": "Same gap as cli_catalogue: `vajra report` is run by CI against the installed package, and scripts/check_cli_smoke.py runs it as `python -m vajra report` from the tree. A broken console-script entry point would pass here and fail in CI; what would settle it is a runner step that builds and installs the wheel, which this runner does not do."
  },
- "ci_parity_note": "No declarations today: every check CI runs is already run by the runner, and this block exists so the next check added cannot be invisible. An entry here means a check CI runs that this runner cannot, and it has to carry the reason."
+ "ci_parity_note": "No declarations today: every check CI runs is already run by the runner, and this block exists so the next check added cannot be invisible. An entry here means a check CI runs that this runner cannot, and it has to carry the reason.",
+ "ci_exclusions": {
+  "scripts/check_live.py": {
+   "why": "it compares what the deployed site serves with the checkout, and Pages publishes after this build finishes, so in a branch build it can only report unverified",
+   "route": "post-deploy: .github/workflows/stamp.yml runs it after the stamp, once Pages serves the pushed build, and the lane reads /vajra/build.json after every push"
+  }
+ }
 }

@@ -83,6 +83,30 @@ def _floor() -> int:
         return 1
 
 
+def _config() -> dict:
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _exclusions(profile: str) -> dict:
+    """Guards this profile cannot run here, each naming why and the route that does run it.
+
+    A profile exists because a build is not the machine this repository is developed on. The
+    danger in a profile is the quiet kind: a guard that stops running and leaves no trace. So an
+    exclusion is a declaration in check_all.json with a reason and a route (nightly, post-deploy,
+    a fetched dependency), it is printed by name on every run, and it is counted in the verdict
+    line - an excluded guard is not a passing one.
+    """
+    if profile != "ci":
+        return {}
+    raw = _config().get("ci_exclusions") or {}
+    return raw if isinstance(raw, dict) else {}
+
+
 def _tree_state() -> str:
     try:
         return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
@@ -168,15 +192,34 @@ def run_tests(verbose: bool) -> int:
 GUARD_FLOOR = 35
 
 
-def run_all(verbose: bool = True) -> int:
+def run_all(verbose: bool = True, profile: str = "local") -> int:
     failures = 0
     ran = 0
     unverified = 0
+    excluded = _exclusions(profile)
+    known = {os.path.relpath(path, ROOT) for path, _extra in guards()}
+    for name in sorted(excluded):
+        entry = excluded[name] if isinstance(excluded[name], dict) else {}
+        if name not in known:
+            print("FAIL the %s profile excludes %s, which is not a guard in this repository; "
+                  "a profile cannot skip a guard that does not exist"
+                  % (profile, name), file=sys.stderr)
+            return 1
+        if not entry.get("why") or not entry.get("route"):
+            print("FAIL the %s profile excludes %s without saying why and which route runs it; "
+                  "an exclusion that does not name its route is a skip with a longer name"
+                  % (profile, name), file=sys.stderr)
+            return 1
     before = _tree_state()
     for path, extra in guards():
+        name = os.path.relpath(path, ROOT)
+        if name in excluded:
+            entry = excluded[name] if isinstance(excluded[name], dict) else {}
+            print("excluded %s  %s (runs by %s)"
+                  % (name, entry.get("why", "no reason given"), entry.get("route", "no route")))
+            continue
         ran += 1
         result = _run(path, *extra)
-        name = os.path.relpath(path, ROOT)
         if result.returncode == 3:
             # a guard that cannot read what it checks says so and exits 3. Counting that as a
             # failure taught everyone to ignore a permanent red line; counting it as a pass
@@ -199,12 +242,14 @@ def run_all(verbose: bool = True) -> int:
             tail = (result.stdout or result.stderr).strip().splitlines()
             print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
     failures += run_tests(verbose)
-    print("\n%d guard(s) run, floor %d%s"
+    print("\n%d guard(s) run, floor %d%s%s"
           % (ran, GUARD_FLOOR,
-             ", %d unverified on this machine" % unverified if unverified else ""))
-    if ran < GUARD_FLOOR:
-        print("FAIL only %d guard(s) ran, and this repository is expected to have at "
-              "least %d - one has been removed or renamed" % (ran, GUARD_FLOOR),
+             ", %d unverified on this machine" % unverified if unverified else "",
+             ", %d excluded by the %s profile" % (len(excluded), profile) if excluded else ""))
+    if ran + len(excluded) < GUARD_FLOOR:
+        print("FAIL only %d guard(s) are accounted for, and this repository is expected to "
+              "have at least %d - one has been removed or renamed" % (ran + len(excluded),
+                                                                      GUARD_FLOOR),
               file=sys.stderr)
         failures += 1
     after = _tree_state()
@@ -329,10 +374,14 @@ def main(argv=None) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="prove every page guard fails when a number is broken")
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--profile", choices=["local", "ci"], default="local",
+                        help="local runs every guard (the default, unchanged); ci runs the same "
+                             "runner minus the guards check_all.json declares it cannot run, and "
+                             "prints each one it leaves out with the route that does run it")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
-    return run_all(verbose=not args.quiet)
+    return run_all(verbose=not args.quiet, profile=args.profile)
 
 
 if __name__ == "__main__":

@@ -68,3 +68,12 @@ jobs:
         run: |
           python -m pip install "fonttools[woff]"
           python scripts/check_font_coverage.py
+      - name: the whole local suite, in the profile this build can run
+        # scripts/check_all.py is the runner the lane uses locally. Running it here means
+        # the build invokes every guard this machine can, not the six someone remembered to
+        # list. The ci profile excludes only what a build cannot do, and prints each
+        # exclusion by name with the route that runs it instead, so a guard cannot stop
+        # running quietly.
+        run: |
+          python -m pip install pytest jsonschema
+          python scripts/check_all.py --profile ci
