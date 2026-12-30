@@ -53,7 +53,7 @@ def _expand(node: str, cases: list) -> list:
     return json.loads(out.stdout)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     problems = []
 
     with open(PAGE, encoding="utf-8") as fh:

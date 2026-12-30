@@ -76,7 +76,7 @@ def _evaluate(node: str, cases: list) -> list:
     return json.loads(out.stdout)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     page = _page()
     problems = []
 

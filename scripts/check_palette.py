@@ -136,7 +136,7 @@ def header_pairs(svg):
     return pairs
 
 
-def main() -> int:
+def main(argv=None) -> int:
     palettes = {}
     for page in PAGES:
         with open(os.path.join(ROOT, page), encoding="utf-8") as fh:

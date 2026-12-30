@@ -29,6 +29,7 @@ against it on the Windows job, which is where it was found.
 | `check_console_startup.py` | removing the deadline from the run-file fetch, then neutering `withDeadline` to return its promise untouched | `FAIL the run-file fetch has no deadline, so a stalled fetch leaves the status on 'fetching'` and `FAIL a fetch that never settles was not cut off at its deadline: the helper left no result behind`; pointing the landing page's link at `console.html` without `?replay=1` gives `FAIL the landing page has no one-click link to console.html?replay=1, so a visitor has to press a second button before anything happens` |
 | `check_hud_count.py` | putting the literal `6` back in `#hud-total` on `index.html` | `FAIL the HUD says / 6 but the list has 7 step(s)` - which is what the served page printed at the last step before the fix (`stage 7 / 6`); the first run of the guard also caught its own author drawing an eighth segment, the new scroll fill's `<i>`, `FAIL the HUD draws 8 segment(s) for 7 step(s)` |
 | `check_guards_fail.py` | pointing a case at a guard that does not claim the fault: adding `color:#123456` to the landing page's `body`, which `check_palette.py` never promised to police | `FAIL scripts/check_palette.py passed on a tree where index.html was broken (a colour a page draws but never declares), so its failure branch has never been shown to work` - the case was wrong, not the guard, and the harness said so instead of counting a pass |
+| `check_guard_argv.py` | putting `def main() -> int:` back in `scripts/check_palette.py`, so the guard takes no argv | `FAIL scripts/check_palette.py has no main(argv=None), so a test cannot call it without sys.argv` |
 | `check_egress_page.py` | pointing `egress.html`'s `fetch` at `nothing.py` instead of `vajra/egress.py` | `FAIL egress.html does not fetch vajra/egress.py, so it is not running the function the CLI runs` |
 | `check_egress_page.py` (quoting and size) | removing the quote escaping from `shellQuote`, and putting the runtime's stated size back to "about 10 MB" | `FAIL a URL holding a single quote does not survive the copyable command: ... read back as ''` and `FAIL egress.html says the runtime is about 10 MB and the measurement is 5.6 MB (5,572,718 bytes)` |
 | `check_egress_callers.py` | pointing `cli.py` back at `evaluate_request`, and making `decode_body` return an empty string for bytes so the proxy loses the body the CLI still reads | `FAIL cli.py calls evaluate_request directly, so a change to how a request is built can land on one caller and miss the other` and `FAIL body-json: the CLI decides block/secret_body and the proxy decides allow/allow` (seven body cases) |
@@ -271,3 +272,13 @@ actually reads, which is the lesson this table keeps teaching:
 - `check_report_artifacts.py` reads the committed `*.html` pages beside each record, not the
   `*.md` ones. Changing a number in the markdown passed; changing the same number in the page
   it renders made it report the line as stale.
+
+## Guards a test can call
+
+`check_guard_argv.py` holds both halves of one rule, because either alone does not work:
+every `scripts/check_*.py` defines `main(argv=None)` and forwards it to argparse, and no test
+calls a guard's `main()` with nothing. `parse_args(None)` reads `sys.argv` exactly as
+`parse_args()` does, so a guard that forwards an argument still picks up the runner's own flags
+unless the caller passes `[]` explicitly. The guard reads the syntax tree rather than the text,
+because the first version of it failed on its own docstring: the explanation of the bug quotes
+`parse_args()`, and a substring search read the explanation as the bug.

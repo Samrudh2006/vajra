@@ -90,7 +90,7 @@ def covered(paths: list) -> set:
     return chars
 
 
-def main() -> int:
+def main(argv=None) -> int:
     problems = []
     examined = 0
     characters = set()

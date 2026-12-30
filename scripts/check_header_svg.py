@@ -68,7 +68,7 @@ def texts_in(svg):
     return [text.strip() for text in re.findall(r">([^<>]{1,200})<", svg) if text.strip()]
 
 
-def main() -> int:
+def main(argv=None) -> int:
     with open(SVG, encoding="utf-8") as fh:
         svg = fh.read()
     with open(README, encoding="utf-8") as fh:

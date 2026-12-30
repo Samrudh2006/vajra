@@ -54,7 +54,7 @@ def proxy_shape(case):
     return headers, raw
 
 
-def main() -> int:
+def main(argv=None) -> int:
     bench = load_bench()
     policy = egress.Policy(bench.POLICY)
     failures = []

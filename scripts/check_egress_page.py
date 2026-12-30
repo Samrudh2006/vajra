@@ -46,7 +46,7 @@ def shell_quote_check(page):
     return []
 
 
-def main() -> int:
+def main(argv=None) -> int:
     with open(PAGE, encoding="utf-8") as fh:
         page = fh.read()
     with open(INDEX, encoding="utf-8") as fh:

@@ -60,7 +60,7 @@ def differs(worktree, blob):
     return normalise(worktree) != normalise(blob)
 
 
-def main():
+def main(argv=None):
     listing = git("ls-files", "-z")
     if listing.returncode != 0:
         print("FAIL not a git checkout: %s" % listing.stderr.strip(), file=sys.stderr)

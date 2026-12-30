@@ -85,7 +85,7 @@ def pages(publish: str, exclude: list[str]) -> list[str]:
     return sorted(out)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     publish, exclude = load_config()
     scanned = pages(publish, exclude)
     if not scanned:

@@ -86,7 +86,7 @@ CASES = [
 ]
 
 
-def main() -> int:
+def main(argv=None) -> int:
     node = shutil.which("node") or shutil.which("nodejs")
     if not node:
         print("FAIL node is not installed, so the page's file handler was not run",

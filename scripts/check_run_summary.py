@@ -22,7 +22,7 @@ RESULTS = os.path.join(ROOT, "bench", "results")
 SKIP = {"egress.json", "summary.json"}
 
 
-def main() -> int:
+def main(argv=None) -> int:
     failures = []
     files = sorted(f for f in glob.glob(os.path.join(RESULTS, "*.json"))
                    if os.path.basename(f) not in SKIP)

@@ -111,7 +111,7 @@ def egress_problems(text, egress):
     return problems, checked
 
 
-def main() -> int:
+def main(argv=None) -> int:
     with open(README, encoding="utf-8") as fh:
         text = fh.read()
     with open(SUMMARY, encoding="utf-8") as fh:

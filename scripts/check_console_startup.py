@@ -103,7 +103,7 @@ def behaviour(page):
     return failures
 
 
-def main() -> int:
+def main(argv=None) -> int:
     page = open(PAGE, encoding="utf-8").read()
     failures = []
 

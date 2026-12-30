@@ -27,7 +27,7 @@ def artifacts():
     return sorted(glob.glob(os.path.join(ROOT, "bench", "results", "*.html")))
 
 
-def main() -> int:
+def main(argv=None) -> int:
     found = artifacts()
     if not found:
         print("FAIL no report artifact under bench/results to check", file=sys.stderr)

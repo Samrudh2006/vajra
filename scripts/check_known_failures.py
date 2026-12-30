@@ -41,7 +41,7 @@ def load() -> list:
     return data or []
 
 
-def main() -> int:
+def main(argv=None) -> int:
     entries = load()
     if not entries:
         print("ok  no failure is declared known: 0 entry in scripts/known_failures.json, so every "

@@ -212,10 +212,10 @@ def check(doc_path: str) -> list[str]:
     return failures
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--doc", default=DOC)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     failures = check(args.doc)
     for failure in failures:

@@ -72,7 +72,7 @@ process.stdout.write(JSON.stringify(cases.map(c => {
 """
 
 
-def main():
+def main(argv=None):
     node = _node()
     with open(PAGE, encoding="utf-8") as fh:
         page = fh.read()

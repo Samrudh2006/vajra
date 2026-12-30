@@ -49,7 +49,7 @@ def help_flags(command):
     return set(re.findall(r"--[a-z][a-z0-9-]*", result.stdout))
 
 
-def main():
+def main(argv=None):
     entries = documented()
     if not entries:
         print("FAIL the README no longer carries a usage block starting every line with "

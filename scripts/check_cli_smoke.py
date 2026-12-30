@@ -27,7 +27,7 @@ def _run(*args):
                           capture_output=True, text=True, timeout=120)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     failures = []
 
     catalogue = _run("catalogue")

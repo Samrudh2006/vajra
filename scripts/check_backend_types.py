@@ -56,7 +56,7 @@ def targets() -> list:
     return found
 
 
-def main() -> int:
+def main(argv=None) -> int:
     kinds = sorted(backends.BACKENDS)
     if not kinds:
         print("FAIL the backend registry is empty, so no target can be built",

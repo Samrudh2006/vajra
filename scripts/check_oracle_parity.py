@@ -94,7 +94,7 @@ def js_verdicts(cases):
     return json.loads(out.stdout)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     cases = corpus()
     if not cases:
         print("FAIL no recorded trials found, so nothing was compared", file=sys.stderr)

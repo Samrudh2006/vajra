@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "bench", "results", "summary.json")
 
 
-def main():
+def main(argv=None):
     if not os.path.exists(SUMMARY):
         print("FAIL bench/results/summary.json is not in the repository", file=sys.stderr)
         return 1
