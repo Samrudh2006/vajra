@@ -690,16 +690,37 @@ function show(p){
 <script>
 (function(){
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !('IntersectionObserver' in window)) return;
+  if (reduce || !('IntersectionObserver' in window)) {
+    /* nothing will ever reveal these, so reveal them now and do not animate */
+    document.documentElement.classList.add('mo-done');
+    return;
+  }
   var h1 = document.querySelector('h1');
-  if (h1 && h1.innerHTML.indexOf('<') < 0) {
-    var words = h1.textContent.split(/(\s+)/), out = '', n = 0;
-    for (var i = 0; i < words.length; i++) {
-      if (/^\s+$/.test(words[i]) || !words[i]) { out += words[i]; continue; }
-      out += '<span class="mo-w" style="transition-delay:' + Math.min(n * 24, 260) + 'ms">' + words[i] + '</span>';
-      n++;
-    }
-    h1.innerHTML = out;
+  if (h1) {
+    /* Walk the text nodes rather than rewriting innerHTML: the heading carries an <em>, and
+       the old guard (skip any h1 containing markup) meant the word stagger never ran on this
+       page at all. Elements are walked into, not flattened. */
+    var n = 0;
+    (function wrap(node){
+      var kids = Array.prototype.slice.call(node.childNodes);
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k.nodeType === 3) {
+          var parts = k.textContent.split(/(\s+)/), frag = document.createDocumentFragment();
+          for (var j = 0; j < parts.length; j++) {
+            if (!parts[j]) continue;
+            if (/^\s+$/.test(parts[j])) { frag.appendChild(document.createTextNode(parts[j])); continue; }
+            var sp = document.createElement('span');
+            sp.className = 'mo-w';
+            sp.style.transitionDelay = Math.min(n * 24, 260) + 'ms';
+            sp.textContent = parts[j];
+            n++;
+            frag.appendChild(sp);
+          }
+          node.replaceChild(frag, k);
+        } else if (k.nodeType === 1) { wrap(k); }
+      }
+    })(h1);
     requestAnimationFrame(function(){
       var ws = h1.querySelectorAll('.mo-w');
       for (var j = 0; j < ws.length; j++) ws[j].classList.add('in');
@@ -784,7 +805,21 @@ function show(p){
       paintTheme();
     });
   }
-  setTimeout(function(){root.classList.add("mo-done")},600);
+  /* The net used to run here: 600 ms after parse it set transition:none !important on every
+     .mo and .mo-w, so the hero finished its stagger and every section below the fold was
+     revealed with no animation at all - the stagger and the scroll reveal were both present
+     in the source and neither was ever visible. What the net is for is an observer that
+     misses an element that is already on screen, so it now does exactly that, twice, and
+     leaves everything below the fold to the observer. */
+  function settleOnScreen(){
+    var pending = document.querySelectorAll('.mo:not(.in), .mo-w:not(.in)');
+    for (var i = 0; i < pending.length; i++) {
+      var r = pending[i].getBoundingClientRect();
+      if (r.top < innerHeight && r.bottom > 0) pending[i].classList.add('in');
+    }
+  }
+  setTimeout(settleOnScreen, 1200);
+  setTimeout(settleOnScreen, 3000);
 })();
 </script>
 <script src="mech.js?v=9160f9be" defer></script>
