@@ -32,6 +32,7 @@ against it on the Windows job, which is where it was found.
 | `check_guard_argv.py` | putting `def main() -> int:` back in `scripts/check_palette.py`, so the guard takes no argv | `FAIL scripts/check_palette.py has no main(argv=None), so a test cannot call it without sys.argv` |
 | `check_keyboard_drive.py` | turning the console's run control into `<div id="own-check" role="button">`, which Tab cannot reach | `FAIL the console by keyboard alone: Tab order never reached own-check` |
 | `check_keyboard_egress.py` | turning the egress page's decision button into `<div id="go" role="button">` | `FAIL the egress page by keyboard alone: Tab order never reached go` |
+| `check_reduced_motion.py` | dropping the reduced-motion early return from `index.html`'s reveal script | `FAIL html does not carry mo-done, so the page is relying on the observer under reduced motion` |
 | `check_egress_page.py` | pointing `egress.html`'s `fetch` at `nothing.py` instead of `vajra/egress.py` | `FAIL egress.html does not fetch vajra/egress.py, so it is not running the function the CLI runs` |
 | `check_egress_page.py` (quoting and size) | removing the quote escaping from `shellQuote`, and putting the runtime's stated size back to "about 10 MB" | `FAIL a URL holding a single quote does not survive the copyable command: ... read back as ''` and `FAIL egress.html says the runtime is about 10 MB and the measurement is 5.6 MB (5,572,718 bytes)` |
 | `check_egress_callers.py` | pointing `cli.py` back at `evaluate_request`, and making `decode_body` return an empty string for bytes so the proxy loses the body the CLI still reads | `FAIL cli.py calls evaluate_request directly, so a change to how a request is built can land on one caller and miss the other` and `FAIL body-json: the CLI decides block/secret_body and the proxy decides allow/allow` (seven body cases) |
@@ -222,14 +223,14 @@ with it found the evidence highlight at 1.14:1 in dark.
 The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
 those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
 copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
-the guard's own words. Thirty-three guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
+the guard's own words. Thirty-four guards have a case today and the run prints the count every time, so the gap between "a break is written down" and "a
 break was run" is a number on the screen rather than a paragraph nobody re-reads.
 
 The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
 build. A guard added without a case does not lower the floor, it just leaves the count short.
 
 Every guard is named in one of three buckets on every run, because silence reads as done:
-`33 have a planted-fault case (floor 33)`, `9 declared un-mutable here with the route that
+`34 have a planted-fault case (floor 34)`, `9 declared un-mutable here with the route that
 runs them`, `0 still to write`. Every one of the forty is either proved to reject a planted
 fault or declared with the reason it cannot be given one here. The middle bucket is the guards whose subject this harness
 cannot give them - git history, the index, the network, a browser - and each entry says why

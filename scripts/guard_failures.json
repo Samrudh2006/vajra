@@ -1,5 +1,5 @@
 {
-  "floor": 34,
+  "floor": 35,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -354,6 +354,16 @@
         "find": "<button id=\"go\">Run the decision</button>",
         "replace": "<div id=\"go\" role=\"button\">Run the decision</div>",
         "expect": "Tab order never reached go"
+      }
+    },
+    {
+      "guard": "scripts/check_reduced_motion.py",
+      "fault": {
+        "file": "index.html",
+        "what": "the reduced-motion early return dropped, so the page relies on the observer",
+        "find": "if (reduce || !('IntersectionObserver' in window)) {",
+        "replace": "if (!('IntersectionObserver' in window)) {",
+        "expect": "mo-done"
       }
     }
   ],
