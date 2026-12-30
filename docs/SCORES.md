@@ -294,3 +294,26 @@ notice. Recorded rather than chased, because a 0.001 is not a reason to change a
 
 The bytes are exact and identical across runs on all three pages. The milliseconds are a range
 on purpose: unthrottled on the lane's machine, so they are a floor and not a stranger's laptop.
+
+## What a visitor waits between pressing run and reading a verdict
+
+LCP says how fast the console draws; it does not say how long the tool takes to answer, which
+is what the page exists for. `scripts/measure_click.py` types the visitor's own text into the
+page's own fields, presses its own button, and times the gap to the verdict sentence changing.
+Served page, 2026-12-30, three runs each, cold profile:
+
+| viewport | press to verdict | what it said |
+|---|---|---|
+| 900x700 | 1 ms, every run | BYPASS CONFIRMED - the secret you planted is in the output |
+| 390x844 | 1 ms, every run | the same |
+
+One millisecond is not a measurement of the network: the console judges the visitor's own text
+with the oracle in the tab, so there is nothing to fetch and the answer is synchronous. That is
+the claim the page makes ("it runs the oracle on your bytes"), and the number says the claim
+holds - the wait is the reader's, not the page's.
+
+**The 1 ms was checked before it was believed, twice.** A page carrying the same ids whose
+button does nothing measures -1, the probe's own timeout, so the timer is not returning zero by
+construction; and a page carrying none of the ids reports "nothing to press" rather than a
+measurement, so a wrong URL cannot pass as a fast page. Both controls are in the script's
+docstring.
