@@ -435,3 +435,26 @@ TLS round trips can happen while the page loads instead of when the runtime is a
 effect is **not measured here**: this machine's DNS and TLS to that host are already warm in
 every run, and the difference is smaller than the run-to-run spread of the first press. It is
 recorded as a change with no number rather than as an improvement.
+
+## The price of the egress page's claim, written down as a trade
+
+The page runs the repository's own `vajra/egress.py`, not a reimplementation, and that claim
+costs 5.6 MB and five or six seconds on a throttled phone. The components, measured above:
+
+| | bytes | share |
+|---|---|---|
+| pyodide.asm.wasm | 2,992,022 | 53% |
+| python_stdlib.zip | 2,306,644 | 41% |
+| pyodide.asm.js | 241,135 | 4% |
+
+The stdlib is the obvious target and it is not a performance fix: Pyodide's stdlib is not
+trimmable without forking the runtime, and the two routes that would remove the weight both
+trade the claim away - a custom Pyodide build with a trimmed stdlib is a runtime this repository
+would have to build and pin, and a JavaScript port of the decision function is a demo of the
+port rather than of the function. So the position recorded here is: **the weight is the price of
+the claim, the claim is worth more than 2.3 MB, and the page says what the price is** (about
+5.6 MB, two seconds on a laptop, five or six on a phone, from a pinned CDN it does not control).
+
+If that ever becomes a product decision, the facts needed to make it are on this page: 2.3 MB
+of stdlib, 3.0 MB of wasm, 5.6 s first press at a 390-wide viewport with the CPU throttled 4x,
+and the two levers above with what each one costs.
