@@ -131,3 +131,24 @@ class ThePrePushHook(unittest.TestCase):
         self.assertEqual(out.split()[0], "100755",
                          "a clone would get a file git will not execute")
 
+class WhatThePassLineMayClaim(unittest.TestCase):
+    """The build's checkout is fifty commits deep, and the pass line said "the whole
+    history's 50 commits" - a window described as the history."""
+
+    def test_a_shallow_clone_says_it_is_one(self):
+        from scripts.check_commit_identity import window_phrase  # noqa: F401
+        self.assertIn("shallow", window_phrase(0, 50, True))
+
+    def test_a_full_clone_claims_the_history(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import check_commit_identity
+        self.assertEqual(check_commit_identity.window_phrase(0, 458, False),
+                         "whole history's 458")
+
+    def test_a_limit_is_named_as_a_limit(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import check_commit_identity
+        self.assertEqual(check_commit_identity.window_phrase(50, 50, False), "last 50")
+

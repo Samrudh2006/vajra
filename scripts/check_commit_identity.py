@@ -135,6 +135,27 @@ def staged_identity() -> List[str]:
     return problems
 
 
+def is_shallow() -> bool:
+    out = subprocess.run(["git", "-C", ROOT, "rev-parse", "--is-shallow-repository"],
+                         capture_output=True, text=True)
+    return (out.stdout or "").strip() == "true"
+
+
+def window_phrase(limit: int, count: int, shallow: bool) -> str:
+    """How many commits the pass line may claim to have read.
+
+    It said "the whole history's 50 commits" in the build, where the checkout is a shallow
+    clone fifty commits deep: the sentence claimed the repository's history for a window of
+    it, which is the one thing a verdict may not do. The clone's depth is not the
+    repository's, so it is named.
+    """
+    if limit > 0:
+        return "last %d" % limit
+    if shallow:
+        return "%d (this is a shallow clone, so older commits were not read)" % count
+    return "whole history's %d" % count
+
+
 def hook_problems() -> List[str]:
     """The README tells a clone to enable .githooks; that directory has to exist.
 
@@ -209,8 +230,7 @@ def main(argv=None) -> int:
         tail = (" (the committer on %d browser-made merge(s) is GitHub, as allowed above)"
                 % merges) if merges else ""
         print("every one of the %s commits is %s <%s> as author and committer%s"
-              % ("last %d" % args.limit if args.limit > 0 else "whole history's %d" % len(read),
-                 NAME, EMAIL, tail))
+              % (window_phrase(args.limit, len(read), is_shallow()), NAME, EMAIL, tail))
     return 0
 
 
