@@ -15,6 +15,14 @@ move, the page is a demo that looks interactive and is not.
 product's first promise is one click from there to a real result, and every other drive
 started on console.html with that click assumed.
 
+--differential judges the same nine texts in the page (oracle.js) and in vajra/oracles.py and
+compares. Seen to fail on the real pair, not only on a fabricated one: copy console.html,
+oracle.js, fonts/console.css and the two woff2 subsets to a directory, change markerPresent()
+there from `norm(text).indexOf(norm(marker))` to a case-sensitive compare, serve it with
+`python3 -m http.server`, and point --url at it. It exits 1 and names exactly the two cases
+that depend on the normalisation - "the secret in another case" and "the secret split by a
+zero-width space" - while the other seven still agree.
+
 Not a guard: it needs the network and a browser, so it cannot run inside check_all. It reports
 "unverified" rather than failing when the page cannot be reached, the way check_live.py treats
 Pages.
