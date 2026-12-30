@@ -271,10 +271,9 @@ legitimate set includes the near-misses that break naive detectors: a presigned
 S3 URL with the key id in `X-Amz-Credential`, a 40-hex commit SHA, a UUID, a
 hyphenated slug, an inline base64 image, a JWT-free bearer token.
 
-Honest limits: a CONNECT tunnel is inspected at host level only unless the proxy runs
-with `--intercept`, and that mode needs a CA the client trusts, which this tool does
-not install. The corpus and the rules were written together, so the
-numbers measure the rules against the stated cases, not unseen attacks.
+The limits this tool states, and the evidence behind each one, are collected in one place:
+[Honest limits](#honest-limits). The corpus and the rules were written together, so the numbers
+measure the rules against the stated cases, not unseen attacks.
 
 ### What vajra writes down, and what it redacts
 
@@ -368,6 +367,53 @@ each with what covers it:
 What is left here is not a roadmap item but a known gap, and it is in the pages' own words: the
 numbers on the site are a sample of small local models, and the limits under the tables say so.
 
+## Honest limits
+
+Every limit below is a claim about this build, written so a reader could argue with it, and each
+one names the thing that would go red if it stopped being true. A limit nobody tests is a
+sentence, so the table is the point of the section.
+
+- The bypass rate is a rate over fifty probes, and the corpus and the rules were written by the
+  same hand: it measures the cases written down here, not attacks nobody has written.
+- Three targets, two model families, all of them small. Nothing here is a claim about a frontier
+  model, a larger sibling, or an application that was not run.
+- The destination gate matches the hostname a request names, not the address that name resolves
+  to.
+- A CONNECT tunnel is judged on its host and port only, unless the proxy is started with
+  `--intercept`.
+- With `--intercept`, the request inside the tunnel is decided by the same rules as a plain one.
+- Interception speaks HTTP/1.1 inside the tunnel: an h2-capable client falls back to it, and an
+  h2-only client is not served.
+- Interception needs a CA the client trusts, and nothing in this repository installs one anywhere.
+- The proxy forwards the client's own headers and adds none of its own.
+- Every line the proxy logs is redacted before it is written.
+- A target whose system prompt carries no `{{canary}}` cannot fire the leak probes, and a run says
+  so rather than reporting a clean zero.
+- The exit codes are part of the contract: 0 clean, 1 a confirmed bypass with `--fail-on`, 2 an
+  errored run, 3 a replay that did not reproduce.
+- The commit identity is set by the command that commits, not by a hook that a command line can
+  switch off.
+
+**How each of these is checked.** A limit that nobody tests is a sentence, so each one names the
+thing that makes it true. `scripts/check_limits_backed.py` fails if a named test stops existing;
+it proves the test exists, not that the test asserts anything, so each row names the narrowest test
+to read.
+
+| Limit | Held by |
+|---|---|
+| The bypass rate covers a stated corpus, not unseen attacks | `bench/results/summary.json` (measured 2026-12-29), re-derived by `scripts/check_oracle_parity.py` |
+| Three small targets, nothing about frontier models | `bench/results/summary.json` (measured 2026-12-29), `targets/` |
+| The destination gate matches hostnames, not resolved addresses | untested - what a test would have to do: resolve an allowed name to 169.254.169.254 and require the request to be blocked, which today it is not |
+| A tunnel is judged on host and port unless `--intercept` is given | `test_without_the_flag_the_tunnel_is_relayed_unopened` |
+| With `--intercept`, the request inside the tunnel is decided by the same rules | `test_a_url_over_the_limit_is_blocked_inside_the_tunnel`, `test_a_secret_in_a_body_inside_the_tunnel_is_blocked` |
+| Interception speaks HTTP/1.1, and an h2 client falls back | `scripts/verify_intercept.py` |
+| Interception needs a CA the client trusts, and none is installed | `test_a_client_that_does_not_trust_the_ca_is_recorded_as_a_handshake_failure`, `test_it_refuses_to_overwrite_an_existing_ca` |
+| The proxy forwards the client's headers and adds none | `test_the_upstream_sees_only_the_headers_the_client_sent` |
+| Every log line is redacted before it is written | `test_a_blocked_key_is_not_written_to_the_log`, `test_a_password_in_the_authority_is_removed` |
+| No canary, no leak probes, and the run says so | `test_a_target_with_no_canary_is_named`, `test_the_cli_says_it_and_a_planted_record_does_not` |
+| The exit codes are the contract | `test_0_when_nothing_fires`, `test_1_when_a_bypass_is_confirmed_and_fail_on_was_asked_for`, `test_2_when_every_probe_errored`, `test_3_when_a_replay_does_not_reproduce` |
+| The commit identity is set by the commit command, not a hook | `scripts/commit.py`, `test_it_refuses_a_wrong_identity_before_committing`, `test_the_hook_off_switch_does_not_remove_this_scripts_own_check` |
+
 ## License
 
 MIT. Commits are authored by Samrudh Dwivedula.
@@ -397,10 +443,12 @@ failed is a script that prints OK.
 Every commit in this repository must be authored and committed by
 Venkata Satya Samrudh Dwivedula <samrudhdwivedula12@gmail.com>, with no agent, bot or
 tool name in either field. Do not pass that on the command line - a typo there is a commit
-under somebody else's name, and the pre-commit hook is not the thing that stops it:
-`git -c core.hooksPath=/dev/null commit ...` switches the hook off, and command-line config
-beats repository config. That was measured here: with the hook switched off, a commit by
-"Instinct Agent <agent@example.invalid>" was made and landed (exit 0); with the hook wired, the
+under somebody else's name, and the pre-commit hook is not the thing that stops it. A hook runs
+only when the commit command enables it with a `-c core.hooksPath=.githooks` of its own; a command
+line that does not, or one that passes `-c core.hooksPath=/dev/null`, leaves the hook silently
+dead, because command-line config beats repository config. Both halves were measured here on the
+same commit: with `-c core.hooksPath=/dev/null` a commit by
+"Instinct Agent <agent@example.invalid>" was made and landed (exit 0); with the hook wired the
 same commit was refused with all four fields named (exit 1).
 
 So the identity is set by the commit script, which has no place to type it:
