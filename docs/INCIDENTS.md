@@ -500,3 +500,25 @@ The cause is fixed rather than the instance: `.githooks/pre-push` runs the ident
 before anything leaves the clone, and `hook_problems()` now requires both hooks to exist,
 be executable, be tracked as `100755` and call the guard. A guard that only tells you what
 you already published leaves you choosing between a bad commit and a force-push.
+
+## 2026-12-30: the pattern, written once instead of three times
+
+Three corruptions in one evening. Written down together because the shape is the same and the
+answer is the same, and because a fourth lane hitting it tonight needs one place to read.
+
+| # | what the store looked like | the command that surfaced it | recovery |
+|---|---|---|---|
+| 1 | a loose object written short: `fatal: loose object a11ff0f1... is corrupt`; after deleting it and re-fetching, `fatal: unable to read tree a11ff0f1...` | `git fetch origin` during the push recipe, then `git rebase origin/main` | format-patch, clone elsewhere, `git am`, push from the clone, re-clone the working copy |
+| 2 | a truncated pack in a *fresh* clone: `error: file .git/objects/pack/pack-96cc....pack is not a GIT packfile`; the rebase that followed then published a commit with the agent identity | `git fetch origin`, then the identity guard in the build | `git repack -adq` and fetch again fixed the pack; the identity needed the force-push recorded above |
+| 3 | a corrupt loose object `afb1fca...` and then `missing tree afb1fca...` - `git status` itself failed with `unable to read tree` | `git fetch origin` during the push recipe | the same as #1, and the damaged clone was replaced with a fresh one |
+
+What is the same in all three: the sandbox pauses between calls and a write that is open when
+it pauses is left short, and git's own error names an object rather than the cause. The
+checkout is never the damaged part - in #3 `git status` could not read a tree while every file
+on disk was correct - so a re-clone loses nothing as long as the one local commit has been
+format-patched first.
+
+The rule, now: do not repair in place. Clone to a fresh path, keep the old clone only long
+enough to `git format-patch -1 HEAD --stdout`, `git am` it in the new clone with the identity
+flags, push from there, and move the work to the new path permanently. Repairing a damaged
+store and re-fetching into it is what produced the missing subtree in #1.
