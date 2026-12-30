@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Every guard is shown to fail on a planted fault, in a copy, and to pass without it.
+
+A guard that has only ever been run against a correct tree has never executed the code that
+prints FAIL and exits non-zero. Its pass line is a claim about the repository; whether it can
+reject anything is a separate claim, and until something makes it fail that second claim is
+unproven. This runs each case from scripts/guard_failures.json:
+
+    1. copy the tree to a temporary directory (no .git, no caches)
+    2. run the guard there unchanged and require it to pass - a guard that is already red on a
+       clean copy proves nothing about the mutation
+    3. plant one fault, check the bytes actually changed, run the guard again and require a
+       non-zero exit and its own words in the output
+    4. throw the copy away
+
+    python3 scripts/check_guards_fail.py            # every case
+    python3 scripts/check_guards_fail.py --guard check_palette.py
+    python3 scripts/check_guards_fail.py --list     # the ratchet: which guards have a case
+
+The ratchet is the floor in the JSON: a guard added without a case does not lower the number,
+it just leaves the count short of the total, and the run prints both so the gap is visible on
+every build rather than in a report nobody re-reads.
+
+This is not part of check_all: it copies the tree per case, so it is a slow deliberate run, not
+something to pay for on every gate. It reports "unverified" rather than failing when a case
+cannot be executed at all.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASES = os.path.join(ROOT, "scripts", "guard_failures.json")
+IGNORE = shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".mypy_cache", ".pytest_cache")
+
+
+def _load():
+    with open(CASES, encoding="utf-8") as fh:
+        data = json.load(fh)
+    return data if isinstance(data, dict) else {}
+
+
+def _guards():
+    found = []
+    for folder in ("scripts", "bench"):
+        path = os.path.join(ROOT, folder)
+        if not os.path.isdir(path):
+            continue
+        for name in sorted(os.listdir(path)):
+            if name.startswith("check_") and name.endswith(".py"):
+                found.append(os.path.join(folder, name).replace(os.sep, "/"))
+    return found
+
+
+def _run(copy_root, guard):
+    return subprocess.run([sys.executable, os.path.join(copy_root, guard)],
+                          cwd=copy_root, capture_output=True, text=True, timeout=300)
+
+
+def _one(case, index):
+    guard = case["guard"]
+    fault = case["fault"]
+    target = os.path.join(ROOT, fault["file"])
+    if not os.path.exists(target):
+        return "unverified", "%s: %s does not exist" % (guard, fault["file"])
+    with open(target, encoding="utf-8") as fh:
+        original = fh.read()
+    if fault["find"] not in original:
+        return "unverified", ("%s: the text to break is not in %s any more, so the case is stale"
+                              % (guard, fault["file"]))
+    copy_root = tempfile.mkdtemp(prefix="vajra-guardfail-%02d-" % index)
+    try:
+        copy = os.path.join(copy_root, "repo")
+        shutil.copytree(ROOT, copy, ignore=IGNORE, symlinks=True)
+        clean = _run(copy, guard)
+        if clean.returncode != 0:
+            tail = (clean.stdout + clean.stderr).strip().splitlines()
+            return "fail", ("%s is already red on an unmodified copy, so this case proves nothing: "
+                            "%s" % (guard, tail[-1][:160] if tail else "no output"))
+        mutated = original.replace(fault["find"], fault["replace"], 1)
+        if mutated == original:
+            return "fail", "%s: the mutation changed nothing" % guard
+        with open(os.path.join(copy, fault["file"]), "w", encoding="utf-8") as fh:
+            fh.write(mutated)
+        after = _run(copy, guard)
+        if after.returncode == 0:
+            return "fail", ("%s passed on a tree where %s was broken (%s), so its failure branch "
+                            "has never been shown to work"
+                            % (guard, fault["file"], fault.get("what", "a planted fault")))
+        output = after.stdout + after.stderr
+        expect = fault.get("expect")
+        if expect and expect not in output:
+            return "fail", ("%s rejected the mutation but not with its own words: expected %r, got "
+                            "%r" % (guard, expect, output.strip().splitlines()[-1][:160]
+                                    if output.strip() else ""))
+        return "ok", "%s rejected %s: %s" % (
+            guard, fault.get("what", "the planted fault"),
+            (expect or output.strip().splitlines()[-1][:120]))
+    finally:
+        shutil.rmtree(copy_root, ignore_errors=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--guard", help="run only this guard's case(s)")
+    parser.add_argument("--list", action="store_true", help="print the ratchet and exit")
+    args = parser.parse_args(argv)
+    data = _load()
+    cases = data.get("cases") or []
+    floor = int(data.get("floor") or 0)
+    if not cases:
+        print("unverified: %s holds no cases, so no guard was shown to fail"
+              % os.path.relpath(CASES, ROOT))
+        return 3
+    guards = _guards()
+    covered = {case["guard"] for case in cases}
+    uncovered = [guard for guard in guards if guard not in covered]
+    if args.list:
+        print("%d of %d guard(s) have a planted-fault case (floor %d)"
+              % (len(covered & set(guards)), len(guards), floor))
+        for guard in uncovered:
+            print("  no case: %s" % guard)
+        return 0
+    if args.guard:
+        cases = [case for case in cases if case["guard"].endswith(args.guard)]
+        if not cases:
+            print("unverified: no case names %r, so nothing was run" % args.guard)
+            return 3
+    failures = 0
+    unverified = 0
+    for index, case in enumerate(cases):
+        status, message = _one(case, index)
+        if status == "ok":
+            print("ok   %s" % message)
+        elif status == "unverified":
+            print("unverified %s" % message)
+            unverified += 1
+        else:
+            print("FAIL %s" % message, file=sys.stderr)
+            failures += 1
+    proven = len(covered & set(guards))
+    print("\n%d of %d guard(s) have a planted-fault case (floor %d); %d case(s) run, %d failure(s), "
+          "%d unverified" % (proven, len(guards), floor, len(cases), failures, unverified))
+    if proven < floor:
+        print("FAIL %d guard(s) are short of the floor %d" % (proven, floor), file=sys.stderr)
+        return 1
+    if failures:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

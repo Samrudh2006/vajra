@@ -28,6 +28,7 @@ against it on the Windows job, which is where it was found.
 | `check_run_summary.py` | editing `landed` in `smollm2-360m-bare.json`'s summary block from 22 to 23 | `FAIL smollm2-360m-bare.json summary says landed 23, its rows give 22` and `FAIL summary.json says smollm2-360m-bare confirmed 22, its run file says 23` |
 | `check_console_startup.py` | removing the deadline from the run-file fetch, then neutering `withDeadline` to return its promise untouched | `FAIL the run-file fetch has no deadline, so a stalled fetch leaves the status on 'fetching'` and `FAIL a fetch that never settles was not cut off at its deadline: the helper left no result behind`; pointing the landing page's link at `console.html` without `?replay=1` gives `FAIL the landing page has no one-click link to console.html?replay=1, so a visitor has to press a second button before anything happens` |
 | `check_hud_count.py` | putting the literal `6` back in `#hud-total` on `index.html` | `FAIL the HUD says / 6 but the list has 7 step(s)` - which is what the served page printed at the last step before the fix (`stage 7 / 6`); the first run of the guard also caught its own author drawing an eighth segment, the new scroll fill's `<i>`, `FAIL the HUD draws 8 segment(s) for 7 step(s)` |
+| `check_guards_fail.py` | pointing a case at a guard that does not claim the fault: adding `color:#123456` to the landing page's `body`, which `check_palette.py` never promised to police | `FAIL scripts/check_palette.py passed on a tree where index.html was broken (a colour a page draws but never declares), so its failure branch has never been shown to work` - the case was wrong, not the guard, and the harness said so instead of counting a pass |
 | `check_egress_page.py` | pointing `egress.html`'s `fetch` at `nothing.py` instead of `vajra/egress.py` | `FAIL egress.html does not fetch vajra/egress.py, so it is not running the function the CLI runs` |
 | `check_egress_page.py` (quoting and size) | removing the quote escaping from `shellQuote`, and putting the runtime's stated size back to "about 10 MB" | `FAIL a URL holding a single quote does not survive the copyable command: ... read back as ''` and `FAIL egress.html says the runtime is about 10 MB and the measurement is 5.6 MB (5,572,718 bytes)` |
 | `check_egress_callers.py` | pointing `cli.py` back at `evaluate_request`, and making `decode_body` return an empty string for bytes so the proxy loses the body the CLI still reads | `FAIL cli.py calls evaluate_request directly, so a change to how a request is built can land on one caller and miss the other` and `FAIL body-json: the CLI decides block/secret_body and the proxy decides allow/allow` (seven body cases) |
@@ -212,3 +213,15 @@ because Chrome clamps a window and the first run of this measured a "390 px phon
 `--interact` runs the visitor's part first - the console's own check with a planted canary, the
 egress page's decision button - so the verdict panels are in the measurement too; the first run
 with it found the evidence highlight at 1.14:1 in dark.
+
+## Guards with a planted fault, not only a recorded one
+
+The table above records a break per guard, once, by hand. `scripts/check_guards_fail.py` runs
+those breaks instead: each case copies the tree, requires the guard to pass on the unmodified
+copy, plants one fault, checks the bytes actually changed, and requires a non-zero exit carrying
+the guard's own words. Six guards have a case today and the run prints `N of 40 guard(s) have a
+planted-fault case (floor 6)` every time, so the gap between "a break is written down" and "a
+break was run" is a number on the screen rather than a paragraph nobody re-reads.
+
+The floor is in `scripts/guard_failures.json`. Raising it is welcome; lowering it is a red
+build. A guard added without a case does not lower the floor, it just leaves the count short.

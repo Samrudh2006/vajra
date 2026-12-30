@@ -1,0 +1,66 @@
+{
+  "floor": 6,
+  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case is run against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted.",
+  "cases": [
+    {
+      "guard": "scripts/check_asset_versions.py",
+      "fault": {
+        "file": "index.html",
+        "what": "an asset version token that does not match the file's hash",
+        "find": "mech.js?v=",
+        "replace": "mech.js?v=deadbeef#",
+        "expect": "hash"
+      }
+    },
+    {
+      "guard": "scripts/check_hud_count.py",
+      "fault": {
+        "file": "index.html",
+        "what": "the hardcoded denominator the served page used to print",
+        "find": "id=\"hud-total\">7<",
+        "replace": "id=\"hud-total\">6<",
+        "expect": "the HUD says / 6 but the list has"
+      }
+    },
+    {
+      "guard": "scripts/check_type_scale.py",
+      "fault": {
+        "file": "index.html",
+        "what": "a font size outside the declared seven",
+        "find": "font-size:var(--fs-3)",
+        "replace": "font-size:17px",
+        "expect": "17"
+      }
+    },
+    {
+      "guard": "scripts/check_page_weight.py",
+      "fault": {
+        "file": "index.html",
+        "what": "a page that outgrew its weight budget",
+        "find": "<title>",
+        "replace": "<title>                                                    ",
+        "expect": "over by"
+      }
+    },
+    {
+      "guard": "scripts/check_figure_notes.py",
+      "fault": {
+        "file": "results/figures.json",
+        "what": "a published note that is not a sentence in the record",
+        "find": "\"note\": \"",
+        "replace": "\"note\": \"not a sentence from the record: ",
+        "expect": "not a sentence"
+      }
+    },
+    {
+      "guard": "scripts/check_palette.py",
+      "fault": {
+        "file": "index.html",
+        "what": "a muted grey lifted until the caption pair fails AA",
+        "find": "--muted:#6B585A",
+        "replace": "--muted:#B9B0A8",
+        "expect": "muted"
+      }
+    }
+  ]
+}
