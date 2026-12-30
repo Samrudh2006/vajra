@@ -92,6 +92,8 @@ def covered(paths: list) -> set:
 
 def main() -> int:
     problems = []
+    examined = 0
+    characters = set()
     for name in PAGES:
         path = os.path.join(ROOT, name)
         if not os.path.exists(path):
@@ -111,6 +113,8 @@ def main() -> int:
                   "were not checked (install brotli to run it)" % exc, file=sys.stderr)
             return 3
         wanted = {ord(ch) for ch in text if not ch.isspace()}
+        examined += 1
+        characters |= wanted
         missing = sorted(wanted - have - set(ALLOWED))
         if missing:
             problems.append("%s shows %d character(s) its fonts do not carry: %s"
@@ -126,7 +130,14 @@ def main() -> int:
         print("add the missing characters to the subset, or use a face that carries them",
               file=sys.stderr)
         return 1
-    print("ok  every character on every page is in the fonts that page loads")
+    if not examined:
+        # A guard that read no page has not checked anything. It used to print ok for a tree with
+        # no pages in it, which is the one green a reader cannot tell from a real one.
+        print("FAIL no page was found to check (%s), so this is not a pass"
+              % ", ".join(PAGES), file=sys.stderr)
+        return 1
+    print("ok  %d page(s), %d distinct character(s): each is in the fonts its page loads"
+          % (examined, len(characters)))
     return 0
 
 
