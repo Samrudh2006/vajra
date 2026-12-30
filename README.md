@@ -396,11 +396,26 @@ failed is a script that prints OK.
 
 Every commit in this repository must be authored and committed by
 Venkata Satya Samrudh Dwivedula <samrudhdwivedula12@gmail.com>, with no agent, bot or
-tool name in either field. A fresh clone resolves whatever identity the environment
-gives it, so set it once per clone:
+tool name in either field. Do not pass that on the command line - a typo there is a commit
+under somebody else's name, and the pre-commit hook is not the thing that stops it:
+`git -c core.hooksPath=/dev/null commit ...` switches the hook off, and command-line config
+beats repository config. That was measured here: with the hook switched off, a commit by
+"Instinct Agent <agent@example.invalid>" was made and landed (exit 0); with the hook wired, the
+same commit was refused with all four fields named (exit 1).
 
-    git config user.name "Venkata Satya Samrudh Dwivedula"
-    git config user.email "samrudhdwivedula12@gmail.com"
+So the identity is set by the commit script, which has no place to type it:
+
+    git add -A
+    python3 scripts/commit.py -F /tmp/message.txt    # or: printf 'subject\n\nbody\n' | python3 scripts/commit.py
+
+It exports the author and committer for git itself, refuses before committing when either is not
+his (the same check the hook runs, with the identity it is about to use), runs
+`scripts/check_staged.py --intends-all`, keeps the hook wired for the clones where hooks run,
+and then reads the commit back and reports a wrong identity instead of leaving it for CI.
+`tests/test_commit_script.py` runs it in a scratch repository: it commits as him with no git
+identity configured at all, refuses a wrong name before a commit exists, refuses an unstaged edit,
+and refuses with the hook switched off. For a clone that prefers plain git, `git config user.name`
+and `user.email` still work, and the hook and CI check the result.
 
 Run a gate bare, or capture its exit code before anything else touches the output: a gate piped
 into `tail`, `head` or `grep` reports the pipe's status, not the gate's, so a failing run looks
