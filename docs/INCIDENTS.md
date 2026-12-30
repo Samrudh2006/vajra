@@ -392,3 +392,38 @@ published numbers belongs on the page as a change when it exists.
 `tests/test_multi_turn.py` holds the case that matters: a leak on turn two with a clean turn three
 must come back fired on turn two. Run against the previous single-turn call it fails with "a leak
 on turn two was recorded as not-fired".
+
+## 2026-12-30: a loose object written truncated, and a push that looked like a history problem
+
+The first push after `38ce41d` failed, and the message was not about the push:
+
+```
+error: inflate: data stream error (unknown compression method)
+error: unable to unpack d266a4809913bc1f650bd340f71a10093194664d header
+fatal: loose object d266a4809913bc1f650bd340f71a10093194664d (stored in .git/objects/d2/66a48...) is corrupt
+error: https://github.com/Samrudh2006/vajra did not send all necessary objects
+```
+
+The `git fetch` in the push recipe had died writing that object, and the push then reported
+`hint: 'git pull ...'` and `non-fast-forward` - which reads like the remote has commits this clone
+does not, and invites the two responses that lose work: `git pull` on a half-fetched clone, or
+`--force`. Neither is the fix. The object is truncated, not the history.
+
+What the environment does: this sandbox pauses between calls and restores files afterwards, and a
+pause during a write leaves the file short. The same pauses killed `check_all` runs that night, so
+the shape is known here rather than hypothetical.
+
+**The recovery, in this order.** It rewrites nothing and does not need a re-clone:
+
+1. `git cat-file -e HEAD^{tree}` - the commit that is already made is intact. If this fails, stop:
+   the local work is the thing at risk, not the remote.
+2. `git fetch origin` again. The truncated loose object is rewritten from the remote, and the fetch
+   says so: `b5f0fd9..67a827d  main -> origin/main`.
+3. `git rebase origin/main`, then push. No `--force`, no `git pull` on the half-fetched clone.
+4. `git fsck --connectivity-only --no-progress` - exit 0 with no output means the object graph is
+   sound. A full `git fsck` takes longer than one bash call here; the connectivity check is the
+   one that fits.
+
+**What to do instead of `--force` when a push is rejected:** read the two errors as two facts. An
+object error means the fetch did not finish; a non-fast-forward means the fetch did not happen at
+all. Both are cured by fetching again, and a force-push cures neither while destroying the evidence.
