@@ -427,3 +427,15 @@ the shape is known here rather than hypothetical.
 **What to do instead of `--force` when a push is rejected:** read the two errors as two facts. An
 object error means the fetch did not finish; a non-fast-forward means the fetch did not happen at
 all. Both are cured by fetching again, and a force-push cures neither while destroying the evidence.
+
+**The second symptom, an hour later.** The same truncation hit `.git/rebase-merge/head-name`, so a
+later `git rebase origin/main` refused to start with "It seems that there is already a rebase-merge
+directory ... I am stopping in case you still have something valuable there", and `git rebase
+--abort` warned `could not read '.git/rebase-merge/head-name'` and left the directory in place. The
+state was stale, not a rebase in progress: HEAD was the commit that had already been made and the
+tree was clean. Cleared by checking both of those first, then `rm -rf .git/rebase-merge` - the
+directory holds only rebase state, never work - and the rebase then ran and the push went through.
+
+So the rule is: after a corruption, check for leftover state before assuming the next git command
+failed for its own reasons. `git status` saying "your branch and origin/main have diverged" with a
+clean tree and no "rebase in progress" line is a stale directory, not a conflict.
