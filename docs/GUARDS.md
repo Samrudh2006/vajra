@@ -349,3 +349,27 @@ CI fails on both 1 and 3, because a green build has to mean every guard answered
 one it was. `.github/workflows/stamp.yml` is the one place 3 is a warning rather than a failure:
 `check_live.py` runs there after the deploy, and a site that has not published yet cannot be
 verified, which is not the same as a page that is wrong.
+
+## A filter before a comparison is a silent exemption
+
+`readme_row_numbers.py` built the set of numbers a row states with `if len(norm(n)) > 1`, meant
+to drop the `0` and `1` that appear in every row ("1 of 300", "0 false positives"). It dropped
+every other single digit as well, so a row stating 9 was compared against nothing. Proved in a
+clone with the mutation committed: `0/6` changed to `0/8` was accepted by the old version ("16
+number(s) checked, 0 problem(s)") and caught by the new one ("20 number(s) checked, 1 problem:
+STALE ... states 8 and bench/results/summary.json does not carry it"). The count it printed was
+short by one for each single-digit figure, which is the tell.
+
+The filter now excludes `0` and `1` and nothing else. The lesson generalises: anywhere tokens are
+filtered before a comparison - digits, words, paths - ask what a value has to look like to be
+skipped, and whether that is exactly the shape a real drift would take.
+
+The same file had a second, larger hole: its pointer walker required a leading name, so `[0]` -
+the form every benchmark row here cites - matched nothing, the loop never ran, and **the whole
+file was returned as the node**. Every row was compared against every number anywhere in
+`summary.json`. Measured in a clone with the mutation committed: the unstable count changed
+`1 -> 7` was accepted before the fix and reported `STALE ...: states 7 and
+bench/results/summary.json does not carry it` after it, while the unmutated repository still
+passes with 20 numbers checked. A pointer that resolves to the whole document is not a pointer,
+and a mutation to a value the source actually carries proves nothing - check that the value you
+mutate to is absent from the source before trusting the case.

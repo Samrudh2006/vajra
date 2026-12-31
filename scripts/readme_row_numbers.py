@@ -125,19 +125,29 @@ def numbers_of(node) -> set[str]:
 
 
 def walk(doc, pointer: str):
+    """Follow a pointer to the node a row cites, or None when it does not resolve.
+
+    A pointer that starts with an index ("[0]", the form every benchmark row here uses) has no
+    leading name, and the first version of this required one - so findall returned nothing, the
+    loop never ran, and the WHOLE FILE was returned as the node. Every row then compared its
+    figures against every number anywhere in the file, which is why a single-digit drift to a
+    value the file carries in some other row passed: the pointer was never applied at all.
+    """
     node = doc
     if not pointer:
         return node
-    for name, indexes in POINTER.findall(pointer):
-        if isinstance(node, dict) and name in node:
-            node = node[name]
-        else:
-            return None
-        for index in re.findall(r"\[(\d+)\]", indexes):
-            if isinstance(node, list) and int(index) < len(node):
-                node = node[int(index)]
-            else:
+    for token in re.findall(r"[A-Za-z_][\w-]*|\[\d+\]", pointer):
+        if token.startswith("["):
+            if not isinstance(node, list):
                 return None
+            index = int(token[1:-1])
+            if index >= len(node):
+                return None
+            node = node[index]
+        else:
+            if not isinstance(node, dict) or token not in node:
+                return None
+            node = node[token]
     return node
 
 
@@ -272,8 +282,11 @@ def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
             continue
         label = cells[0].replace("*", "").strip()
         body = [c for i, c in enumerate(cells) if i != column and i != 0]
-        # A one-digit number ("1 of 300", "0 false positives") appears in every file on the
-        # page; it cannot be evidence that a row is stale or in the wrong column.
+        # 0 and 1 ("1 of 300", "0 false positives") appear in every file on the page and cannot
+        # be evidence that a row is stale or in the wrong column. Every OTHER single digit is a
+        # figure like any other: `len(norm(n)) > 1` dropped 2 through 9 as well, so a row that
+        # states 9 was checked nowhere - the guard was green over exactly the numbers it exists
+        # to check, and the count it prints was one short whenever a row had a single digit.
         if label.lower() in not_figures:
             notes.append("NOTE %r: %s - not compared against a result file" %
                          (label, not_figures[label.lower()]))
@@ -282,7 +295,7 @@ def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
         # states a rate, so it says nothing about where a number belongs.
         body = [re.sub(r"per\s+1,?000", "per thousand", cell) for cell in body]
         stated = {norm(n) for cell in body for n in NUMBER.findall(cell)
-                  if len(norm(n)) > 1}
+                  if norm(n) not in ("0", "1")}
         found = SOURCE.findall(cells[column])
         matches = []
         for name, path, pointer in found:

@@ -158,10 +158,12 @@ def main(argv: list[str] | None = None) -> int:
         # nothing and passes. That bug was in the shipped version of this file.
         changed = git("diff", "HEAD", "--name-only").splitlines()
         intended.extend(p for p in changed if p not in intended)
-    if not intended and not args.intends_all:
+    if not intended:
         # Bare invocation happens in the repo-wide check sweep, where there is no commit to
-        # check. Rather than reporting nothing to do (the "0 checks, ok" failure mode), compare
-        # every tracked file against its index blob, which is never zero files of work.
+        # check; --intends-all reaches here on a tree that git calls clean. Neither may report
+        # nothing to do (the "0 checks, ok" failure mode), so both compare every tracked file
+        # against its index blob, which is never zero files of work - and which is what catches
+        # a file git has been told to assume unchanged.
         tracked = [p for p in git("ls-files").splitlines() if p]
         if not tracked:
             print("STAGING: examined no files at all - this is not a pass", file=sys.stderr)
@@ -203,14 +205,12 @@ def main(argv: list[str] | None = None) -> int:
             print("STAGING: %d of %d tracked file(s) differ from the index"
                   % (len(skipped), len(tracked)), file=sys.stderr)
             return 1
-        print("%d tracked file(s) examined, each identical to its index blob" % len(tracked))
+        # A clean tree is a true statement about a clean tree, not a fault: it used to exit 1
+        # here, and a guard that is red on a clean tree is a guard people learn to ignore - the
+        # same failure as the minute of red after every push.
+        print("%d tracked file(s) examined, each identical to its index blob%s"
+              % (len(tracked), "; nothing staged, nothing to check" if args.intends_all else ""))
         return 0
-    if not intended:
-        # --intends-all with an empty list: the tree is identical to HEAD, so there is nothing to
-        # commit. Say so and fail, because a hook that passes here is a hook that never ran.
-        print("STAGING: --intends-all named no files: the tree matches HEAD, so there is nothing "
-              "to check and nothing to commit", file=sys.stderr)
-        return 1
 
     # core.checkStat=false is the setting that makes this environment dangerous: git stops
     # comparing file sizes when it looks at the stat cache, so a same-size edit is invisible to
