@@ -101,8 +101,11 @@ def main(argv=None) -> int:
         return 1
     js = js_verdicts(cases)
     if js is None:
-        print("FAIL node is not installed, so the page's oracle was not run", file=sys.stderr)
-        return 1
+        # 3, not 1: an absent node means the oracle was never run, which is not the same
+        # answer as the two implementations disagreeing
+        print("unverified: node is not installed, so the page's oracle was not run",
+              file=sys.stderr)
+        return 3
     if len(js) != len(cases):
         print("FAIL oracle.js returned %d verdict(s) for %d case(s)" % (len(js), len(cases)),
               file=sys.stderr)

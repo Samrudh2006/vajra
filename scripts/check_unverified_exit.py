@@ -58,10 +58,15 @@ def main(argv=None) -> int:
             if not start.startswith(("unverified:", "skip ", "could not", "no token")):
                 continue
             examined += 1
+            # the FIRST return after the print is the one that answers it. Scanning the whole
+            # window for any "return 0" read the fall-through at the end of a guard as the
+            # answer to a branch that had already returned 3 four lines above it.
             for ahead in range(index, min(index + LOOKAHEAD, len(lines))):
-                if re.match(r"^\s*return 0\s*$", lines[ahead]):
-                    problems.append("%s:%d prints unverified and returns 0 four lines later"
-                                    % (name, index + 1))
+                decision = re.match(r"^\s*return (\d+)\s*$", lines[ahead])
+                if decision:
+                    if decision.group(1) == "0":
+                        problems.append("%s:%d prints unverified and returns 0 four lines later"
+                                        % (name, index + 1))
                     break
     if problems:
         for problem in problems:
@@ -69,6 +74,13 @@ def main(argv=None) -> int:
         print("FAIL %d of %d unverified branch(es) report success for not running"
               % (len(problems), examined), file=sys.stderr)
         return 1
+    if examined == 0:
+        # the pattern matched nothing, which is what a guard whose literal is wrong looks
+        # like: kavacham's port of this guard matched a phrase that occurs nowhere in its
+        # repository and reported a clean run on zero branches
+        print("unverified: no branch matching the not-run literals was found under scripts/, so "
+              "nothing was examined and this is not a pass", file=sys.stderr)
+        return 3
     print("ok  %d unverified branch(es) examined, none of them returns 0" % examined)
     return 0
 

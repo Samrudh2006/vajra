@@ -39,7 +39,10 @@ class SummaryDropTests(unittest.TestCase):
         os.remove(os.path.join(self.repo, "bench", "results", "smollm2-360m-bare.json"))
         out = self._report()
         self.assertIn("no run file for smollm2-360m-bare", out.stderr)
-        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        # 3, not 2: the summary could not be produced because a run file is missing, which is
+        # a question that could not be answered. 2 is argparse's code for a bad command line,
+        # and a wrapper that tests it would report its own invocation instead of this refusal.
+        self.assertEqual(out.returncode, 3, out.stdout + out.stderr)
         with open(self.summary, encoding="utf-8") as fh:
             self.assertEqual([row["target"] for row in json.load(fh)],
                              [row["target"] for row in self.before],

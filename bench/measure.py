@@ -246,7 +246,10 @@ def main():
     parser.add_argument("--only", default=None, help="target basename without .json")
     args = parser.parse_args()
     if args.report:
-        return 0 if aggregate() is not None else 2
+        # 3, not 2: no run file to aggregate means the summary could not be produced, and 2
+        # is the code every caller reads as "I invoked this wrong". A wrapper that tests 2
+        # would blame its own command line for a missing run.
+        return 0 if aggregate() is not None else 3
     if args.stamp:
         return backfill()
     if args.only and not any(args.only in t for t, _m in TARGETS):

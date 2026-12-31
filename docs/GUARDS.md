@@ -287,3 +287,65 @@ calls a guard's `main()` with nothing. `parse_args(None)` reads `sys.argv` exact
 unless the caller passes `[]` explicitly. The guard reads the syntax tree rather than the text,
 because the first version of it failed on its own docstring: the explanation of the bug quotes
 `parse_args()`, and a substring search read the explanation as the bug.
+
+## What a guard's exit code means
+
+Four codes, and each one says something a reader can act on:
+
+| code | meaning |
+| --- | --- |
+| 0 | verified: the question was asked and the answer is good |
+| 1 | the thing is wrong, and the guard can name what |
+| 2 | usage error: argparse's own code, and nothing else |
+| 3 | cannot decide: the question could not be asked (no credential, no network, an absent object, an unfetchable page, a missing fixture) |
+
+Two mistakes this table exists to prevent. A guard that reports an outage as exit 1 calls it a
+disagreement, which is a false accusation: "I looked and it is wrong" and "I could not look" are
+different answers. And a guard that invents 2 for "could not fetch" collides with the one code
+every shell and every caller already reads as "I invoked this wrong", so a wrapper testing
+`rc == 2` reports its own command line while the real failure goes past it. `check_all.py`
+counts exit 3 as `unverified`, separately from a failure, so a guard that cannot read its
+subject on this machine does not paint the run red for a reason nobody can fix.
+
+A caller that retries must test for 3 specifically. "Anything that is not 0 or 1" works until
+the first usage error appears, and then it retries a typo forever.
+
+## A sweep that examined nothing is not a pass
+
+`check_unverified_exit.py` looks for a pattern across `scripts/`. Its first version matched one
+literal, `"unverified:"`. A sibling lane ported it with a literal that occurred nowhere in its
+own repository: it examined zero branches and printed an `ok` line, which reads exactly like
+coverage. Two lanes that had each already been audited for this fault found seven more branches
+with the wider pattern.
+
+So the guard now matches the first word a branch prints (`unverified:`, `skip `, `could not`,
+`no token`), and zero branches examined exits 3 with a sentence saying so. Fired both ways: a
+tree whose `scripts/` holds nothing matching prints "nothing was examined and this is not a
+pass" and exits 3; this repository's own scripts examine 51 branches and pass.
+
+The same rule is enforced for every guard that reports a count: `scripts/sweep_counts.json`
+lists each sweeping guard with a regular expression over its output, and `check_all.py` fails
+the run when the count is missing or zero. A guard whose zero is the good state - `no failure is
+declared known` - is deliberately not listed.
+
+Audited against this table, three guards here answered a cannot-decide question with 1:
+`check_console_own_run.py` and `check_oracle_parity.py` when node is absent, and
+`check_readme_render.py` when its remote links could not be fetched - the last one silently, since
+skipped links left the exit code at 0. All three report 3 now. Fired each: `check_readme_render.py
+--offline` prints "9 remote link(s) could not be fetched" and exits 3, and the same run with a
+network exits 0. The two node branches cannot be fired on this machine, because node is installed;
+they are the same wording and the same return as the three websocket branches, which were fired.
+
+The same distinction has to hold one level up, at the runner: `check_all.py` exits 1 when a guard
+failed, 3 when none failed but one could not decide, and 0 only when every guard decided and
+agreed. Flattening 3 into 1 is what makes a full local gate red for the minute after every push,
+because the deploy is behind the checkout - and a gate that is red for a known reason on every
+push teaches everyone to read red as normal, which is how a real failure gets waved through. The
+summary line prints all three counts, and the exit-3 message names the guards that could not
+decide. Proved on a scratch runner of 35 stub guards: one exiting 3 makes the runner exit 3 with
+"cannot decide ... (scripts/check_07.py)", and the same stub exiting 1 makes it exit 1.
+
+CI fails on both 1 and 3, because a green build has to mean every guard answered, and says which
+one it was. `.github/workflows/stamp.yml` is the one place 3 is a warning rather than a failure:
+`check_live.py` runs there after the deploy, and a site that has not published yet cannot be
+verified, which is not the same as a page that is wrong.

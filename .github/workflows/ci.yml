@@ -79,4 +79,15 @@ jobs:
           # port; without it every drive in the runner says "unverified" and the build runs
           # one guard fewer than it claims. The runner image has Chrome.
           python -m pip install pytest jsonschema websocket-client
+          # 0 all decided and agreed, 1 something failed, 3 nothing failed but something
+          # could not be decided on this machine. A build fails on both 1 and 3 - a green
+          # build has to mean every guard answered - but the two are said apart, because
+          # "cannot decide" and "is wrong" call for different work.
+          set +e
           python scripts/check_all.py --profile ci
+          rc=$?
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            echo "::error::guards could not decide on this machine (exit 3) - the list is above"
+          fi
+          exit "$rc"

@@ -89,9 +89,11 @@ CASES = [
 def main(argv=None) -> int:
     node = shutil.which("node") or shutil.which("nodejs")
     if not node:
-        print("FAIL node is not installed, so the page's file handler was not run",
+        # 3, not 1: the handler could not be run, so this guard has no answer about it.
+        # Reporting that as a failure calls an absent tool a disagreement.
+        print("unverified: node is not installed, so the page's file handler was not run",
               file=sys.stderr)
-        return 1
+        return 3
     with open(PAGE, encoding="utf-8") as fh:
         page = fh.read()
     try:

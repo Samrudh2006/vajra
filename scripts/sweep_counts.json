@@ -1,0 +1,23 @@
+{
+ "why": "A guard that sweeps for a pattern has to say how many things it examined, and zero is a failure: a sweep whose pattern matches nothing looks exactly like a sweep that found nothing wrong. Each entry is the guard and a regular expression over its output whose first group is that count. A guard whose zero is the good state - check_known_failures, where no declared failure is what a healthy repository looks like - is deliberately not listed.",
+ "guards": {
+  "scripts/check_unverified_exit.py": "ok\\s+(\\d+) unverified branch",
+  "scripts/check_staged.py": "(\\d+) tracked file\\(s\\) examined",
+  "scripts/check_worktree_matches_index.py": "(\\d+) tracked file\\(s\\) that git calls unmodified",
+  "scripts/check_guard_argv.py": "ok\\s+(\\d+) guard\\(s\\) take argv=None",
+  "scripts/check_font_coverage.py": "ok\\s+(\\d+) page\\(s\\)",
+  "scripts/check_palette.py": "one palette across (\\d+) pages",
+  "scripts/check_figure_notes.py": "ok\\s+(\\d+) figure\\(s\\) examined",
+  "scripts/check_type_scale.py": "(\\d+) font size\\(s\\)",
+  "scripts/check_hud_count.py": "ok\\s+(\\d+) step\\(s\\)",
+  "scripts/check_reduced_motion.py": "(\\d+) section\\(s\\)",
+  "scripts/check_limits_backed.py": "ok\\s+(\\d+) limit\\(s\\)",
+  "scripts/check_console_drive.py": "ran (\\d+) way\\(s\\)",
+  "scripts/check_oracle_parity.py": "all (\\d+) recorded trial\\(s\\)",
+  "scripts/check_report_artifacts.py": "ok\\s+(\\d+) committed report artifact",
+  "scripts/check_run_summary.py": "ok\\s+(\\d+) run file\\(s\\)",
+  "scripts/check_backend_types.py": "ok\\s+(\\d+) backend type\\(s\\)",
+  "scripts/check_readme_numbers.py": "\\((\\d+) target\\(s\\)\\)",
+  "scripts/check_catalogue.py": "(\\d+) probes \\("
+ }
+}

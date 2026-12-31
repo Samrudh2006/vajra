@@ -27,6 +27,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "scripts", "check_all.json")
+SWEEP_COUNTS = os.path.join(ROOT, "scripts", "sweep_counts.json")
 GUARD_DIRS = [d for d in ("scripts", "bench") if os.path.isdir(os.path.join(ROOT, d))]
 
 
@@ -204,10 +205,52 @@ def run_tests(verbose: bool) -> int:
 GUARD_FLOOR = 35
 
 
+def exit_code_for(failures: int, unverified: int) -> int:
+    """What the whole run reports, given how its guards answered.
+
+    The aggregate inherits its guards' codes instead of flattening them: a known fault
+    outranks an unknown one, and an unknown one is not a pass. A gate that goes red for a
+    minute after every push, because the deploy is behind the checkout, teaches everyone to
+    read red as normal, and that is how a real failure gets waved through.
+    """
+    if failures:
+        return 1
+    if unverified:
+        return 3
+    return 0
+
+
+def sweep_count_problem(name: str, output: str) -> str:
+    """The count a sweeping guard examined, and why a run of it is not a pass.
+
+    A guard that looks for a pattern can match nothing and still exit 0, which reads as a
+    clean run: kavacham ported a guard whose one literal appeared nowhere in the repository,
+    so it examined zero branches and looked exactly like coverage. Every guard listed in
+    sweep_counts.json has to report how many things it examined, and that number has to be
+    above zero. Returns "" when the run is a real pass.
+    """
+    try:
+        with open(SWEEP_COUNTS, encoding="utf-8") as fh:
+            rules = json.load(fh).get("guards", {})
+    except (OSError, ValueError):
+        return "sweep_counts.json is missing or unreadable, so no sweep can be told from a pass"
+    pattern = rules.get(name)
+    if not pattern:
+        return ""
+    match = re.search(pattern, output)
+    if not match:
+        return ("printed no count matching %r, so a sweep that matched nothing and a sweep "
+                "that found nothing wrong read the same" % pattern)
+    if int(match.group(1)) == 0:
+        return "examined 0 thing(s): a guard with a floor of 0 protects nothing"
+    return ""
+
+
 def run_all(verbose: bool = True, profile: str = "local") -> int:
     failures = 0
     ran = 0
     unverified = 0
+    undecided: list = []
     excluded = _exclusions(profile)
     known = guard_names()
     for name in sorted(excluded):
@@ -237,6 +280,7 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
             # failure taught everyone to ignore a permanent red line; counting it as a pass
             # would hide a guard that had stopped checking. It is its own number.
             unverified += 1
+            undecided.append(name)
             tail = (result.stdout + result.stderr).strip().splitlines()
             print("unverified %s  %s" % (name, tail[-1][:110] if tail else ""))
             continue
@@ -250,13 +294,18 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
             print("FAIL %s" % name, file=sys.stderr)
             for line in (result.stdout + result.stderr).strip().splitlines()[-6:]:
                 print("     " + line, file=sys.stderr)
-        elif verbose:
-            tail = (result.stdout or result.stderr).strip().splitlines()
-            print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
+        else:
+            sweep = sweep_count_problem(name, result.stdout + result.stderr)
+            if sweep:
+                failures += 1
+                print("FAIL %s  %s" % (name, sweep), file=sys.stderr)
+            elif verbose:
+                tail = (result.stdout or result.stderr).strip().splitlines()
+                print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
     failures += run_tests(verbose)
-    print("\n%d guard(s) run, floor %d%s%s"
-          % (ran, GUARD_FLOOR,
-             ", %d unverified on this machine" % unverified if unverified else "",
+    print("\n%d guard(s) run, floor %d: %d passed, %d failed, %d could not decide%s"
+          % (ran, GUARD_FLOOR, ran - unverified - failures if ran >= unverified + failures else 0,
+             failures, unverified,
              ", %d excluded by the %s profile" % (len(excluded), profile) if excluded else ""))
     if ran + len(excluded) < GUARD_FLOOR:
         print("FAIL only %d guard(s) are accounted for, and this repository is expected to "
@@ -268,13 +317,29 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
     if after != before:
         changed = sorted({line[3:] for line in after.splitlines()} -
                          {line[3:] for line in before.splitlines()})
-        print("\nnote: running the guards rewrote %d file(s): %s"
+        # A check that writes is not idempotent: two runs of the same gate on the same commit
+        # can disagree, and the second run's green says nothing about the first run's red. It
+        # also makes check_staged and check_worktree_matches_index fail at the hand of the run
+        # that is meant to validate them, and the natural reaction to that red is to re-add
+        # and re-run, which hides it. So a rewrite is a failure here, not a note.
+        print("\nFAIL running the guards rewrote %d file(s), so this gate is not idempotent: %s"
               % (len(changed), ", ".join(changed[:5])), file=sys.stderr)
+        failures += 1
+    # The aggregate inherits the codes of what it aggregates rather than flattening them: a
+    # known fault outranks an unknown one, and an unknown one is not a pass. Flattening 3 into
+    # 1 makes a full local gate red for the minute after every push, which teaches everyone to
+    # read red as normal - and that is how a real failure gets waved through.
     if failures:
-        print("\n%d guard(s) failed" % failures, file=sys.stderr)
-        return 1
-    print("\nall guards pass")
-    return 0
+        print("\n%d guard(s) failed%s" % (failures,
+                                          ", and %d could not decide" % unverified
+                                          if unverified else ""), file=sys.stderr)
+    elif unverified:
+        print("\ncannot decide: %d guard(s) could not be run to an answer here (%s), and none "
+              "failed. Not a pass, and not a failure."
+              % (unverified, ", ".join(undecided)), file=sys.stderr)
+    else:
+        print("\nall guards pass")
+    return exit_code_for(failures, unverified)
 
 
 def _visible_numbers(page: str, limit: int = 8) -> list:

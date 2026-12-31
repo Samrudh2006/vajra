@@ -167,7 +167,15 @@ def main(argv=None) -> int:
     if not images and not live:
         print("the README references no images and no live link: the check would pass on nothing")
         return 1
-    return 1 if problems else 0
+    if problems:
+        return 1
+    if net.skipped:
+        # the link was never fetched, so nothing was learned about it. Saying so with 3 keeps
+        # a run without a network from reading as a run whose links all answered.
+        print("unverified: %d remote link(s) could not be fetched, so the README's live links "
+              "were not all checked" % net.skipped, file=sys.stderr)
+        return 3
+    return 0
 
 
 if __name__ == "__main__":
