@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""A check that could not run does not report success.
+
+Every drive and every measurement script here says "unverified" when it cannot read its subject:
+no token, no browser, no websocket-client, a page that would not load. The message is honest;
+the exit code used to contradict it. `scripts/verify_ci_status.py` printed "unverified: no
+GITHUB_TOKEN in the environment, so CI was not read" and exited 0, so anything reading the code
+- a workflow, a gate, a lane - treated "I could not look" as "nothing to report". Ten branches
+across seven scripts had the same shape on 2026-12-31.
+
+Exit 3 means "the question could not be asked"; exit 1 means "the answer is wrong"; exit 0 means
+"asked and answered". This guard holds the third one: any line that prints "unverified" must not
+be followed by `return 0` inside the same branch.
+
+    python3 scripts/check_unverified_exit.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOOKAHEAD = 4
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.parse_args(argv)
+    paths = sorted(glob.glob(os.path.join(ROOT, "scripts", "*.py")))
+    if not paths:
+        print("unverified: no script was found under scripts/, so nothing was checked",
+              file=sys.stderr)
+        return 3
+    problems = []
+    examined = 0
+    for path in paths:
+        name = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        lines = open(path, encoding="utf-8").read().split("\n")
+        for index, line in enumerate(lines):
+            # the literal the branches use is "unverified:", with the colon - a guard that
+            # talks about unverified branches in its own messages must not be read as one
+            if "unverified:" not in line or "print(" not in line:
+                continue
+            examined += 1
+            for ahead in range(index, min(index + LOOKAHEAD, len(lines))):
+                if re.match(r"^\s*return 0\s*$", lines[ahead]):
+                    problems.append("%s:%d prints unverified and returns 0 four lines later"
+                                    % (name, index + 1))
+                    break
+    if problems:
+        for problem in problems:
+            print("FAIL " + problem, file=sys.stderr)
+        print("FAIL %d of %d unverified branch(es) report success for not running"
+              % (len(problems), examined), file=sys.stderr)
+        return 1
+    print("ok  %d unverified branch(es) examined, none of them returns 0" % examined)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

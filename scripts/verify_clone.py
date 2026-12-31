@@ -46,7 +46,7 @@ def main():
         if clone.returncode != 0:
             print("unverified: could not clone %s - %s"
                   % (remote, (clone.stderr.strip().splitlines() or ["no output"])[-1]))
-            return 0
+            return 3
         path = os.path.join(tmp, "c")
         theirs = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path,
                                 capture_output=True, text=True).stdout.strip()

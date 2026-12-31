@@ -96,10 +96,18 @@ def main(argv=None) -> int:
 
         runs = [("no flags", []), ("--differential", ["--differential"])]
         problems = 0
+        unverified = []
         for label, flags in runs:
             done = subprocess.run([sys.executable, DRIVE, "--url", url] + flags,
                                   capture_output=True, text=True, timeout=300)
             tail = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+            if done.returncode == 3:
+                # the drive says it could not run; that is not a failure of the page, and it is
+                # not a pass either
+                unverified.append(label)
+                print("unverified the drive with %s could not run: %s"
+                      % (label, (tail[-1] if tail else "")[:110]))
+                continue
             if done.returncode != 0:
                 problems += 1
                 print("FAIL the drive with %s exited %d" % (label, done.returncode),
@@ -111,6 +119,10 @@ def main(argv=None) -> int:
                       % (label, (tail[-1] if tail else "")[:110]))
         if problems:
             return 1
+        if len(unverified) == len(runs):
+            print("unverified: every way the drive was run reported that it could not run, so "
+                  "the console was not driven")
+            return 3
         print("ok   the console drive ran %d way(s) against a staged copy of the page: %s"
               % (len(runs), " and ".join(label for label, _flags in runs)))
         return 0

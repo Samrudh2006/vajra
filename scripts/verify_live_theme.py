@@ -57,7 +57,7 @@ def drive(url, shot_path, browser=CHROME, port=9336):
             time.sleep(0.5)
         if not ws_url:
             print("unverified: the browser did not start, so the pages were not driven")
-            return 0
+            return 3
 
         ws = websocket.create_connection(ws_url, timeout=30)
         counter = [0]
@@ -188,6 +188,11 @@ def main() -> int:
     ap.add_argument("--url", default=DEFAULT_URL)
     ap.add_argument("--shot", default=None)
     args = ap.parse_args()
+    try:
+        import websocket  # noqa: F401,PLC0415
+    except ImportError:
+        print("unverified: websocket-client is not installed, so the pages were not driven")
+        return 3
     return drive(args.url, args.shot)
 
 

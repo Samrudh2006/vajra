@@ -161,7 +161,7 @@ def run(url, theme, port, inject=None, interact=None, size="1280,900", state_js=
             time.sleep(0.5)
         if not ws_url:
             print("unverified: the browser did not start, so nothing was measured")
-            return 0
+            return 3
         import websocket  # noqa: PLC0415
         ws = websocket.create_connection(ws_url, timeout=30)
         counter = [0]
@@ -244,6 +244,11 @@ def main() -> int:
     ap.add_argument("--self-test", action="store_true",
                     help="plant an unreadable pair and require the probe to catch it")
     args = ap.parse_args()
+    try:
+        import websocket  # noqa: F401,PLC0415
+    except ImportError:
+        print("unverified: websocket-client is not installed, so nothing was measured")
+        return 3
     if args.self_test:
         html = ("<p id='planted' style='color:#F3EFE7;background:#FBF8F1;font-size:14px'>"
                 "a pale line on a pale ground</p>"

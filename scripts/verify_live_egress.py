@@ -65,7 +65,7 @@ def drive(url, shot_path, browser=CHROME, port=9334, differential=False, size=No
             time.sleep(0.5)
         if not ws_url:
             print("unverified: the browser did not start, so the page was not driven")
-            return 0
+            return 3
 
         ws = _ws(ws_url)
         counter = [0]
@@ -99,7 +99,7 @@ def drive(url, shot_path, browser=CHROME, port=9334, differential=False, size=No
         time.sleep(1.0)
         if not js("document.title"):
             print("unverified: the page did not load at %s" % url)
-            return 0
+            return 3
 
         # the policy is fetched and dropped into the textarea after load; a run before it lands
         # would judge the request against "loading the example policy..."
@@ -296,7 +296,7 @@ def main():
         import websocket  # noqa: F401,PLC0415
     except ImportError:
         print("unverified: websocket-client is not installed, so the page was not driven")
-        return 0
+        return 3
     return drive(args.url, args.shot, browser=args.browser,
                  differential=args.differential, size=args.size)
 

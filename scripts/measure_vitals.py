@@ -209,7 +209,7 @@ def main(argv=None):
                  data["bytes"], data["resources"], data["complete"]))
     if not runs:
         print("unverified: no run produced a measurement, so nothing was concluded")
-        return 0
+        return 3
     if len(runs) == 1:
         print("one run is a sample, not a number: %s %s" % (runs[0]["url"], args.size))
     lcp = [r["lcp"] for r in runs]

@@ -47,4 +47,15 @@ jobs:
             fi
             sleep 10
           done
+          # 3 is "I could not look": a fetch that failed or a Pages build that has not
+          # published yet. That is a warning, not a red deploy - but it is not a pass either,
+          # so it prints as a warning and the step only fails on 1.
+          set +e
           python3 scripts/check_live.py
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo "::warning::check_live could not verify the deploy (exit 3) - see the line above"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi

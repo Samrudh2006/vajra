@@ -42,15 +42,22 @@ def _stamp(seconds) -> str:
 
 
 def check(page: str, url: str, grace: int = 300) -> int:
-    with open(os.path.join(ROOT, page), "rb") as fh:
-        local = fh.read()
+    try:
+        with open(os.path.join(ROOT, page), "rb") as fh:
+            local = fh.read()
+    except OSError as err:
+        # a page that is not in the repository cannot be compared with anything, and a
+        # traceback here reads as a crash rather than as the answer
+        print("FAIL %s is not in the repository, so there is nothing to compare (%s)"
+              % (page, err), file=sys.stderr)
+        return 1
     try:
         with urllib.request.urlopen(url, timeout=15) as response:
             served = response.read()
             last_modified = response.headers.get("Last-Modified")
     except (urllib.error.URLError, OSError) as err:
         print("unverified: could not fetch %s (%s)" % (url, err))
-        return 0
+        return 3
     if served == local:
         print("ok  %s: what is served is byte-identical to the repository" % page)
         return 0
@@ -66,7 +73,7 @@ def check(page: str, url: str, grace: int = 300) -> int:
         if old and old == served:
             print("unverified: GitHub Pages is serving %s from %s, and the checkout has "
                   "newer commits - it has not published them yet" % (page, rev))
-            return 0
+            return 3
     local_lines = local.decode("utf-8", "replace").splitlines()
     served_lines = served.decode("utf-8", "replace").splitlines()
     for i, (a, b) in enumerate(zip(local_lines, served_lines), 1):
