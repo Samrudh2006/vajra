@@ -179,15 +179,20 @@ def pin_of(repo: str, other: str) -> str | None:
     return None
 
 
-def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict) -> set[str] | None:
-    key = (name, path, pointer)
+def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict,
+                   ref: str | None = None) -> set[str] | None:
+    key = (name, path, pointer, ref)
     if key in cache:
         return cache[key]
     target = repo
     # this repository's own source files are read at the same commit as its README, or the row
     # would be checked against a number from the base branch: a commit that corrects both the
     # row and the number it cites would compare the new row to the old number
-    ref = default_ref(repo)
+    # The ref the caller is reading decides where the source file comes from too: a caller
+    # reading the working tree must not have its numbers resolved out of a commit, and a copy
+    # with no .git in it has no commit to resolve from at all.
+    ref = ref or default_ref(repo)
+    worktree = ref == "WORKTREE"
     # A lane that writes "phishscope/weights.json" inside phishscope means weights.json: the
     # path repeats the repository it is already in. Strip it rather than resolve a doubled path.
     own = os.path.basename(repo.rstrip("/"))
@@ -206,6 +211,14 @@ def source_numbers(repo: str, name: str, path: str, pointer: str, cache: dict) -
         ref = pin_of(repo, name) or "origin/main"
     raw = None
     for candidate in candidates:
+        if worktree:
+            try:
+                with open(os.path.join(target, candidate), encoding="utf-8") as fh:
+                    raw = fh.read()
+                path = candidate
+                break
+            except OSError:
+                continue
         result = subprocess.run(["git", "-C", target, "show", "%s:%s" % (ref, candidate)],
                                 capture_output=True, text=True)
         if result.returncode == 0:
@@ -253,7 +266,14 @@ def rows_of(text: str):
 
 def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
     ref = ref or default_ref(repo)
-    text = git(repo, "show", "%s:README.md" % ref)
+    if ref == "WORKTREE":
+        # The mutation harness copies the tree without a .git, so a guard built on this report
+        # has to be able to read the copy it is judging. WORKTREE reads the files as they lie,
+        # which is exactly what a planted fault has changed.
+        with open(os.path.join(repo, "README.md"), encoding="utf-8") as fh:
+            text = fh.read()
+    else:
+        text = git(repo, "show", "%s:README.md" % ref)
     problems: list[str] = []
     cache: dict = {}
     notes: list[str] = []
@@ -321,7 +341,7 @@ def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
         known: set[str] = set()
         resolved = False
         for name, path, pointer in matches:
-            numbers = source_numbers(repo, name, path, pointer or "", cache)
+            numbers = source_numbers(repo, name, path, pointer or "", cache, ref)
             if numbers is None:
                 problems.append("UNOWNED %r: names %s%s, which does not resolve" %
                                 (label, (name + ":" if name else ""), path))
@@ -339,7 +359,7 @@ def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
         known = set()
         names = []
         for name, path, pointer in matches:
-            numbers = source_numbers(repo, name, path, pointer or "", cache)
+            numbers = source_numbers(repo, name, path, pointer or "", cache, ref)
             if numbers is None:
                 continue
             known |= numbers

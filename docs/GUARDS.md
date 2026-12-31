@@ -126,6 +126,24 @@ with this file:
 | check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
 | `check_palette.py` (translucent fills) | putting the matrix fill back to rgba(110,31,54,0.58) under white text | `FAIL index.html paints #fffdf8 on #9f6d76 (composited from rgba(110,31,54,0.58) over --line), 4.20:1, under 4.5:1`, exit 1 - the browser measured the same 4.20:1 on the live page, and every declared pair passed while it did |
 
+## A report nobody runs is a check nobody has
+
+`scripts/readme_row_numbers.py` answers whether every README row that names a source states the
+numbers that source carries. It was a report, run by hand, and nothing in the gate ran it - so
+the three holes found in it today were found by reading and by mutation, not by a red line.
+`check_readme_rows.py` runs it against this repository's own README and fails on any row whose
+number its source does not carry. A run that examined no row exits 3.
+
+It reads the working tree rather than HEAD, and resolves each row's source file from the same
+place, because the mutation harness judges a copy whose faults are in the tree while HEAD still
+holds the unmutated file; a copy with no `.git` in it has no commit to read at all. Fired in
+both: with a `.git` and without one, a row's controls figure changed 6 -> 8 gives `STALE ...
+states 8 and bench/results/summary.json does not carry it` and exits 1, while the unmutated
+tree passes with 20 numbers checked. 8 is absent from that row's resolved source, checked
+before the case was written.
+
+| `check_readme_rows.py` | a benchmark row's controls figure changed from 6 to 8, a value its named source does not carry | `FAIL STALE '`smollm2-360m-bare`': states 8 and bench/results/summary.json does not carry it` |
+
 ## A count compared with a remembered number is not a check
 
 The suite's test count is written down in `scripts/test_count.json` with the reason it last

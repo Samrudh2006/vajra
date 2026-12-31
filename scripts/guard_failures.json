@@ -1,5 +1,5 @@
 {
- "floor": 39,
+ "floor": 40,
  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
  "cases": [
   {
@@ -405,6 +405,16 @@
     "find": "def test_zero_is_a_failure",
     "replace": "def not_a_test_zero_is_a_failure",
     "expect": "Name the change and record it"
+   }
+  },
+  {
+   "guard": "scripts/check_readme_rows.py",
+   "fault": {
+    "file": "README.md",
+    "what": "a benchmark row's controls figure changed from 6 to 8, a value the row's own source does not carry",
+    "find": "| 0/6 |",
+    "replace": "| 0/8 |",
+    "expect": "does not carry it"
    }
   }
  ],
