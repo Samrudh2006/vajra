@@ -208,6 +208,13 @@ def main(argv=None) -> int:
     parser.add_argument("--staged-identity", action="store_true")
     args = parser.parse_args(argv)
 
+    if not args.staged_identity and is_shallow():
+        print("REFUSED: this clone is shallow, so the history this check reads is a window "
+              "of it. Naming the window in the pass line is not the same as reading the "
+              "history: a shallow clone answers with the commits it has and reads green "
+              "while seeing one. Fetch the full history - actions/checkout with "
+              "fetch-depth: 0, or git fetch --unshallow - and run again.", file=sys.stderr)
+        return 3
     problems = staged_identity() if args.staged_identity else check_history(args.limit)
     if not args.staged_identity:
         problems += hook_problems()
