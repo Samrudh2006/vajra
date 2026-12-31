@@ -126,6 +126,18 @@ with this file:
 | check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
 | `check_palette.py` (translucent fills) | putting the matrix fill back to rgba(110,31,54,0.58) under white text | `FAIL index.html paints #fffdf8 on #9f6d76 (composited from rgba(110,31,54,0.58) over --line), 4.20:1, under 4.5:1`, exit 1 - the browser measured the same 4.20:1 on the live page, and every declared pair passed while it did |
 
+## Why the checkout has to be byte-exact
+
+Four guards here compare bytes - `check_asset_versions` hashes a file and compares it to the token
+the page loads it with, `check_live` compares what the site serves with the file in the tree,
+`check_staged` and `check_worktree_matches_index` compare a file with its index blob. On a
+checkout that rewrites LF to CRLF every one of them compares line endings instead of content,
+and only on the platform nobody runs locally: the Windows CI job was red on every commit for
+exactly this before `.gitattributes` said `* -text`. `check_checkout_bytes.py` keeps that true -
+the rule must still be there, and no tracked text file may carry a CRLF.
+
+| `check_checkout_bytes.py` | `.gitattributes` changed from `* -text` to `* text`, and separately a CRLF appended to `README.md` | `FAIL .gitattributes does not say `* -text` ...` / `FAIL README.md carries CRLF in the working tree` |
+
 ## What the static guards around a page cannot prove
 
 Every guard around `egress.html` is static: it fetches the module, it carries no copy of the
