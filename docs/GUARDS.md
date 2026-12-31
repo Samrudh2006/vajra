@@ -373,3 +373,11 @@ bench/results/summary.json does not carry it` after it, while the unmutated repo
 passes with 20 numbers checked. A pointer that resolves to the whole document is not a pointer,
 and a mutation to a value the source actually carries proves nothing - check that the value you
 mutate to is absent from the source before trusting the case.
+
+And a third hole in the same loop: `body` dropped the row's **first cell**, so a row that states
+its figure there ("**13** results, 10 rules") had its claim compared nowhere - the guard compared
+the detail cells and never the claim. Here the first cell is the target's name, whose version
+numbers are also in the source, so including it costs nothing. Proved in a clone with the
+mutation committed: `` `smollm2-360m-bare` `` changed to `` `smollm2-361m-bare` `` is reported
+`STALE ...: states 361 and bench/results/summary.json does not carry it`, and the checked count
+rises from 20 to 21 - the count moving by one is the tell that the cell was previously unread.

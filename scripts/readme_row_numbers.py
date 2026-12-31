@@ -281,7 +281,11 @@ def check(repo: str, ref: str | None = None) -> tuple[list[str], int, int]:
         if column >= len(cells):
             continue
         label = cells[0].replace("*", "").strip()
-        body = [c for i, c in enumerate(cells) if i != column and i != 0]
+        # The first cell is included: a row can state its figure there ("**13** results, 10
+        # rules"), and dropping it meant the guard compared the detail cells and never the
+        # claim the row is about. Here the first cell is the target's name, whose version
+        # numbers are in the source too, so including it costs nothing and closes the hole.
+        body = [c for i, c in enumerate(cells) if i != column]
         # 0 and 1 ("1 of 300", "0 false positives") appear in every file on the page and cannot
         # be evidence that a row is stale or in the wrong column. Every OTHER single digit is a
         # figure like any other: `len(norm(n)) > 1` dropped 2 through 9 as well, so a row that

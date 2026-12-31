@@ -265,6 +265,32 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
                   "an exclusion that does not name its route is a skip with a longer name"
                   % (profile, name), file=sys.stderr)
             return 1
+    # A guard in no list is checked by nothing: it sits on disk looking like coverage while no
+    # path runs it. Both directions are checked here, because a register that only refuses the
+    # one it knows about decays the moment someone renames a file.
+    on_disk = {os.path.relpath(p, ROOT).replace(os.sep, "/")
+               for p in _python_files("check_*.py")}
+    ran_names = {os.path.relpath(p, ROOT).replace(os.sep, "/") for p, _extra in guards()}
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            runner_excluded = json.load(fh).get("runner_exclusions", {})
+    except (OSError, ValueError):
+        runner_excluded = {}
+    for name, entry in runner_excluded.items():
+        if name not in on_disk:
+            print("FAIL the runner excludes %s, which is not a check script in this repository; "
+                  "an exclusion that names nothing is a hole in the register" % name,
+                  file=sys.stderr)
+            return 1
+        if not entry.get("why") or not entry.get("route"):
+            print("FAIL the runner excludes %s without saying why and which route runs it"
+                  % name, file=sys.stderr)
+            return 1
+    unaccounted = sorted(on_disk - ran_names - set(excluded) - set(runner_excluded))
+    if unaccounted:
+        print("FAIL %d check script(s) are in neither the run nor an exclusion, so nothing runs "
+              "them: %s" % (len(unaccounted), ", ".join(unaccounted)), file=sys.stderr)
+        return 1
     before = _tree_state()
     for path, extra in guards():
         name = os.path.relpath(path, ROOT)
