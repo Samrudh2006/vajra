@@ -47,9 +47,15 @@ def main(argv=None) -> int:
         name = os.path.relpath(path, ROOT).replace(os.sep, "/")
         lines = open(path, encoding="utf-8").read().split("\n")
         for index, line in enumerate(lines):
-            # the literal the branches use is "unverified:", with the colon - a guard that
-            # talks about unverified branches in its own messages must not be read as one
-            if "unverified:" not in line or "print(" not in line:
+            # the literals the branches use, at the start of what they print: "unverified:",
+            # "skip ", "could not", "no token". A guard that talks about these in its own
+            # messages must not be read as one, which is why the match is on the printed
+            # string's first word rather than on the line.
+            printed = re.search(r'print\(\s*"([^"]*)"', line)
+            if not printed:
+                continue
+            start = printed.group(1).lower()
+            if not start.startswith(("unverified:", "skip ", "could not", "no token")):
                 continue
             examined += 1
             for ahead in range(index, min(index + LOOKAHEAD, len(lines))):
