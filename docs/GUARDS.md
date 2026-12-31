@@ -439,3 +439,22 @@ applies to `--write` and `--update` modes on the page guards, to `render_figures
 No test in this repository writes a tracked file; the ones that write do it under a temporary
 directory, which is why a Windows leg here would not have found this one. The failure message
 prints the paths last, so a harness that keeps only the final line keeps the path.
+
+## The self-test that breaks the real page
+
+`check_all.py --self-test` has two routes. When the page guards take `--page` it breaks a copy and
+never touches the tree. When they do not, it breaks the real page once, runs every guard against
+it, and restores it - and there a `finally` covers an exception but not a SIGTERM. The guards read
+the page at its own path, so there is no copy to point them at and the restore is the only thing
+between a kill and a corrupted tree. Two defences, both fired: the run refuses to start when the
+page already differs from the HEAD blob (a previous run left it that way, and this one would take
+that for the original), and SIGTERM and SIGINT restore the original bytes before exiting 3.
+
+Proved on a copy with the in-place route forced. Killed with SIGTERM one and a half seconds in:
+"unverified: the self-test was killed by signal 15 and has restored index.html", the function
+returned 3, and `cmp` against `git show HEAD:index.html` says the page is byte-for-byte what the
+commit holds. A page drifted from HEAD before the run: "unverified: index.html differs from the
+HEAD blob before this self-test started", returned 3, and nothing was written.
+
+The route that runs here is the copy route - every page guard in this repository takes `--page` -
+so the in-place path is exercised only by the forced run above.

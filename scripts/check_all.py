@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -428,8 +429,34 @@ def self_test() -> int:
               % ("ok  " if caught >= floor else "FAIL", caught, len(figures), floor))
         return 0 if caught >= floor else 1
 
-    # No --page route: break the real page once, run every guard, restore it.
+    # No --page route: break the real page once, run every guard, restore it. The guards read
+    # the page at its own path, so there is no copy to point them at. That makes the restore the
+    # only thing standing between a kill and a corrupted working tree, and a `finally` covers an
+    # exception but not a SIGTERM. Two defences, both cheap: refuse to start if the page already
+    # differs from HEAD (a previous run left it that way, and this one would call that the
+    # original), and restore on SIGTERM and SIGINT before exiting 3.
+    head_bytes = subprocess.run(["git", "-C", ROOT, "show", "HEAD:%s" % os.path.relpath(page, ROOT)],
+                                capture_output=True).stdout
+    if head_bytes and head_bytes != original.encode("utf-8"):
+        print("unverified: %s differs from the HEAD blob before this self-test started, so the "
+              "bytes it would restore are not the repository's - restore it and re-run"
+              % os.path.relpath(page, ROOT), file=sys.stderr)
+        return 3
     caught = 0
+    restore = [True]
+
+    def _restore_and_leave(signum, _frame):
+        with open(page, "w", encoding="utf-8", newline="") as fh:
+            fh.write(original)
+        print("unverified: the self-test was killed by signal %d and has restored %s"
+              % (signum, os.path.relpath(page, ROOT)), file=sys.stderr)
+        raise SystemExit(3)
+
+    previous = {}
+    for signame in ("SIGTERM", "SIGINT"):
+        signal_number = getattr(signal, signame, None)
+        if signal_number is not None:
+            previous[signal_number] = signal.signal(signal_number, _restore_and_leave)
     try:
         for figure in figures:
             with open(page, "w", encoding="utf-8",
@@ -438,6 +465,8 @@ def self_test() -> int:
             if any(_run(p, *extra).returncode != 0 for p, extra in guards()):
                 caught += 1
     finally:
+        for signame, handler in previous.items():
+            signal.signal(signame, handler)
         with open(page, "w", encoding="utf-8",
                    newline="") as fh:
             fh.write(original)
