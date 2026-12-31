@@ -416,7 +416,8 @@ def self_test() -> int:
         caught = 0
         for figure in figures:
             broken_path = os.path.join(tempfile.mkdtemp(), "index.html")
-            with open(broken_path, "w", encoding="utf-8") as fh:
+            with open(broken_path, "w", encoding="utf-8",
+                   newline="") as fh:
                 fh.write(_break(original, figure))
             rejected = any(_run(p, "--page", broken_path).returncode != 0 for p in page_guards)
             shutil.rmtree(os.path.dirname(broken_path), ignore_errors=True)
@@ -431,13 +432,27 @@ def self_test() -> int:
     caught = 0
     try:
         for figure in figures:
-            with open(page, "w", encoding="utf-8") as fh:
+            with open(page, "w", encoding="utf-8",
+                   newline="") as fh:
                 fh.write(_break(original, figure))
             if any(_run(p, *extra).returncode != 0 for p, extra in guards()):
                 caught += 1
     finally:
-        with open(page, "w", encoding="utf-8") as fh:
+        with open(page, "w", encoding="utf-8",
+                   newline="") as fh:
             fh.write(original)
+    # The page this run broke is a file the repository tracks, so the restore has to be
+    # byte-exact or the next run checks a tree this one wrote. newline="" is what makes that
+    # true on Windows, where a text-mode write turns every LF into a CRLF; reading it back is
+    # what proves it rather than trusting it.
+    with open(page, "rb") as fh:
+        restored = fh.read()
+    if restored != original.encode("utf-8"):
+        print("FAIL the self-test did not restore %s byte-exactly (%d bytes written back, %d "
+              "expected): the next gate run would read a tree this one wrote"
+              % (os.path.relpath(page, ROOT), len(restored), len(original.encode("utf-8"))),
+              file=sys.stderr)
+        return 1
     if caught:
         floor = _floor()
         print("%s %d of %d broken numbers rejected (page restored, floor %d)"
@@ -458,14 +473,16 @@ def self_test() -> int:
         # fail; if it does not, the file is not what the guard reads.
         broken = re.sub(r"\d", "9", data)
         try:
-            with open(path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8",
+                   newline="") as fh:
                 fh.write(broken)
             if any(_run(p, *extra).returncode != 0 for p, extra in guards()):
                 print("ok   a guard rejected a scrambled figure file %s (restored)"
                       % os.path.relpath(path, ROOT))
                 return 0
         finally:
-            with open(path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8",
+                   newline="") as fh:
                 fh.write(data)
     print("FAIL nothing failed when a number was broken: no guard can fail here",
           file=sys.stderr)

@@ -393,3 +393,17 @@ numbers are also in the source, so including it costs nothing. Proved in a clone
 mutation committed: `` `smollm2-360m-bare` `` changed to `` `smollm2-361m-bare` `` is reported
 `STALE ...: states 361 and bench/results/summary.json does not carry it`, and the checked count
 rises from 20 to 21 - the count moving by one is the tell that the cell was previously unread.
+
+## A writer that restores in text mode does not restore
+
+`check_all.py --self-test` breaks the real page, runs every guard against it, and puts it back.
+With `* -text` the bytes are the bytes, so a restore through `open(path, "w")` is exact on Linux
+and macOS and rewrites every LF as a CRLF on Windows - the next run would check a tree this one
+wrote. Every writer of a tracked file here now passes `newline=""`, and the self-test reads the
+page back and fails when it is not byte-identical rather than trusting the write. The same
+applies to `--write` and `--update` modes on the page guards, to `render_figures.py` and to
+`stamp_build.py`.
+
+No test in this repository writes a tracked file; the ones that write do it under a temporary
+directory, which is why a Windows leg here would not have found this one. The failure message
+prints the paths last, so a harness that keeps only the final line keeps the path.

@@ -46,7 +46,8 @@ def write_json(sha: str) -> int:
     """
     import json
     path = os.path.join(ROOT, "build.json")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8",
+                   newline="") as fh:
         json.dump({"build": sha, "source": "stamp_build.py"}, fh, indent=1)
         fh.write("\n")
     print("wrote build.json with build %s" % sha[:12])
@@ -91,7 +92,8 @@ def main(argv=None) -> int:
                 print("FAIL %s has no <head> to stamp" % page, file=sys.stderr)
                 return 1
             text = text.replace("<head>", '<head>\n<meta name="vajra-build" content="%s">' % sha, 1)
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8",
+                   newline="") as fh:
             fh.write(text)
         stamped += 1
     print("stamped %d page(s) with build %s" % (stamped, sha[:12]))

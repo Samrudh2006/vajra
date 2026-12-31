@@ -333,7 +333,8 @@ def main() -> int:
     if args.check:
         return check()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as fh:
+    with open(OUT, "w", encoding="utf-8",
+                   newline="") as fh:
         json.dump(document(), fh, indent=1)
         fh.write("\n")
     print("wrote %s with %d figure(s)" % (os.path.relpath(OUT, ROOT), len(figures())))

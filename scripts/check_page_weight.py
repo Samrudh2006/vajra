@@ -132,7 +132,8 @@ def main(argv=None) -> int:
                 print("  %8d  %s" % (size, asset))
 
     if args.update:
-        with open(CONFIG, "w", encoding="utf-8") as fh:
+        with open(CONFIG, "w", encoding="utf-8",
+                   newline="") as fh:
             json.dump({"budgets": measured,
                        "note": "measured by scripts/check_page_weight.py; raising one is a decision"},
                       fh, indent=1)

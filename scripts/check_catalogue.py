@@ -42,7 +42,8 @@ def main(argv=None) -> int:
 
     want = expected()
     if args.write:
-        with open(EXPORT, "w", encoding="utf-8") as fh:
+        with open(EXPORT, "w", encoding="utf-8",
+                   newline="") as fh:
             json.dump(want, fh, indent=1, ensure_ascii=False)
             fh.write("\n")
         print("wrote %s: %d probes" % (os.path.relpath(EXPORT, ROOT), len(want)))

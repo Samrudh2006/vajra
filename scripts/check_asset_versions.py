@@ -73,7 +73,8 @@ def main(argv=None) -> int:
         new_text, problems = stamp(page)
         if args.write:
             if new_text != open(path, encoding="utf-8").read():
-                with open(path, "w", encoding="utf-8") as fh:
+                with open(path, "w", encoding="utf-8",
+                   newline="") as fh:
                     fh.write(new_text)
                 print("restamped %s" % page)
             continue
