@@ -126,6 +126,20 @@ with this file:
 | check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
 | `check_palette.py` (translucent fills) | putting the matrix fill back to rgba(110,31,54,0.58) under white text | `FAIL index.html paints #fffdf8 on #9f6d76 (composited from rgba(110,31,54,0.58) over --line), 4.20:1, under 4.5:1`, exit 1 - the browser measured the same 4.20:1 on the live page, and every declared pair passed while it did |
 
+## A count compared with a remembered number is not a check
+
+The suite's test count is written down in `scripts/test_count.json` with the reason it last
+moved, and `check_suite_count.py` fails when the suite does not hold that many. When it fails it
+names every file whose test count changed against HEAD, so the reason is a sentence about a real
+change rather than a number adjusted to fit. A file overwritten rather than appended to shows up
+as a file whose count fell.
+
+That shape is worth naming: a lane lost thirteen tests to a `cat >` over an existing path, and
+nothing failed, because the suite ran and the count guard ran and both agreed with a tree that
+was self-consistent. Only a person comparing two arithmetic results noticed.
+
+| `check_suite_count.py` | a test function renamed out of `tests/test_sweep_counts.py`, so the suite holds one fewer than the recorded count | `FAIL the suite holds 439 test function(s) and scripts/test_count.json records 440 ... Name the change and record it` |
+
 ## Why the checkout has to be byte-exact
 
 Four guards here compare bytes - `check_asset_versions` hashes a file and compares it to the token

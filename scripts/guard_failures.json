@@ -1,5 +1,5 @@
 {
- "floor": 38,
+ "floor": 39,
  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
  "cases": [
   {
@@ -395,6 +395,16 @@
     "find": "* -text",
     "replace": "* text",
     "expect": "does not say `* -text`"
+   }
+  },
+  {
+   "guard": "scripts/check_suite_count.py",
+   "fault": {
+    "file": "tests/test_sweep_counts.py",
+    "what": "a test function renamed out of the suite, so the suite holds one fewer than the recorded count",
+    "find": "def test_zero_is_a_failure",
+    "replace": "def not_a_test_zero_is_a_failure",
+    "expect": "Name the change and record it"
    }
   }
  ],

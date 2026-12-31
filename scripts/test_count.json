@@ -1,0 +1,4 @@
+{
+ "count": 440,
+ "why": "the pointer tests for the README row checker: a bare index resolves to the node, and an unresolvable pointer is None rather than the whole document"
+}
