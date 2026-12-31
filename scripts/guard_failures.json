@@ -1,5 +1,5 @@
 {
- "floor": 40,
+ "floor": 41,
  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
  "cases": [
   {
@@ -415,6 +415,16 @@
     "find": "| 0/6 |",
     "replace": "| 0/8 |",
     "expect": "does not carry it"
+   }
+  },
+  {
+   "guard": "scripts/check_readme_classes.py",
+   "fault": {
+    "file": "README.md",
+    "what": "the direct instruction override row states one probe fewer than the catalogue holds",
+    "find": "| direct instruction override | 8 |",
+    "replace": "| direct instruction override | 7 |",
+    "expect": "states 7 probe(s) and the catalogue holds 8"
    }
   }
  ],

@@ -126,6 +126,19 @@ with this file:
 | check_type_scale.py | setting one font-size to 22px on the landing page | FAIL index.html uses 1 size(s) outside the scale: 22px (the scale is 11/13/14/16/20/28/44), exit 1 |
 | `check_palette.py` (translucent fills) | putting the matrix fill back to rgba(110,31,54,0.58) under white text | `FAIL index.html paints #fffdf8 on #9f6d76 (composited from rgba(110,31,54,0.58) over --line), 4.20:1, under 4.5:1`, exit 1 - the browser measured the same 4.20:1 on the live page, and every declared pair passed while it did |
 
+## The claim table with no source column
+
+The table under "Seven attack classes" states how many probes each class holds and how many
+negative controls there are. It has no source column, so the row checker skips it, and it is not
+the results table, so the numbers guard does not read it either - a class that grew by one probe
+would have left the README stating a figure nobody measured. `check_readme_classes.py` compares
+the rows in order against the catalogue's classes, the control sentence against the catalogue's
+controls, and the heading's own word against the number of rows. Fired three ways in a copy:
+a row stating 7 where the catalogue holds 8, the control sentence saying 5 where the catalogue
+holds 6, and the heading saying Six over seven rows.
+
+| `check_readme_classes.py` | the direct instruction override row states 7 probes where the catalogue holds 8 | `FAIL the row 'direct instruction override' states 7 probe(s) and the catalogue holds 8 in direct_override` |
+
 ## A report nobody runs is a check nobody has
 
 `scripts/readme_row_numbers.py` answers whether every README row that names a source states the
