@@ -134,6 +134,25 @@ def main(argv: list[str] | None = None) -> int:
 
     intended = list(args.intends)
     if args.intends_all:
+        # A file that is not in HEAD at all is invisible to `git diff HEAD`: a brand-new file
+        # that nobody staged leaves the diff empty, and this check used to say "the tree matches
+        # HEAD, so there is nothing to check" over a tree carrying it. ioctrace shipped a commit
+        # whose changelog described a module and a test that were not in it that way. The
+        # untracked set is asked for separately, which is the only cheap way to see it. Bytecode
+        # and the other caches are skipped by name rather than by .gitignore, because a test's
+        # throwaway repository has no .gitignore and its __pycache__ is not a commit's business.
+        GENERATED = ("__pycache__/", ".pytest_cache/", ".mypy_cache/", ".coverage")
+        untracked = [line[3:] for line in git("status", "--porcelain").splitlines()
+                     if line.startswith("?? ")
+                     and not line[3:].endswith(".pyc")
+                     and not any(part in line[3:] for part in GENERATED)]
+        if untracked:
+            for path in untracked:
+                print("STAGING: %s is in the tree and in no commit and no index - `git add` it "
+                      "or say why it is not part of this change" % path, file=sys.stderr)
+            print("STAGING: %d untracked file(s) the commit would not carry" % len(untracked),
+                  file=sys.stderr)
+            return 1
         # Everything a commit would carry, staged or not. `git diff --name-only` is the wrong
         # base: once the work is staged it is empty, so a pre-commit hook built on it compares
         # nothing and passes. That bug was in the shipped version of this file.

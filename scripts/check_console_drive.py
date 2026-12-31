@@ -16,6 +16,15 @@ publishing. Two runs, in the order a person would: no flags at all, then --diffe
 
 Exits 3 with "unverified" when the browser or websocket-client is not here, the way the other
 browser drives do - a guard that cannot run its subject is not a pass.
+
+Two different reds, and the difference matters when one of them appears:
+
+  "unverified the drive with <label> could not run"  the drive itself exited 3 - it could not
+      look (no browser, no websocket-client, the page would not load). The guard exits 3 only
+      when every way it ran was unverified; one unverified run beside a passing one is reported
+      and does not fail the build.
+  "FAIL the drive with <label> exited 1"  the drive ran and the page answered wrongly. That is
+      a failure of the page and the guard exits 1.
 """
 
 from __future__ import annotations

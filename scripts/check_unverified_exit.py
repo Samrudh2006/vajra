@@ -12,6 +12,12 @@ Exit 3 means "the question could not be asked"; exit 1 means "the answer is wron
 "asked and answered". This guard holds the third one: any line that prints "unverified" must not
 be followed by `return 0` inside the same branch.
 
+Its own first run failed on itself: the message it prints when it finds a bad branch contains
+the word it searches for, so it reported its own sentence as the fault. It matches the literal
+`"unverified:"` with the colon now, which is what every branch here actually prints. A guard
+that searches text for the thing its own messages describe will always find it - the same fault
+as the syntax-tree rewrite in `check_guard_argv.py`.
+
     python3 scripts/check_unverified_exit.py
 """
 

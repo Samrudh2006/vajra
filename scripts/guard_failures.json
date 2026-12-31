@@ -1,5 +1,5 @@
 {
-  "floor": 36,
+  "floor": 37,
   "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
   "cases": [
     {
@@ -178,14 +178,15 @@
     {
       "guard": "scripts/check_staged.py",
       "git": {
-        "mode": "unstaged"
+        "mode": "rm_cached",
+        "path": "scripts/check_page.py"
       },
       "fault": {
         "file": "README.md",
-        "what": "a tracked file edited and left out of the index",
+        "what": "a file removed from the index so it sits in the tree untracked, which the old check could not see",
         "find": "# vajra",
         "replace": "# vajra ",
-        "expect": "STAGING"
+        "expect": "STAGING:"
       }
     },
     {
@@ -374,6 +375,16 @@
         "find": "        print(\"unverified: could not fetch %s (%s)\" % (url, err))\n        return 3",
         "replace": "        print(\"unverified: could not fetch %s (%s)\" % (url, err))\n        return 0",
         "expect": "prints unverified and returns 0"
+      }
+    },
+    {
+      "guard": "scripts/check_console_drive.py",
+      "fault": {
+        "file": "console.html",
+        "what": "a console whose run button does nothing, so the drive fails rather than reporting unverified",
+        "find": "$(\"own-check\").addEventListener(\"click\", showOwn);",
+        "replace": "$(\"own-check\").addEventListener(\"click\", function () {});",
+        "expect": "FAIL the drive"
       }
     }
   ],
