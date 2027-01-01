@@ -478,6 +478,10 @@
   "scripts/check_deploy_evidence.py": {
    "why": "it reads the deployed site over the network and compares it with the served record; there is no served site to plant a fault in from a copy of the tree",
    "route": "post-deploy in .github/workflows/stamp.yml, and fired by hand against a local server with VAJRA_SITE: a record naming an unknown commit exits 1, and a doctored file digest exits 1 naming both hashes"
+  },
+  "scripts/check_served_paths.py": {
+   "why": "it asks a deployed host for paths; there is no served site to plant a fault in from a copy of the tree",
+   "route": "post-deploy in .github/workflows/stamp.yml, and fired by hand with VAJRA_SITE against a local server missing the fetched files: four paths answer 404 and it exits 1"
   }
  }
 }

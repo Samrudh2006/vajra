@@ -584,3 +584,24 @@ measures the two items vajra was short of, in headless Chrome, from what the bro
 Measured after the change, at 1440x900: one chromatic family (362 paints in 0-30 deg) and all three
 CTAs changing background, colour, transform and border on hover. Before: two families and every
 button computing the same values with `:hover` forced.
+
+## A check that reads the repository cannot see a hosting rule
+
+GitHub Pages runs Jekyll, and Jekyll excludes every path beginning with an underscore. A sibling
+lane's page fetched `data/index/_techniques.json`: committed, present, hashed in its build record,
+and 404 on the served site. The tree check passed, the reader check passed, and the control was
+broken for as long as anyone had believed it worked.
+
+`.nojekyll` at the repository root is the fix for that case and this repository now carries one.
+`check_served_paths.py` is what notices when some other hosting rule does the same thing: it reads
+every `fetch()` path out of the pages and the scripts they load and asks the deployed host for each
+one over HTTP, with a cache-buster. A 404 is a fault - the file is in the tree and the server does
+not hand it over - and a host that cannot be reached is a cannot-decide. It also fails when
+`.nojekyll` is missing, because that is the rule most likely to bite next.
+
+Five paths are fetched at runtime here (`build.json`, `catalogue.json`,
+`bench/results/qwen2.5-0.5b-bare.json`, `examples/egress-policy.json`, `vajra/egress.py`) and all
+five answer 200 on the served site. Fired against a local server holding only two of them: exit 1,
+with "bench/results/qwen2.5-0.5b-bare.json is fetched by a page and the host answers 404 for it,
+while the repository carries it". It runs post-deploy in `stamp.yml` and is excluded from the ci
+profile with that route named.

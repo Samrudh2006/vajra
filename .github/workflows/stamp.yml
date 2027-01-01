@@ -72,3 +72,16 @@ jobs:
           elif [ "$code" -ne 0 ]; then
             exit "$code"
           fi
+          # And every path a page fetches at runtime, asked of the host over HTTP. A check that
+          # reads the repository cannot see a hosting rule: Jekyll excludes paths beginning with
+          # an underscore, so a committed, hashed, indexed file can answer 404 while the tree
+          # check and the reader check both pass.
+          set +e
+          python3 scripts/check_served_paths.py
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo "::warning::check_served_paths could not reach the host (exit 3)"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi

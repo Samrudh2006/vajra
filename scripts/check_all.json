@@ -14,6 +14,10 @@
   "scripts/check_deploy_evidence.py": {
    "why": "it reads the served site and the served build record, which a build cannot have: Pages publishes after the workflow finishes, so in CI it can only report unverified",
    "route": "post-deploy: .github/workflows/stamp.yml runs it after the stamp, once Pages serves the pushed build, and the lane reads the served build.json after every push"
+  },
+  "scripts/check_served_paths.py": {
+   "why": "it asks the deployed host for every path a page fetches, and a build cannot reach the deploy that has not happened yet",
+   "route": "post-deploy: .github/workflows/stamp.yml runs it after check_deploy_evidence, once Pages serves the pushed build"
   }
  },
  "runner_exclusions": {
