@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys as _sys
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,12 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(ROOT, "scripts", "land.json")
 IDENT = ("Venkata Satya Samrudh Dwivedula", "samrudhdwivedula12@gmail.com")
+
+
+sys_path = os.path.dirname(os.path.abspath(__file__))
+if sys_path not in _sys.path:
+    _sys.path.insert(0, sys_path)
+import quiet_git  # noqa: E402  - the fleet's quiet-git environment
 
 
 def settings() -> dict:
@@ -276,7 +283,11 @@ def main(argv=None) -> int:
             tree = ROOT
             print("gate run in the working tree; --shallow runs it in a depth-1 clone, the way CI "
                   "checks the tree out")
-        env = dict(os.environ)
+        # Every git command this landing starts, and every git command the guards start under
+        # it, runs with auto-gc off: git starts a detached repack from any command that touches
+        # the object store, and the next read of a pack catches it mid-write. Setting it at the
+        # three call sites I was thinking about would have left the rest.
+        env = quiet_git.env()
         env.pop("SOCSUITE_REPOS", None) if conf.get("isolate_repos") else None
         for key, value in (conf.get("env") or {}).items():
             env[key] = value

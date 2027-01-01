@@ -541,3 +541,28 @@ build was `8b98dad` and the checkout had moved to a stamp commit.
 
 It runs post-deploy in `stamp.yml` beside `check_live.py`, and the ci profile excludes it with that
 route named, because a build cannot see a deploy that has not happened.
+
+### The record's label has to be true, not just consistent
+
+Comparing the served file with the record, and the record's commit with HEAD, misses one case: a
+stamp that runs before the commit carrying the change names one commit while hashing another's
+bytes. Every other comparison still passes - the served file and the record agree, and the record
+names the HEAD it was written for - and a live page renders a commit it is not. So each digest is
+also compared with the blob at the commit the record names (`git show <commit>:<path>`).
+
+Fired against a local server: a record naming the checkout's HEAD while hashing a modified
+`index.html` exits 1 with "index.html is recorded with sha256 e02c818c512d, and the blob at the
+commit the record names (1e3e15d6c723) hashes to f0b806b38c29: the record describes a tree that
+commit does not carry". The deployed site passes all three comparisons. `build.json` itself is not
+in `files` - a record cannot hash itself - and no page here bakes its label into its own bytes, so
+no other exemption is needed.
+
+### Quiet git, for every command rather than the three you thought of
+
+`scripts/quiet_git.py` is the fleet's environment: `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n` carrying
+`gc.auto=0` and `maintenance.auto=false`, so every git command - including the ones started by
+guards underneath the landing - inherits it. `land.py` builds the gate's environment with it, and
+the push script sets both keys in the clone config as a backstop for a clone somebody runs by hand.
+The symptom it prevents is `file .git/objects/pack/pack-....pack is not a GIT packfile` on a store
+that `git fsck` calls clean: git starts a detached repack from any command that touches the object
+store, and the next read catches it mid-write.

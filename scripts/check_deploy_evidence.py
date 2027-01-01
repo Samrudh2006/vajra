@@ -94,14 +94,31 @@ def main(argv=None) -> int:
             print("unverified: %s could not be fetched (%s), so the record was not checked "
                   "against the bytes" % (name, err), file=sys.stderr)
             return 3
-        if hashlib.sha256(served).hexdigest() != files[name]:
+        digest = hashlib.sha256(served).hexdigest()
+        if digest != files[name]:
             problems.append("%s is served with sha256 %s and the record says %s"
-                            % (name, hashlib.sha256(served).hexdigest()[:12], files[name][:12]))
+                            % (name, digest[:12], files[name][:12]))
+            continue
+        # And the digest has to be the bytes of that path AT THE COMMIT THE RECORD NAMES, not
+        # only the bytes served beside it. A stamp that runs before the commit carrying the
+        # change names one commit while hashing another's bytes, and every other comparison
+        # still passes: the served file and the record agree, and the record's commit is the
+        # HEAD it was written for. Comparing against the named commit is what sees it.
+        if commit and re.fullmatch(r"[0-9a-f]{40}", commit):
+            blob = subprocess.run(["git", "-C", ROOT, "show", "%s:%s" % (commit, name)],
+                                  capture_output=True)
+            if blob.returncode == 0:
+                at_commit = hashlib.sha256(blob.stdout).hexdigest()
+                if at_commit != files[name]:
+                    problems.append("%s is recorded with sha256 %s, and the blob at the commit "
+                                    "the record names (%s) hashes to %s: the record describes a "
+                                    "tree that commit does not carry"
+                                    % (name, files[name][:12], commit[:12], at_commit[:12]))
     if problems:
         for problem in problems:
             print("FAIL " + problem, file=sys.stderr)
-        print("FAIL the served record and the served bytes disagree in %d place(s)"
-              % len(problems), file=sys.stderr)
+        print("FAIL the served record, the served bytes and the named commit's tree disagree in "
+              "%d place(s)" % len(problems), file=sys.stderr)
         return 1
     local = head_sha()
     if commit == local:
