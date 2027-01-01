@@ -42,6 +42,9 @@ jobs:
             echo "== $script"
             python3 "scripts/$script.py"
             rc=$?
+            if [ "$rc" -eq 0 ]; then
+              continue
+            fi
             if [ "$rc" -eq 3 ]; then
               echo "::warning::$script could not measure the deployed site (exit 3) - see the line above"
               continue
