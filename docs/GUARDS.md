@@ -521,3 +521,23 @@ The rendered line is "build 7f0b760 generated 2027-01-01 04:06:59 UTC, 8 files h
 written for. Fired both ways: the clean tree passes with the line above, and a `build-line.js`
 patched to read `record.sha` instead of `record.commit` exits 1 with "build.json names commit
 7f0b760 and the page never shows it" - which is the failure a key-name comparison cannot see.
+
+## A push is not a deploy
+
+`check_deploy_evidence.py` reads the site's own record with a cache-buster - the host serves HTML
+with a max-age, so an uncached read is the only one that answers - and checks it three ways: the
+record carries `commit`, `generated` and `files`; every file it lists is served with the sha256 it
+states, so the record describes what a reader downloads rather than what it was written beside; and
+the commit it names is this checkout's HEAD, or an ancestor (the deploy is behind, which is a
+cannot-decide), or neither (the site serves a commit this repository does not carry, which is a
+fault).
+
+Fired against a local server with `VAJRA_SITE`: a record naming `0000...` exits 1 with "the site
+serves commit 000000000000, which is not this checkout's HEAD ... and not an ancestor of it", and a
+doctored digest exits 1 with "index.html is served with sha256 f0b806b38c29 and the record says
+000000000000". Against the deployed site while the deploy is one commit behind it exits 3 and says
+so by naming both commits - which is what it reported on its first real run, because the served
+build was `8b98dad` and the checkout had moved to a stamp commit.
+
+It runs post-deploy in `stamp.yml` beside `check_live.py`, and the ci profile excludes it with that
+route named, because a build cannot see a deploy that has not happened.

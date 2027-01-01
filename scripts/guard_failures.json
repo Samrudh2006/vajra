@@ -474,6 +474,10 @@
   "scripts/check_guards_fail.py": {
    "why": "it is this harness: a case for it would be a case that plants a fault in the case runner",
    "route": "the harness's own refusals are recorded in docs/GUARDS.md as the wrong cases it caught"
+  },
+  "scripts/check_deploy_evidence.py": {
+   "why": "it reads the deployed site over the network and compares it with the served record; there is no served site to plant a fault in from a copy of the tree",
+   "route": "post-deploy in .github/workflows/stamp.yml, and fired by hand against a local server with VAJRA_SITE: a record naming an unknown commit exits 1, and a doctored file digest exits 1 naming both hashes"
   }
  }
 }

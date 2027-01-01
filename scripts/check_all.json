@@ -10,6 +10,10 @@
   "scripts/check_live.py": {
    "why": "it compares what the deployed site serves with the checkout, and Pages publishes after this build finishes, so in a branch build it can only report unverified",
    "route": "post-deploy: .github/workflows/stamp.yml runs it after the stamp, once Pages serves the pushed build, and the lane reads /vajra/build.json after every push"
+  },
+  "scripts/check_deploy_evidence.py": {
+   "why": "it reads the served site and the served build record, which a build cannot have: Pages publishes after the workflow finishes, so in CI it can only report unverified",
+   "route": "post-deploy: .github/workflows/stamp.yml runs it after the stamp, once Pages serves the pushed build, and the lane reads the served build.json after every push"
   }
  },
  "runner_exclusions": {

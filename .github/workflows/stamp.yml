@@ -59,3 +59,16 @@ jobs:
           elif [ "$code" -ne 0 ]; then
             exit "$code"
           fi
+          # And the site's own record of what it serves, read with a cache-buster and checked
+          # against the bytes: every file it lists must be served with the sha256 it states, and
+          # the commit it names must be this tree's HEAD (3 when the deploy is one or more
+          # commits behind, which is a cannot-decide rather than a fault).
+          set +e
+          python3 scripts/check_deploy_evidence.py
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo "::warning::check_deploy_evidence could not verify the deploy (exit 3)"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
