@@ -618,3 +618,13 @@ underscored path and no file exits 0 and says so.
 answers `200 0` for it, against `404` for a dotfile that does not exist, so the host does not strip
 dotfiles. Publishing root is this repository's root - `build.json` is fetched and served at
 `/vajra/build.json` - so a 404 here is not the `docs/` publish-root effect.
+
+Three facts worth keeping beside that guard, each measured here rather than assumed. `.nojekyll` is
+served when present (`200`, 0 bytes, `application/octet-stream`) and a dotfile that does not exist
+answers `404` with the site's own 9379-byte 404 page - the body size is what tells a real 200 from a
+soft 404 that returns the wrong status. Whether the underscore rule applies at all depends on the
+deploy type: this repository is a legacy branch build, so Jekyll runs and the file matters, where an
+artifact-deployed page would not consult it. And no file this page fetches at runtime is zero bytes
+(build.json 819, catalogue.json 17837, bench/results/qwen2.5-0.5b-bare.json 136549,
+examples/egress-policy.json 591, vajra/egress.py 26426), so the "200 with a body" form of the fleet
+guard and this one cannot disagree here today.
