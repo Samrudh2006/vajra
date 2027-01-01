@@ -1,0 +1,5 @@
+{
+ "_note": "Guards this landing gate defers, by exact name, each with the reason it cannot pass before a commit or a deploy exists. An entry naming a guard that is not in the tree fails the gate. Everything not listed here blocks the landing.",
+ "scripts/check_staged.py": "reads the git index for staged changes; this gate runs before the landing is staged, so the tree it would judge is the tree the commit has not been made from yet",
+ "scripts/check_guards_fail.py": "plants faults in a copy of this checkout and takes about a minute per run; it is run by check_all on every full run and by the lane before a push, and deferring it here keeps the landing gate inside the sandbox's two-minute limit"
+}

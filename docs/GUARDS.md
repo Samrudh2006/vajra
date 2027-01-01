@@ -471,3 +471,33 @@ HEAD blob before this self-test started", returned 3, and nothing was written.
 
 The route that runs here is the copy route - every page guard in this repository takes `--page` -
 so the in-place path is exercised only by the forced run above.
+
+## The landing gate
+
+`scripts/land.py` runs the gate before a landing and refuses on anything it cannot name as passing.
+vajra's settings are in `scripts/land.json`: the gate is this lane's own runner in the profile CI
+uses (`check_all.py --profile ci --failed-file ... --undecided-file ...`), so the guard names come
+from the sweep's own list rather than from parsing its sentences; the push is `/tmp/land_push.sh`,
+which carries the identity hook flag and reads the token through GIT_ASKPASS, so this file holds
+no credential. `scripts/land_skip.json` defers exactly two guards, each with the reason it cannot
+pass before a landing exists: `check_staged.py` reads the index before the commit, and
+`check_guards_fail.py` spends a minute planting faults that the full run already covers.
+
+`scripts/land_selftest.py` proves the gate refuses. Each half is a full gate run, and this sandbox
+kills a shell call at two minutes, so `--only` runs one at a time. All four halves passed here on
+2027-01-01:
+- a planted failing test: exit 1, `REFUSED: 1 guard(s) failed: the test suite` - the name, not a
+  word from the middle of the sentence;
+- a planted guard that prints "cannot decide" and exits 3: refused, and named;
+- a declaration written as `check_staged.py` instead of `scripts/check_staged.py`: still defers it;
+- a browser guard that prints a pass and exits 0 with the browser hidden: refused with
+  `exited 0 with no browser on PATH`.
+
+### Every generator's check form is the gate
+
+`grep -ln '\-\-write' scripts/*.py` names three: `check_asset_versions.py`, `check_catalogue.py`
+and `check_suite_count.py`. None of them has a `--check` flag, and none needs one: the bare
+invocation is the check, and `check_all` runs all three that way on every gate. Verified by
+planting the fault each guard exists for - a stale `catalogue.json` makes `check_catalogue.py` exit
+1 with `FAIL catalogue.json has drifted in 1 probe(s)`, and a wrong asset token makes
+`check_asset_versions.py` exit 1 naming the hash it should carry.

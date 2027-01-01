@@ -247,11 +247,13 @@ def sweep_count_problem(name: str, output: str) -> str:
     return ""
 
 
-def run_all(verbose: bool = True, profile: str = "local") -> int:
+def run_all(verbose: bool = True, profile: str = "local", failed_file: str | None = None,
+            undecided_file: str | None = None) -> int:
     failures = 0
     ran = 0
     unverified = 0
     undecided: list = []
+    failed: list = []
     excluded = _exclusions(profile)
     known = guard_names()
     for name in sorted(excluded):
@@ -318,6 +320,7 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
             continue
         if result.returncode != 0:
             failures += 1
+            failed.append(name)
             print("FAIL %s" % name, file=sys.stderr)
             for line in (result.stdout + result.stderr).strip().splitlines()[-6:]:
                 print("     " + line, file=sys.stderr)
@@ -325,11 +328,15 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
             sweep = sweep_count_problem(name, result.stdout + result.stderr)
             if sweep:
                 failures += 1
+                failed.append(name)
                 print("FAIL %s  %s" % (name, sweep), file=sys.stderr)
             elif verbose:
                 tail = (result.stdout or result.stderr).strip().splitlines()
                 print("ok   %s%s" % (name, ("  " + tail[-1]) if tail else ""))
-    failures += run_tests(verbose)
+    test_failures = run_tests(verbose)
+    failures += test_failures
+    if test_failures:
+        failed.append("the test suite")
     print("\n%d guard(s) run, floor %d: %d passed, %d failed, %d could not decide%s"
           % (ran, GUARD_FLOOR, ran - unverified - failures if ran >= unverified + failures else 0,
              failures, unverified,
@@ -356,6 +363,12 @@ def run_all(verbose: bool = True, profile: str = "local") -> int:
     # known fault outranks an unknown one, and an unknown one is not a pass. Flattening 3 into
     # 1 makes a full local gate red for the minute after every push, which teaches everyone to
     # read red as normal - and that is how a real failure gets waved through.
+    if failed_file:
+        with open(failed_file, "w", encoding="utf-8", newline="") as fh:
+            fh.write("".join(name + "\n" for name in failed))
+    if undecided_file:
+        with open(undecided_file, "w", encoding="utf-8", newline="") as fh:
+            fh.write("".join(name + "\n" for name in undecided))
     if failures:
         print("\n%d guard(s) failed%s" % (failures,
                                           ", and %d could not decide" % unverified
@@ -523,6 +536,11 @@ def main(argv=None) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="prove every page guard fails when a number is broken")
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--failed-file", default=None,
+                        help="write the failing guard names here, one per line, so a landing gate "
+                             "reads names rather than parsing this runner's sentences")
+    parser.add_argument("--undecided-file", default=None,
+                        help="write the guards that could not decide here, one per line")
     parser.add_argument("--profile", choices=["local", "ci"], default="local",
                         help="local runs every guard (the default, unchanged); ci runs the same "
                              "runner minus the guards check_all.json declares it cannot run, and "
@@ -530,7 +548,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
-    return run_all(verbose=not args.quiet, profile=args.profile)
+    return run_all(verbose=not args.quiet, profile=args.profile,
+                   failed_file=args.failed_file, undecided_file=args.undecided_file)
 
 
 if __name__ == "__main__":

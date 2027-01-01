@@ -1,0 +1,34 @@
+{
+ "_note": "vajra's landing settings. The gate is this lane's own runner, in the profile CI uses, with the sweep writing its guard names to files so nothing here parses a sentence. The push is a command this lane names: the identity hook only runs with core.hooksPath=.githooks, and the credential comes from a file the vault wrote, read through GIT_ASKPASS - this file holds no credential.",
+ "gate": [
+  "python3",
+  "scripts/check_all.py",
+  "--profile",
+  "ci",
+  "--failed-file",
+  "{failed}",
+  "--undecided-file",
+  "{undecided}"
+ ],
+ "skip": "scripts/land_skip.json",
+ "push": [
+  "/tmp/land_push.sh",
+  "{root}"
+ ],
+ "push_env": {},
+ "browser_guards": [
+  "scripts/check_console_drive.py",
+  "scripts/check_keyboard_drive.py",
+  "scripts/check_keyboard_egress.py",
+  "scripts/check_reduced_motion.py"
+ ],
+ "hidden_binaries": [
+  "node",
+  "chromium",
+  "chromium-browser",
+  "google-chrome",
+  "google-chrome-stable",
+  "chrome"
+ ],
+ "env": {}
+}
