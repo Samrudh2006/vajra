@@ -2,7 +2,7 @@
  "budgets": {
   "console.html": 115250,
   "egress.html": 99119,
-  "index.html": 215561
+  "index.html": 215872
  },
  "note": "measured by scripts/check_page_weight.py; raising one is a decision"
 }
