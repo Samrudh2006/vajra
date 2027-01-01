@@ -566,3 +566,21 @@ the push script sets both keys in the clone config as a backstop for a clone som
 The symptom it prevents is `file .git/objects/pack/pack-....pack is not a GIT packfile` on a store
 that `git fsck` calls clean: git starts a detached repack from any command that touches the object
 store, and the next read catches it mid-write.
+
+## Two design items, read from computed styles
+
+The roll-out's rule is that "a transition is declared" is not evidence. `scripts/measure_design.py`
+measures the two items vajra was short of, in headless Chrome, from what the browser computes:
+
+- **micro** - for each `.btn` call to action, the computed background-color, color, transform and
+  border before and after `:hover` is forced through CDP `CSS.forcePseudoState`. A rule that exists
+  and computes to the same value is reported as no change, which is what the old
+  `.btn:hover{text-decoration:none}` was.
+- **accent** - every painted colour on the page, converted to OKLCH, grouped into 30-degree hue
+  buckets with chroma above 0.03. Two families were painted: the burgundy set in 0-30 deg and
+  `--ink: #2B1720` at 330 deg, 1085 paints of it. The ink is now `#221F1E`, a neutral, on all three
+  pages and in the README header SVG, so burgundy is the only chromatic family.
+
+Measured after the change, at 1440x900: one chromatic family (362 paints in 0-30 deg) and all three
+CTAs changing background, colour, transform and border on hover. Before: two families and every
+button computing the same values with `:hover` forced.

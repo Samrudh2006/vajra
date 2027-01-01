@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="fonts/index.css?v=43ca2df8">
 <style>
 :root{
-  --paper:#F2EDE4; --card:#FBF8F1; --ink:#2B1720; --soft:#4E3A3D; --muted:#6B585A;
+  --paper:#F2EDE4; --card:#FBF8F1; --ink:#221F1E; --soft:#4E3A3D; --muted:#6B585A;
   --line:#E2D9CE; --line2:#C3B3A9; --accent:#6E1F36; --ochre:#8C5A67; --brick:#4A1122;
   --green:#3C5A45;
   --sans:'Archivo',system-ui,sans-serif; --serif:'Fraunces',Georgia,serif;
@@ -57,7 +57,9 @@ nav .src{border:1px solid var(--line2);padding:6px 13px;color:var(--ink)}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .btn{display:inline-block;background:var(--ink);color:var(--paper);padding:11px 18px;font:500 13px/1 var(--sans);border:1px solid var(--ink)}
 .btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line2)}
-.btn:hover{text-decoration:none}
+.btn{transition:background-color .14s ease,color .14s ease,transform .14s ease,border-color .14s ease}
+.btn:hover{text-decoration:none;background:var(--brick);border-color:var(--brick);color:var(--paper);transform:translateY(-1px)}
+.btn.alt:hover{background:var(--accent);border-color:var(--accent);color:var(--paper);transform:translateY(-1px)}
 .inst{margin-top:20px;border:1px solid var(--line);background:var(--card);padding:12px 14px;font:13px/1.9 var(--mono);color:var(--soft)}
 .panel{border:1px solid var(--line2);background:var(--card)}
 .pbar{display:flex;align-items:center;gap:8px;padding:9px 13px;border-bottom:1px solid var(--line);font:11px/1 var(--mono);color:var(--muted);letter-spacing:.04em}
@@ -145,7 +147,7 @@ footer{padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);f
 }
 
 :root{--accent:#6E1F36}
-:root{--paper:#F2EDE4;--card:#FBF8F1;--ink:#2B1720;--soft:#4E3A3D;--muted:#6B585A;--line:#E2D9CE;--line2:#C3B3A9;--accent:#6E1F36;--ochre:#8C5A67;--brick:#4A1122}
+:root{--paper:#F2EDE4;--card:#FBF8F1;--ink:#221F1E;--soft:#4E3A3D;--muted:#6B585A;--line:#E2D9CE;--line2:#C3B3A9;--accent:#6E1F36;--ochre:#8C5A67;--brick:#4A1122}
 
 .cx-fig{margin:14px 0 0}
 .cx-fig .src{display:block;margin-top:9px;font:13px/1.5 var(--mono);color:var(--muted);letter-spacing:.03em}
