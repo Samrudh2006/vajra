@@ -1,0 +1,47 @@
+name: live
+
+# The scripts that read the deployed site, and nothing else.
+#
+# They were run by hand and documented in the README as manual commands: eight of them, and
+# no workflow ran any of them. The three that do have a route (check_live, check_deploy_evidence,
+# check_served_paths) run at the end of stamp.yml, where the deploy has landed and exit 3 is
+# tolerated because a push is always one deploy behind.
+#
+# These eight measure the page a reader gets - clicks, contrast, vitals, grid, design, and the
+# three live page drives - so on a push they would measure the previous deploy and report a green
+# about a page nobody will see. They belong here, once a day, where the site is what HEAD built.
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the page a reader gets, measured
+        # Exit 3 is "the site would not answer or is not this build yet", which is not a
+        # measurement; it is reported and the run continues, the way stamp.yml does it.
+        run: |
+          failed=0
+          for script in measure_click measure_design measure_grid measure_vitals \
+                        verify_live_console verify_live_contrast verify_live_egress verify_live_theme; do
+            echo "== $script"
+            python3 "scripts/$script.py"
+            rc=$?
+            if [ "$rc" -eq 3 ]; then
+              echo "::warning::$script could not measure the deployed site (exit 3) - see the line above"
+              continue
+            fi
+            echo "::error::$script failed (exit $rc)"
+            failed=1
+          done
+          exit "$failed"
