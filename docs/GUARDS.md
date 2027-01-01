@@ -605,3 +605,16 @@ five answer 200 on the served site. Fired against a local server holding only tw
 with "bench/results/qwen2.5-0.5b-bare.json is fetched by a page and the host answers 404 for it,
 while the repository carries it". It runs post-deploy in `stamp.yml` and is excluded from the ci
 profile with that route named.
+
+The underscore rule is attached to the 404 it explains rather than asserted on its own: the fleet
+measured five repositories with `.nojekyll` serving every underscored path and two without it
+serving none, so a page with no underscored fetch path does not need the file, and a page whose
+underscored path 404s without it has the explanation in hand. Fired in a copy with an underscored
+fetch path and no `.nojekyll`: exit 1, "no .nojekyll at the repository root, and 1 fetched path(s)
+carry an underscore segment (_index/build.json): this is the Jekyll underscore rule". A copy with no
+underscored path and no file exits 0 and says so.
+
+`.nojekyll` itself is served when present here: `curl -s -o /dev/null -w "%{http_code} %{size_download}"`
+answers `200 0` for it, against `404` for a dotfile that does not exist, so the host does not strip
+dotfiles. Publishing root is this repository's root - `build.json` is fetched and served at
+`/vajra/build.json` - so a 404 here is not the `docs/` publish-root effect.

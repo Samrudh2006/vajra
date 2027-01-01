@@ -84,17 +84,28 @@ def main(argv=None) -> int:
             return 3
         problems.append("%s is fetched by a page and the host answers %d for it, while the "
                         "repository carries it" % (path, code))
-    if not os.path.exists(os.path.join(ROOT, ".nojekyll")):
-        problems.append("there is no .nojekyll at the repository root, so any path with a segment "
-                        "beginning with an underscore will 404 on the served site while every "
-                        "check on the tree passes")
+    # The underscore rule, attached to the 404 it explains rather than asserted on its own. Jekyll
+    # excludes paths with a segment beginning with an underscore unless .nojekyll is present - the
+    # fleet measured five repositories with the file serving every underscored path and two
+    # without it serving none - so a page with no underscored path does not need the file, and a
+    # page whose underscored path 404s without the file has the explanation in hand.
+    underscored = [p for p in paths if any(seg.startswith("_") for seg in p.split("/"))]
+    has_nojekyll = os.path.exists(os.path.join(ROOT, ".nojekyll"))
+    if underscored and not has_nojekyll:
+        problems.append("no .nojekyll at the repository root, and %d fetched path(s) carry an "
+                        "underscore segment (%s): this is the Jekyll underscore rule, which "
+                        "excludes them from what the host publishes"
+                        % (len(underscored), ", ".join(underscored[:3])))
     for problem in problems:
         print("FAIL " + problem, file=sys.stderr)
     if problems:
         print("FAIL %d served-path problem(s) on %s" % (len(problems), args.site), file=sys.stderr)
         return 1
-    print("ok  %d path(s) a page fetches are served by %s, and .nojekyll is in the tree"
-          % (len(paths), args.site))
+    print("ok  %d path(s) a page fetches are served by %s%s"
+          % (len(paths), args.site,
+             ", and .nojekyll is in the tree" if has_nojekyll
+             else ", and no fetched path carries an underscore segment, so .nojekyll is not needed "
+                  "here"))
     return 0
 
 
