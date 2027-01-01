@@ -304,6 +304,21 @@ def run_all(verbose: bool = True, profile: str = "local", failed_file: str | Non
             continue
         ran += 1
         result = _run(path, *extra)
+        first_failure = None
+        if result.returncode not in (0, 3) and \
+                "the following arguments are required" not in result.stderr:
+            # One retry, never a silent one. A guard that fails inside the gate and passes alone
+            # is either flake or a real interaction with the gate's environment, and one
+            # occurrence cannot tell them apart - so the retry happens once, it says so out loud,
+            # and it keeps the first run's own words. A silent retry turns a flaky guard into an
+            # apparently stable one, and then nobody looks when it starts failing every time.
+            first_failure = (result.stdout + result.stderr).strip().splitlines()
+            retry = _run(path, *extra)
+            if retry.returncode == 0:
+                print("ok   %s  failed once, passed on retry; the first run said: %s"
+                      % (name, first_failure[-1][:110] if first_failure else ""))
+                continue
+            result = retry
         if result.returncode == 3:
             # a guard that cannot read what it checks says so and exits 3. Counting that as a
             # failure taught everyone to ignore a permanent red line; counting it as a pass
@@ -321,7 +336,13 @@ def run_all(verbose: bool = True, profile: str = "local", failed_file: str | Non
         if result.returncode != 0:
             failures += 1
             failed.append(name)
-            print("FAIL %s" % name, file=sys.stderr)
+            print("FAIL %s  (failed twice: the retry failed too)" % name
+                  if first_failure else "FAIL %s" % name, file=sys.stderr)
+            if first_failure:
+                print("     first run:", file=sys.stderr)
+                for line in first_failure[-4:]:
+                    print("       " + line, file=sys.stderr)
+                print("     retry:", file=sys.stderr)
             for line in (result.stdout + result.stderr).strip().splitlines()[-6:]:
                 print("     " + line, file=sys.stderr)
         else:

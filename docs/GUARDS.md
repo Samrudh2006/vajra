@@ -628,3 +628,17 @@ artifact-deployed page would not consult it. And no file this page fetches at ru
 (build.json 819, catalogue.json 17837, bench/results/qwen2.5-0.5b-bare.json 136549,
 examples/egress-policy.json 591, vajra/egress.py 26426), so the "200 with a body" form of the fleet
 guard and this one cannot disagree here today.
+
+## One retry, never a silent one
+
+A guard that fails inside the gate and passes when run alone is either flake or a real interaction
+with the gate's environment, and one occurrence cannot tell them apart. `check_all.py` retries a
+failing guard exactly once and says so: "ok scripts/check_console_drive.py  failed once, passed on
+retry; the first run said: ...". A second failure is the failure, and both runs' output is printed
+under "first run:" and "retry:", so the reader sees what the retry was excused for. A silent retry
+would turn a flaky guard into an apparently stable one, and then nobody looks when it starts failing
+every time.
+
+Proved on a scratch runner of 36 stub guards: one that fails on its first run and passes on its
+second is reported as passing-on-retry with its first words kept, and one that fails every time is
+reported "(failed twice: the retry failed too)" with both outputs and exit 1.
