@@ -27,6 +27,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: the package the browser drives speak to headless Chrome with
+        # measure_click opens a websocket to Chrome's debugging port; without this the run dies
+        # with ModuleNotFoundError before it measures anything, which reads as a broken script
+        # rather than a missing dependency.
+        run: python -m pip install --quiet websocket-client
       - name: the page a reader gets, measured
         # Exit 3 is "the site would not answer or is not this build yet", which is not a
         # measurement; it is reported and the run continues, the way stamp.yml does it.
