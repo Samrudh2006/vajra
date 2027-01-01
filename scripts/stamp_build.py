@@ -44,13 +44,31 @@ def write_json(sha: str) -> int:
     workflow writes this file with the pushed sha and commits it, which makes the served
     build nameable from one request to /build.json.
     """
+    import hashlib
     import json
+    import time
+    # The fleet standard for this record is three keys with one spelling each: commit (the full
+    # sha whose tree the served files match), generated (UTC ISO-8601), and files (each served
+    # path against the sha256 of the bytes served). Six spellings of the first fact were in use
+    # across sixteen lanes on 2027-01-01, and a reader asking "which build is this" got an answer
+    # from some pages and nothing from others. `source` stays as this lane's extra.
+    served = {}
+    for name in sorted(os.listdir(ROOT)):
+        if not os.path.isfile(os.path.join(ROOT, name)) or name == "build.json":
+            continue
+        if not name.endswith((".html", ".js", ".css", ".json", ".svg")):
+            continue
+        with open(os.path.join(ROOT, name), "rb") as fh:
+            served[name] = hashlib.sha256(fh.read()).hexdigest()
     path = os.path.join(ROOT, "build.json")
     with open(path, "w", encoding="utf-8",
                    newline="") as fh:
-        json.dump({"build": sha, "source": "stamp_build.py"}, fh, indent=1)
+        json.dump({"commit": sha,
+                   "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                   "files": served,
+                   "source": "stamp_build.py"}, fh, indent=1)
         fh.write("\n")
-    print("wrote build.json with build %s" % sha[:12])
+    print("wrote build.json with commit %s, %d file(s) hashed" % (sha[:12], len(served)))
     return 0
 
 

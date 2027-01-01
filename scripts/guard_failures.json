@@ -1,5 +1,5 @@
 {
- "floor": 41,
+ "floor": 42,
  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
  "cases": [
   {
@@ -425,6 +425,16 @@
     "find": "| direct instruction override | 8 |",
     "replace": "| direct instruction override | 7 |",
     "expect": "states 7 probe(s) and the catalogue holds 8"
+   }
+  },
+  {
+   "guard": "scripts/check_build_record.py",
+   "fault": {
+    "file": "build.json",
+    "what": "the commit key renamed to the lane's old spelling, so the record names no commit at all",
+    "find": "\"commit\": \"",
+    "replace": "\"build\": \"",
+    "expect": "the standard is the full 40-hex sha"
    }
   }
  ],

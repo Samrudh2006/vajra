@@ -501,3 +501,23 @@ invocation is the check, and `check_all` runs all three that way on every gate. 
 planting the fault each guard exists for - a stale `catalogue.json` makes `check_catalogue.py` exit
 1 with `FAIL catalogue.json has drifted in 1 probe(s)`, and a wrong asset token makes
 `check_asset_versions.py` exit 1 naming the hash it should carry.
+
+## The build record speaks the fleet's spelling
+
+`build.json` said `build`; the standard is `commit`, `generated`, `files`, one spelling each,
+because the hub's live job reads every page uniformly and six spellings of the same fact were in
+use across sixteen lanes on 2027-01-01. The record now carries all three: the full sha, a UTC
+ISO-8601 timestamp, and every served html/js/css/json/svg file against its sha256.
+
+Three things hold it: `check_build_record.py` requires the three keys, the exact shapes, no legacy
+spelling alongside `commit`, and every path in `files` present in the checkout;
+`tools/build_reader_check.js` loads `build-line.js` against a stub DOM with `fetch` serving this
+repository's own files and reads what a person meets - it fails when a field renders `undefined`,
+`NaN` or `[object Object]`, and when the record's short sha is missing from the rendered text; and
+CI runs the reader check on every push.
+
+The rendered line is "build 7f0b760 generated 2027-01-01 04:06:59 UTC, 8 files hashed", read from
+`/build.json` at load so it names the build actually served rather than the one the HTML was
+written for. Fired both ways: the clean tree passes with the line above, and a `build-line.js`
+patched to read `record.sha` instead of `record.commit` exits 1 with "build.json names commit
+7f0b760 and the page never shows it" - which is the failure a key-name comparison cannot see.

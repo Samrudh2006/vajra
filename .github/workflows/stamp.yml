@@ -38,7 +38,7 @@ jobs:
         # for the served build.json to name the pushed commit. A site that has not published
         # yet makes it say unverified, never pass.
         run: |
-          sha="$(python3 -c 'import json;print(json.load(open("build.json"))["build"])')"
+          sha="$(python3 -c 'import json;print(json.load(open("build.json"))["commit"])')"
           echo "waiting for Pages to serve build $sha"
           for attempt in $(seq 1 30); do
             if curl -fsS https://samrudh2006.github.io/vajra/build.json | grep -q "$sha"; then
