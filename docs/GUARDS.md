@@ -672,3 +672,24 @@ Two leaks outside the tests, found by sweeping for this one:
 * a `tmp*.log` file is still left per run by the cases that call `tempfile.mkstemp(suffix=".log")`
   for the egress log. One file, not a directory, and named here rather than fixed in the same
   landing because it is six test files rather than one call site.
+
+## What the full gate costs here, and what a lane may claim from this box
+
+Measured 2027-01-02 on the fleet box (Linux, python 3.10), one run at a time, in a real checkout after a
+fetch and a reset, with the elapsed time around the run alone:
+
+| run | result |
+| --- | --- |
+| `python3 scripts/check_all.py` | exceeded 108 s, killed at the call cap, did not finish |
+| `python3 scripts/check_all.py --profile ci` | exceeded 100 s, killed at the call cap, did not finish |
+
+So the profile does not fit the window either. It excludes the three network guards - `check_live`,
+`check_deploy_evidence`, `check_served_paths` - each named in `scripts/check_all.json` with why it cannot
+run in a build and the post-deploy route that does run it. What is left still costs more than a lane's
+window on this box, which means a lane here cannot run its own full gate before pushing.
+
+The claim that follows, and it is the only honest one: a local run on this box is "the guards I ran",
+named one by one, and the matrix at the pushed sha is what settles a landing. "Local green" would be a
+claim about the repository that nothing on this box produced. The guards that matter before a push are the
+ones the change could move - `check_push_copy` for a landing-script change, `check_suite_count` for a test
+count, `check_test_temp_root` for a test module - and naming them is cheaper than implying the rest ran.
