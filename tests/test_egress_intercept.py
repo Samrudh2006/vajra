@@ -24,10 +24,11 @@ import socket
 import ssl
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OPENSSL = shutil.which("openssl")
@@ -112,7 +113,7 @@ class InterceptTests(unittest.TestCase):
         if not OPENSSL:
             self.skipTest("no openssl binary, so no certificate can be minted for this test")
         _Origin.seen = []
-        self.tmp = tempfile.mkdtemp()
+        self.tmp = mkcase()
         self.ca = os.path.join(self.tmp, "ca")
         os.makedirs(self.ca)
         openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",

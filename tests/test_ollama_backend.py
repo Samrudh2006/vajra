@@ -15,10 +15,11 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASKED = "qwen2.5:0.5b"
@@ -62,7 +63,7 @@ class OllamaShapeTests(unittest.TestCase):
         return "http://127.0.0.1:%d" % server.server_address[1]
 
     def target(self, base_url, model=ASKED, extra=None):
-        self.tmpdir = tempfile.mkdtemp()
+        self.tmpdir = mkcase()
         path = os.path.join(self.tmpdir, "target.json")
         backend = {"type": "ollama", "base_url": base_url, "model": model}
         backend.update(extra or {})

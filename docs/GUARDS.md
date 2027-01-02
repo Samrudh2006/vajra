@@ -651,3 +651,22 @@ fleet's one landing script, whose record lives in soc-suite at `tools/push.sh` a
 `/workspace/push.sh` on a fresh box (`cp tools/push.sh /workspace/push.sh && chmod +x`). The path
 used to name a wrapper that no longer existed, so a landing gated, committed and then died at the
 push step with nothing to push it (found 2027-01-02).
+
+## A long test night that dies with "Too many links"
+
+A test run that fails with `cannot create directory '/tmp/...': Too many links`, or any `mkdtemp`
+error in that shape, is /tmp exhaustion and not the change under test: enough directories were
+created and never removed that the next command cannot start at all. The suite avoids it by making
+one temporary root per run (`tests/temp_root.py`, `_RUN_ROOT`) and one numbered directory per case
+under it, removed once when the process exits - so a case that calls `tempfile.mkdtemp()` directly
+is the thing to fix, not the machine.
+
+Two leaks outside the tests, found by sweeping for this one:
+
+* `vajra/intercept.py`'s `CertAuthority` made a `vajra-interception-` work directory when the caller
+  named none, and nothing removed it. It is registered for removal at exit now. That covers the
+  graceful path only: a proxy killed with SIGKILL never runs its `atexit`, so a test that terminates
+  one still leaves its work directory behind - one per run, not thousands, and the test that does it
+  is where the cleanup belongs.
+* a `tmp*.log` file is left per run by a case using a `delete=False` temporary file. Named here
+  rather than fixed, because the case owns it.

@@ -20,6 +20,7 @@ this can read.
 """
 
 import ipaddress
+import atexit
 import os
 import re
 import shutil
@@ -97,7 +98,16 @@ class CertAuthority:
                     "then put %s in the trust store of the client whose traffic goes through "
                     "this proxy" % (label, path, CA_COMMAND % (self.key, self.cert), self.cert))
         self.openssl = _signer()
-        self.workdir = workdir or tempfile.mkdtemp(prefix="vajra-interception-")
+        if workdir:
+            self.workdir = workdir
+        else:
+            self.workdir = tempfile.mkdtemp(prefix="vajra-interception-")
+            # Minted leaves live as long as the process needs them and not one moment longer: a
+            # work directory the caller did not name is this object's own, and nothing used to
+            # remove it. Three test cases left three directories behind on every run - the /tmp
+            # exhaustion that ends a long night with "Too many links" instead of a failing
+            # assertion (2027-01-02).
+            atexit.register(shutil.rmtree, self.workdir, True)
         # A work directory the caller names may not exist yet; minting writes into it.
         os.makedirs(self.workdir, exist_ok=True)
         self._leaves = {}

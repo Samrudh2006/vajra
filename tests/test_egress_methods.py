@@ -23,6 +23,8 @@ sys.path.insert(0, ROOT)
 from vajra.egress import Policy, decide_for_request  # noqa: E402
 from vajra.egress_proxy import ThreadedServer, make_handler  # noqa: E402
 from tests.http_harness import serve_in_background  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 
 class Decision(unittest.TestCase):
@@ -100,7 +102,7 @@ class Agree(unittest.TestCase):
         self.assertEqual(line["rule"], "method")
 
     def test_the_cli_refuses_trace_and_exits_one(self):
-        policy = os.path.join(tempfile.mkdtemp(prefix="vajra-methods-"), "policy.json")
+        policy = os.path.join(mkcase(prefix="vajra-methods-"), "policy.json")
         with open(policy, "w", encoding="utf-8") as fh:
             fh.write('{"allow": ["api.github.com"]}')
         out = subprocess.run([sys.executable, "-m", "vajra", "egress", "check",

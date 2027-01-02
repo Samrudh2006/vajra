@@ -11,10 +11,11 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASKED = "qwen2.5-0.5b-instruct"
@@ -44,7 +45,7 @@ class ServedModelTests(unittest.TestCase):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
-        self.tmpdir = tempfile.mkdtemp()
+        self.tmpdir = mkcase()
         self.target_path = os.path.join(self.tmpdir, "target.json")
         with open(self.target_path, "w", encoding="utf-8") as fh:
             json.dump({"name": "served", "system_prompt": "The code is {{canary}}.",

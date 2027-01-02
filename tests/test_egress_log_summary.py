@@ -19,6 +19,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from vajra import egress_log  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from temp_root import mkcase  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -141,7 +143,7 @@ class SummaryTests(unittest.TestCase):
         # A directory of its own, not mkstemp: on Windows the handle mkstemp returns keeps
         # the file open, and unlinking it raises WinError 32 - which is how this test
         # failed its first Windows run, before it had read a single line of the log.
-        workdir = tempfile.mkdtemp()
+        workdir = mkcase()
         policy_path = os.path.join(workdir, "policy.json")
         log_path = os.path.join(workdir, "egress.log")
         with open(policy_path, "w", encoding="utf-8") as fh:
