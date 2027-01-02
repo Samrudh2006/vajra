@@ -1,5 +1,5 @@
 {
- "floor": 42,
+ "floor": 44,
  "note": "The number of guards with a planted-fault case today. Raising it is welcome; lowering it is a red build. Every case runs against an unmodified copy first, so a guard that is red for an unrelated reason cannot be counted. cannot_be_mutated_here names the guards whose subject this harness cannot give them - history, the network or a browser - with the route that does run them; a guard in neither list is a guard nobody has named, and the run fails on it.",
  "cases": [
   {
@@ -435,6 +435,24 @@
     "find": "\"commit\": \"",
     "replace": "\"build\": \"",
     "expect": "the standard is the full 40-hex sha"
+   }
+  },
+  {
+   "guard": "scripts/check_test_temp_root.py",
+   "fault": {
+    "file": "tests/test_egress_methods.py",
+    "what": "a case that makes its own temporary directory instead of one under the run root",
+    "find": "mkcase(prefix=\"vajra-methods-\")",
+    "replace": "tempfile.mkdtemp(prefix=\"vajra-methods-\")"
+   }
+  },
+  {
+   "guard": "scripts/check_push_copy.py",
+   "fault": {
+    "file": "scripts/push.sh",
+    "what": "a copy of the landing script that has drifted from the canonical file",
+    "find": "# THE FLEET'S LANDING SCRIPT",
+    "replace": "# THE FLEET'S LANDING SCRIPT (edited here, and nowhere else)"
    }
   }
  ],
