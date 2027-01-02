@@ -99,7 +99,7 @@ def is_text(data: bytes) -> bool:
     return True
 
 
-def main() -> int:
+def main(argv=None) -> int:
     if shutil.which("git") is None:
         # git is the instrument this guard reads the repository with. Without it the guard
         # has not looked, so it cannot decide: 3, with the reason named, rather than a

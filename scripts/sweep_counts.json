@@ -3,7 +3,7 @@
  "guards": {
   "scripts/check_unverified_exit.py": "ok\\s+(\\d+) unverified branch",
   "scripts/check_staged.py": "(\\d+) tracked file\\(s\\) examined",
-  "scripts/check_worktree_matches_index.py": "(\\d+) tracked file\\(s\\) that git calls unmodified",
+  "scripts/check_worktree_matches_index.py": "(\\d+) tracked file\\(s\\) hashed and compared",
   "scripts/check_guard_argv.py": "ok\\s+(\\d+) guard\\(s\\) take argv=None",
   "scripts/check_font_coverage.py": "ok\\s+(\\d+) page\\(s\\)",
   "scripts/check_palette.py": "one palette across (\\d+) pages",
