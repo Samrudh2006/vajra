@@ -19,7 +19,9 @@ check_all's enumeration. It exits 3 with "unverified" if it cannot run at all.
 from __future__ import annotations
 
 import json
+import atexit
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -64,6 +66,10 @@ def main() -> int:
     if self_test:
         LEAKS["on"] = False
     work = tempfile.mkdtemp(prefix="vajra-e2e-")
+    # The directory this run made is removed when the process exits, on every path
+    # including a raised exception: an unwatched browser profile per invocation is
+    # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+    atexit.register(shutil.rmtree, work, True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Stub)
     port = server.server_address[1]
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01},

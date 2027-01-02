@@ -89,6 +89,10 @@ def _ws(url):
 
 def run(url: str, width: int, height: int, port: int):
     profile = tempfile.mkdtemp(prefix="vajra-design-")
+    # The directory this run made is removed when the process exits, on every path
+    # including a raised exception: an unwatched browser profile per invocation is
+    # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+    atexit.register(shutil.rmtree, profile, True)
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
                              "--user-data-dir=" + profile,

@@ -39,7 +39,9 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import atexit
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -110,6 +112,10 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
           from_landing=False, block_fonts=False, throttle=0, compare_sessions=False,
           differential=False, size=None):
     profile = tempfile.mkdtemp(prefix="vajra-live-")
+    # The directory this run made is removed when the process exits, on every path
+    # including a raised exception: an unwatched browser profile per invocation is
+    # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+    atexit.register(shutil.rmtree, profile, True)
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
                              "--user-data-dir=" + profile, "--window-size=900,700",
@@ -472,6 +478,10 @@ def drive(url, shot_path, browser=CHROME, port=9333, timing=False,
                 break
         # step 3, second half: a run file the visitor brings, here one with no probe in it
         empty = os.path.join(tempfile.mkdtemp(prefix="vajra-live-"), "empty.json")
+        # The directory this run made is removed when the process exits, on every path
+        # including a raised exception: an unwatched browser profile per invocation is
+        # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+        atexit.register(shutil.rmtree, empty, True)
         with open(empty, "w", encoding="utf-8") as fh:
             json.dump({"trials": 2, "results": {}}, fh)
         doc = cmd("DOM.getDocument")

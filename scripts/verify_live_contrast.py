@@ -142,6 +142,10 @@ def small_targets(small):
 
 def run(url, theme, port, inject=None, interact=None, size="1280,900", state_js=None):
     profile = tempfile.mkdtemp(prefix="vajra-contrast-")
+    # The directory this run made is removed when the process exits, on every path
+    # including a raised exception: an unwatched browser profile per invocation is
+    # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+    atexit.register(shutil.rmtree, profile, True)
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
                              "--user-data-dir=" + profile, "--window-size=" + size,

@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import atexit
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -101,6 +103,10 @@ def _ws(url):
 
 def one_run(url, size, settle, port):
     profile = tempfile.mkdtemp(prefix="vajra-vitals-")
+    # The directory this run made is removed when the process exits, on every path
+    # including a raised exception: an unwatched browser profile per invocation is
+    # what fills /tmp until nothing can mkdir (measured 2027-01-02).
+    atexit.register(shutil.rmtree, profile, True)
     width, height = size
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
                              "--remote-debugging-port=%d" % port,
