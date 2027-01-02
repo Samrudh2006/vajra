@@ -98,6 +98,20 @@ def _apply_git_fault(copy, spec):
         done = _git(copy, "update-index", "--assume-unchanged", spec["path"])
     elif mode == "rm_cached":
         done = _git(copy, "rm", "-q", "--cached", spec["path"])
+    elif mode == "index_stale":
+        # the fault this guard exists for: the index holds a blob that is not the bytes on disk.
+        # Planted with hash-object and update-index, not `git add`: git add consults the stat cache
+        # per path and skips the file it believes is unchanged.
+        empty = subprocess.run(["git", "hash-object", "-t", "blob", "--stdin"], cwd=copy,
+                               input=b"", capture_output=True)
+        sha = empty.stdout.decode().strip()
+        if not sha:
+            return "the empty blob could not be written"
+        done = _git(copy, "update-index", "--cacheinfo", "100644,%s,%s" % (sha, spec["path"]))
+        if done.returncode == 0:
+            listed = _git(copy, "ls-files", "-s", "--", spec["path"]).stdout.split()
+            if not listed or listed[1] != sha:
+                return "the index does not name the stale blob after update-index"
     elif mode == "unstaged":
         return None          # the file edit itself is the fault; the index still holds the old bytes
     else:
@@ -133,11 +147,14 @@ def _one(case, index):
             tail = (clean.stdout + clean.stderr).strip().splitlines()
             return "fail", ("%s is already red on an unmodified copy, so this case proves nothing: "
                             "%s" % (guard, tail[-1][:160] if tail else "no output"))
-        mutated = original.replace(fault["find"], fault["replace"], 1)
-        if mutated == original:
-            return "fail", "%s: the mutation changed nothing" % guard
-        with open(os.path.join(copy, fault["file"]), "w", encoding="utf-8") as fh:
-            fh.write(mutated)
+        # an index_stale fault lives in the index alone: the file on disk is correct, which is the
+        # whole point, so no text is edited for it
+        if not (git_spec and git_spec.get("mode") == "index_stale"):
+            mutated = original.replace(fault["find"], fault["replace"], 1)
+            if mutated == original:
+                return "fail", "%s: the mutation changed nothing" % guard
+            with open(os.path.join(copy, fault["file"]), "w", encoding="utf-8") as fh:
+                fh.write(mutated)
         if git_spec:
             problem = _apply_git_fault(copy, git_spec)
             if problem:

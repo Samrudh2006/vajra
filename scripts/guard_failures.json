@@ -200,7 +200,7 @@
     "what": "a file git is told to call unmodified while its content has changed",
     "find": "# vajra",
     "replace": "# vajra ",
-    "expect": "unmodified"
+    "expect": "drift:"
    }
   },
   {
@@ -453,6 +453,20 @@
     "what": "a copy of the landing script that has drifted from the canonical file",
     "find": "# THE FLEET'S LANDING SCRIPT",
     "replace": "# THE FLEET'S LANDING SCRIPT (edited here, and nowhere else)"
+   }
+  },
+  {
+   "guard": "scripts/check_worktree_matches_index.py",
+   "git": {
+    "mode": "index_stale",
+    "path": "README.md"
+   },
+   "fault": {
+    "file": "README.md",
+    "what": "an index blob that is not the bytes on disk",
+    "find": "# vajra",
+    "replace": "# vajra",
+    "expect": "drift:"
    }
   }
  ],
