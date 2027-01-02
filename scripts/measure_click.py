@@ -28,6 +28,8 @@ import sys
 import tempfile
 import time
 import urllib.request
+import atexit
+import shutil
 
 DEFAULT_URL = "https://samrudh2006.github.io/vajra/console.html"
 CHROME = "google-chrome"

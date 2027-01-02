@@ -28,6 +28,8 @@ import sys
 import tempfile
 import time
 import urllib.request
+import atexit
+import shutil
 
 CHROME = "google-chrome"
 

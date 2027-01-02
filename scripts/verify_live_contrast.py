@@ -25,6 +25,8 @@ import sys
 import tempfile
 import time
 import urllib.request
+import atexit
+import shutil
 
 PAGES = ["", "console.html", "egress.html"]
 BASE = "https://samrudh2006.github.io/vajra/"
