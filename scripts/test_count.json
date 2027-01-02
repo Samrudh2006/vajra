@@ -1,4 +1,4 @@
 {
- "count": 440,
- "why": "the pointer tests for the README row checker: a bare index resolves to the node, and an unresolvable pointer is None rather than the whole document"
+ "count": 442,
+ "why": "tests/test_push_contract.py: two cases that run scripts/push.sh with no arguments and with a first argument that is not a repository, so a swap for a script with a different argument shape fails here instead of in a lane"
 }
