@@ -642,3 +642,12 @@ every time.
 Proved on a scratch runner of 36 stub guards: one that fails on its first run and passes on its
 second is reported as passing-on-retry with its first words kept, and one that fails every time is
 reported "(failed twice: the retry failed too)" with both outputs and exit 1.
+
+## The landing path
+
+`python3 scripts/land.py "<message>" <paths...>` is this repository's landing path. Its last step
+runs the push command named in `scripts/land.json`, and that command is `/workspace/push.sh`: the
+fleet's one landing script, whose record lives in soc-suite at `tools/push.sh` and is copied to
+`/workspace/push.sh` on a fresh box (`cp tools/push.sh /workspace/push.sh && chmod +x`). The path
+used to name a wrapper that no longer existed, so a landing gated, committed and then died at the
+push step with nothing to push it (found 2027-01-02).
