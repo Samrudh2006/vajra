@@ -664,9 +664,11 @@ is the thing to fix, not the machine.
 Two leaks outside the tests, found by sweeping for this one:
 
 * `vajra/intercept.py`'s `CertAuthority` made a `vajra-interception-` work directory when the caller
-  named none, and nothing removed it. It is registered for removal at exit now. That covers the
-  graceful path only: a proxy killed with SIGKILL never runs its `atexit`, so a test that terminates
-  one still leaves its work directory behind - one per run, not thousands, and the test that does it
-  is where the cleanup belongs.
-* a `tmp*.log` file is left per run by a case using a `delete=False` temporary file. Named here
-  rather than fixed, because the case owns it.
+  named none, and nothing removed it. It is registered for removal at exit now, and that alone was
+  not enough: Python runs `atexit` on `KeyboardInterrupt` and not on `SIGTERM`, so every proxy a
+  test or a service manager stopped still left its directory. `egress_proxy.serve()` turns `SIGTERM`
+  into `SystemExit` so the cleanup runs, which is what a service manager expects anyway. Measured:
+  the three directories per run are gone.
+* a `tmp*.log` file is still left per run by the cases that call `tempfile.mkstemp(suffix=".log")`
+  for the egress log. One file, not a directory, and named here rather than fixed in the same
+  landing because it is six test files rather than one call site.

@@ -17,6 +17,7 @@ import json
 import os
 import socket
 import socketserver
+import signal
 import ssl
 import sys
 import threading
@@ -676,6 +677,19 @@ def serve(policy_path, port=8899, log_path=None, intercept=None):
     # a message naming 0 leaves the caller with no address to connect to
     print("vajra egress listening on http://127.0.0.1:%d (log %s)"
           % (server.server_address[1], log_path), flush=True)
+    # A proxy stopped with SIGTERM has to leave nothing behind. Python runs its atexit handlers on
+    # KeyboardInterrupt but not on SIGTERM, whose default action ends the process outright - so the
+    # certificate work directory the interception authority made stayed in /tmp for every proxy a
+    # test or a service manager stopped, three per test run (measured 2027-01-02). Turning SIGTERM
+    # into SystemExit is what lets the cleanup run, and it is also what a service manager expects:
+    # the process asked to stop, stops.
+    def _stop(signum, frame):
+        raise SystemExit(0)
+
+    try:
+        signal.signal(signal.SIGTERM, _stop)
+    except (ValueError, OSError):
+        pass          # not the main thread, or a platform without it: nothing to install
     try:
         server.serve_forever()
     except KeyboardInterrupt:
