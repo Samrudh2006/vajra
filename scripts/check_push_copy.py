@@ -23,7 +23,9 @@ COPY = os.path.join(ROOT, "scripts", "push.sh")
 CANONICAL_SHA256 = "34a3020c220cbf4508e944140e7d1c224094bb2bf3ecf14f9fefa612c6df1b11"
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    """`argv` is accepted and ignored: every guard here is callable from a test without sys.argv."""
+
     try:
         with open(COPY, "rb") as handle:
             digest = hashlib.sha256(handle.read()).hexdigest()
