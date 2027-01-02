@@ -693,3 +693,21 @@ named one by one, and the matrix at the pushed sha is what settles a landing. "L
 claim about the repository that nothing on this box produced. The guards that matter before a push are the
 ones the change could move - `check_push_copy` for a landing-script change, `check_suite_count` for a test
 count, `check_test_temp_root` for a test module - and naming them is cheaper than implying the rest ran.
+
+## Optional dependencies: a missing instrument is cannot-decide, not red
+
+Measured 2027-01-02: the full gate completes here in 168 s and exits 1, and the only red is
+`check_guards_fail` reporting `check_font_coverage.py` as "already red on an unmodified copy: unverified:
+No module named brotli". The guard is not red - it could not look. Installing `brotli` and re-running it
+gives rc=0 ("2 page(s), 94 distinct character(s): each is in the fonts its page loads").
+
+So on a box without the optional instruments the gate says no for a reason that is not a fault, and a lane
+that learns to read past that line will read past a real one. What each guard needs:
+
+- `check_font_coverage.py` needs `brotli`, which CI installs; without it the guard reports unverified.
+- the browser guards need Chrome; without it they report that they could not drive one.
+
+The shape this should take, and it is not yet implemented: a guard whose instrument is missing returns 3,
+and `check_guards_fail` prints it as cannot-decide with the missing name, in its own list - neither the red
+list nor the green list. Until that lands, read an "unverified: No module named ..." line as a dependency
+to install, not as a fault to chase.
