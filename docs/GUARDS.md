@@ -711,3 +711,5 @@ The shape this should take, and it is not yet implemented: a guard whose instrum
 and `check_guards_fail` prints it as cannot-decide with the missing name, in its own list - neither the red
 list nor the green list. Until that lands, read an "unverified: No module named ..." line as a dependency
 to install, not as a fault to chase.
+
+FLEET-GATE-REFERENCE: docs/check-all-timings.md - the fleet reference for what a gate costs, what a green is worth, and the three outcomes (red, cannot-decide, green). Canonical copy: https://github.com/Samrudh2006/soc-suite/blob/main/docs/check-all-timings.md. This repository carries a pointer, not a copy.
